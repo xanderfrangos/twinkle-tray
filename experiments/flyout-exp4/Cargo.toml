@@ -1,0 +1,46 @@
+[package]
+name = "flyout-exp4"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Experiment 4: the card material compared with the real Quick Settings.
+# See RUST_REWRITE_PLAN.md section 7.8.
+
+[dependencies]
+windows-numerics = "0.3.1"
+windows-core = "0.62"
+
+[dependencies.windows]
+version = "=0.62.2"
+features = [
+    "Foundation",
+    "Foundation_Numerics",
+    "Graphics",
+    "Graphics_Effects",
+    "Graphics_DirectX",
+    "System",
+    "UI",
+    "UI_Composition",
+    "UI_Composition_Desktop",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Performance",
+    "Win32_UI_Controls",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+]

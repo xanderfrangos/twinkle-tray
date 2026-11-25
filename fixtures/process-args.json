@@ -1,0 +1,226 @@
+{
+	"source": "src/Utils.js processArgs",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"args": [],
+			"result": {}
+		},
+		{
+			"args": [
+				"--List"
+			],
+			"result": {
+				"List": true
+			}
+		},
+		{
+			"args": [
+				"--MonitorNum=2",
+				"--Set=95"
+			],
+			"result": {
+				"MonitorNum": 2,
+				"Brightness": 95,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--MonitorID=\"UID2353\"",
+				"--Offset=-20"
+			],
+			"result": {
+				"MonitorID": "\"uid2353\"",
+				"Brightness": -20,
+				"BrightnessType": "offset"
+			}
+		},
+		{
+			"args": [
+				"--All",
+				"--Set=50",
+				"--Overlay"
+			],
+			"result": {
+				"All": true,
+				"Brightness": 50,
+				"BrightnessType": "set",
+				"ShowOverlay": true
+			}
+		},
+		{
+			"args": [
+				"--all-displays"
+			],
+			"result": {}
+		},
+		{
+			"args": [
+				"--ALL"
+			],
+			"result": {
+				"All": true
+			}
+		},
+		{
+			"args": [
+				"--Set="
+			],
+			"result": {
+				"Brightness": 0,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--Set=abc"
+			],
+			"result": {
+				"Brightness": {
+					"$js": "NaN"
+				},
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--Set=0x10"
+			],
+			"result": {
+				"Brightness": 16,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--Set= 7 "
+			],
+			"result": {
+				"Brightness": 7,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--MonitorNum=x"
+			],
+			"result": {
+				"MonitorNum": {
+					"$js": "NaN"
+				}
+			}
+		},
+		{
+			"args": [
+				"--Set=10",
+				"--Offset=5"
+			],
+			"result": {
+				"Brightness": 5,
+				"BrightnessType": "offset"
+			}
+		},
+		{
+			"args": [
+				"--Offset=5",
+				"--Set=10"
+			],
+			"result": {
+				"Brightness": 10,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--VCP=\"0xD6:5\"",
+				"--All"
+			],
+			"result": {
+				"VCP": true,
+				"All": true
+			}
+		},
+		{
+			"args": [
+				"--vcp=16"
+			],
+			"result": {
+				"VCP": true
+			}
+		},
+		{
+			"args": [
+				"--UseTime",
+				"--Panel"
+			],
+			"result": {
+				"UseTime": true,
+				"ShowPanel": true
+			}
+		},
+		{
+			"args": [
+				"--UDP",
+				"--list"
+			],
+			"result": {
+				"UseUDP": true,
+				"List": true
+			}
+		},
+		{
+			"args": [
+				"--udpX"
+			],
+			"result": {
+				"UseUDP": true
+			}
+		},
+		{
+			"args": [
+				"--MonitorID=DISPLAY#GSM7707#ABC"
+			],
+			"result": {
+				"MonitorID": "display#gsm7707#abc"
+			}
+		},
+		{
+			"args": [
+				"C:\\Program Files\\Twinkle Tray\\Twinkle Tray.exe",
+				"--dev",
+				"--panel"
+			],
+			"result": {
+				"ShowPanel": true
+			}
+		},
+		{
+			"args": [
+				"--Set=1e2"
+			],
+			"result": {
+				"Brightness": 100,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--Set=-0"
+			],
+			"result": {
+				"Brightness": 0,
+				"BrightnessType": "set"
+			}
+		},
+		{
+			"args": [
+				"--monitornum=3.5",
+				"--monitornum=4"
+			],
+			"result": {
+				"MonitorNum": 4
+			}
+		}
+	]
+}

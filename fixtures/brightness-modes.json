@@ -1,0 +1,3406 @@
+{
+	"source": "src/electron.js usesGammaSlider, usesExtendedMinimum, usesGammaRamp",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "ddcci",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "wmi",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": true,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "studio-display",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "software",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": {
+					"$js": "undefined"
+				},
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "active",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": {
+					"$js": "undefined"
+				}
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": -1
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 0
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": false,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": false,
+			"extOpt": 1,
+			"gammaSlider": false,
+			"extendedMinimum": false,
+			"gammaRamp": false
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": false,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		},
+		{
+			"monitor": {
+				"key": "K",
+				"type": "none",
+				"hdr": "supported",
+				"gammaBrightness": 100
+			},
+			"gammaOpt": true,
+			"extOpt": 1,
+			"gammaSlider": true,
+			"extendedMinimum": false,
+			"gammaRamp": true
+		}
+	]
+}

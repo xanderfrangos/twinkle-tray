@@ -1,0 +1,1007 @@
+{
+	"source": "src/electron.js applyLinkedFeatures",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 0,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 0
+				},
+				{
+					"vcp": "0x62",
+					"raw": 0
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 10,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 10
+				},
+				{
+					"vcp": "0x62",
+					"raw": 24
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 33,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 33
+				},
+				{
+					"vcp": "0x62",
+					"raw": 82
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 50,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 50
+				},
+				{
+					"vcp": "0x62",
+					"raw": 124
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 60,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 60
+				},
+				{
+					"vcp": "0x62",
+					"raw": 150
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 79.6,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 79
+				},
+				{
+					"vcp": "0x62",
+					"raw": 198
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				],
+				"0x62": [
+					30,
+					65535
+				],
+				"0x10": [
+					1,
+					2
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true,
+					"maxVisual": 100
+				},
+				"0x62": {
+					"linked": true,
+					"maxVisual": 80,
+					"maxRawValue": 200
+				},
+				"0x10": {
+					"linked": false
+				}
+			},
+			"enabled": {
+				"0x12": true,
+				"0x62": true,
+				"0x10": true
+			},
+			"level": 100,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 100
+				},
+				{
+					"vcp": "0x62",
+					"raw": 200
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 0,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 26
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 10,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 58
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 33,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 138
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 50,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 194
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 60,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 229
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 79.6,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 229
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					255
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": 1,
+					"maxVisual": "60",
+					"min": 10,
+					"max": 90
+				}
+			},
+			"enabled": {
+				"0x12": true
+			},
+			"level": 100,
+			"writes": [
+				{
+					"vcp": "0x12",
+					"raw": 229
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 0,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 10,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 33,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 50,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 60,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 79.6,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": {
+				"0x12": {
+					"linked": true
+				}
+			},
+			"enabled": {
+				"0x12": false
+			},
+			"level": 100,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 0,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 0
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 10,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 10
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 33,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 33
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 50,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 50
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 60,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 60
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 79.6,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 79
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x62": [
+					10,
+					100
+				],
+				"0xE0": [
+					3,
+					11
+				]
+			},
+			"settings": {
+				"0x62": {
+					"linked": true,
+					"maxVisual": "abc"
+				},
+				"0xE0": {
+					"linked": true,
+					"maxVisual": 50,
+					"min": 1,
+					"max": 2
+				}
+			},
+			"enabled": {
+				"0x62": true,
+				"0xE0": true
+			},
+			"level": 100,
+			"writes": [
+				{
+					"vcp": "0x62",
+					"raw": 100
+				},
+				{
+					"vcp": "0xE0",
+					"raw": 1
+				}
+			]
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 0,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 10,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 33,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 50,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 60,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 79.6,
+			"writes": []
+		},
+		{
+			"features": {
+				"0x12": [
+					50,
+					100
+				]
+			},
+			"settings": null,
+			"enabled": {
+				"0x12": true
+			},
+			"level": 100,
+			"writes": []
+		}
+	]
+}

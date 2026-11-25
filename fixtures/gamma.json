@@ -1,0 +1,230 @@
+{
+	"source": "src/electron.js gamma slider and extended minimum helpers",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"fn": "sliderToGamma",
+			"input": -5,
+			"result": 20
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 0,
+			"result": 20
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 1,
+			"result": 21
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 10,
+			"result": 28
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 33.3,
+			"result": 47
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 50,
+			"result": 60
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 99,
+			"result": 99
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 100,
+			"result": 100
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": 110,
+			"result": 100
+		},
+		{
+			"fn": "sliderToGamma",
+			"input": {
+				"$js": "NaN"
+			},
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 0,
+			"result": 0
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 10,
+			"result": 0
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 20,
+			"result": 0
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 21,
+			"result": 1.25
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 33,
+			"result": 16.25
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 60,
+			"result": 50
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 99.9,
+			"result": 99.87500000000001
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 100,
+			"result": 100
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": 120,
+			"result": 100
+		},
+		{
+			"fn": "gammaToSlider",
+			"input": {
+				"$js": "NaN"
+			},
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 0,
+			"result": 20
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 19.4,
+			"result": 20
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 20,
+			"result": 20
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 20.5,
+			"result": 21
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 55.5,
+			"result": 56
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 100,
+			"result": 100
+		},
+		{
+			"fn": "trackedGamma",
+			"input": 130,
+			"result": 100
+		},
+		{
+			"fn": "trackedGamma",
+			"input": {
+				"$js": "NaN"
+			},
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "breakpoint",
+			"input": {
+				"$js": "undefined"
+			},
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": null,
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": "30",
+			"result": 30
+		},
+		{
+			"fn": "breakpoint",
+			"input": 30,
+			"result": 30
+		},
+		{
+			"fn": "breakpoint",
+			"input": "abc",
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": 0,
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": -5,
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": 90,
+			"result": 90
+		},
+		{
+			"fn": "breakpoint",
+			"input": 91,
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": "45.7",
+			"result": 45
+		},
+		{
+			"fn": "breakpoint",
+			"input": 45.7,
+			"result": 45
+		},
+		{
+			"fn": "breakpoint",
+			"input": true,
+			"result": 20
+		},
+		{
+			"fn": "breakpoint",
+			"input": "0x20",
+			"result": 32
+		},
+		{
+			"fn": "breakpoint",
+			"input": " 25px",
+			"result": 25
+		}
+	]
+}

@@ -1,0 +1,318 @@
+{
+	"source": "src/electron.js and src/Utils.js helpers",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "13",
+			"result": 19
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "0x10",
+			"result": 16
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": 16,
+			"result": 16
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "100",
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "zz",
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": 0,
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": 1.5,
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": true,
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": null,
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "ff",
+			"result": 255
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "FF",
+			"result": 255
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "1g",
+			"result": 1
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": " 1A",
+			"result": 26
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "-5",
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "0x",
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": 255,
+			"result": 255
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": 256,
+			"result": false
+		},
+		{
+			"fn": "parseBrightnessVCP",
+			"input": "256",
+			"result": false
+		},
+		{
+			"fn": "determineTheme",
+			"input": "dark",
+			"systemUsesLight": false,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "dark",
+			"systemUsesLight": true,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "Light",
+			"systemUsesLight": false,
+			"result": "light"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "Light",
+			"systemUsesLight": true,
+			"result": "light"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "DARK",
+			"systemUsesLight": false,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "DARK",
+			"systemUsesLight": true,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "default",
+			"systemUsesLight": false,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "default",
+			"systemUsesLight": true,
+			"result": "light"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "system",
+			"systemUsesLight": false,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "system",
+			"systemUsesLight": true,
+			"result": "light"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "",
+			"systemUsesLight": false,
+			"result": "dark"
+		},
+		{
+			"fn": "determineTheme",
+			"input": "",
+			"systemUsesLight": true,
+			"result": "light"
+		},
+		{
+			"fn": "minMax",
+			"input": [
+				5,
+				0,
+				100
+			],
+			"result": 5
+		},
+		{
+			"fn": "minMax",
+			"input": [
+				-1,
+				0,
+				100
+			],
+			"result": 0
+		},
+		{
+			"fn": "minMax",
+			"input": [
+				101,
+				0,
+				100
+			],
+			"result": 100
+		},
+		{
+			"fn": "minMax",
+			"input": [
+				{
+					"$js": "NaN"
+				},
+				0,
+				100
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "minMax",
+			"input": [
+				50,
+				60,
+				40
+			],
+			"result": 40
+		},
+		{
+			"fn": "minMax",
+			"input": [
+				20,
+				20,
+				100
+			],
+			"result": 20
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "v1.18.0-beta2",
+			"result": 100180000
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "v1.2.3",
+			"result": 100020003
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "v1.2",
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "",
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "1.16.0",
+			"result": 100160000
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "v10.0.1-x",
+			"result": 1000000001
+		},
+		{
+			"fn": "getVersionValue",
+			"input": "vv1.0.0",
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "parseTime",
+			"input": "07:05",
+			"result": 425
+		},
+		{
+			"fn": "parseTime",
+			"input": "7:5",
+			"result": 425
+		},
+		{
+			"fn": "parseTime",
+			"input": "23:59",
+			"result": 1439
+		},
+		{
+			"fn": "parseTime",
+			"input": "0:0",
+			"result": 0
+		},
+		{
+			"fn": "parseTime",
+			"input": "7",
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "parseTime",
+			"input": "",
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "parseTime",
+			"input": "a:b",
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"fn": "parseTime",
+			"input": "12:30:45",
+			"result": 750
+		},
+		{
+			"fn": "parseTime",
+			"input": " 8 : 9 ",
+			"result": 489
+		}
+	]
+}

@@ -1,0 +1,6534 @@
+{
+	"source": "src/electron.js normalizeBrightness",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 0.5
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 1
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 4
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 15
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 15
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 20
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 20
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 33.3
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 33.3
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 75.5
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 99
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.25
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 2
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 8
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 2
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 30
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 7.5
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 18.849999999999998
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 38.33333333333333
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 80.4
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 69.375
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 99.2
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 98.75
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10.45
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10.9
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 13.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 23.5
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 5.555555555555555
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 28
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 11.11111111111111
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 39.97
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 25.888888888888882
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 55
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 44.44444444444444
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 77.95
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 72.77777777777777
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 99.1
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 98.88888888888889
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 0,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 10.45
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 10.9
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 13.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 23.5
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 5.555555555555555
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 28
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 11.11111111111111
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 39.97
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 25.888888888888882
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 55
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 44.44444444444444
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 77.95
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 72.77777777777777
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 99.1
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 98.88888888888889
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 10.666666666666666
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 11.333333333333334
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 15.333333333333332
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 30
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 3.75
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 7.5
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 18.849999999999998
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 38.33333333333333
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 80.4
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 69.375
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 99.2
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 98.75
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10.45
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10.9
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 13.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 23.5
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 5.555555555555555
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 28
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 11.11111111111111
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 39.97
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 25.888888888888882
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 55
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 44.44444444444444
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 77.95
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 72.77777777777777
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 99.1
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 98.88888888888889
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 10,
+			"max": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0.4
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0.625
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 0.8
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 1.25
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 3.2
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 5
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 12
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 18.75
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 16
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 25
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 26.639999999999997
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 41.62499999999999
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 40
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 62.5
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 60.4
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 94.375
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 79.2
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 80
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 80
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.25
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 2
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 8
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 2
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 30
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 7.5
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 18.849999999999998
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 38.33333333333333
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 70.2
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 88.75
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 79.6
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 80
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 80
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10.35
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10.7
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 12.8
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 20.5
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 7.142857142857142
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 24
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 14.285714285714285
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 33.31
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 33.28571428571428
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 45
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 57.14285714285714
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 62.85
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 93.57142857142857
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 79.3
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 80
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 80
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 0,
+			"max": 80,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 20
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 20
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 20.2
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 20.4
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 21.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 26
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 15
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 28
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 33.32
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 33.24999999999999
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 40
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 75
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 50.2
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 59.6
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 60
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 60
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 20
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 20
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 20.333333333333332
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 20.666666666666668
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 22.666666666666668
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 30
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 15
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 18.849999999999998
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 38.33333333333333
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 20.2
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 20.4
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 21.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 26
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 28
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 33.32
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 33.24999999999999
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 40
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 75
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50.2
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 59.6
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 20,
+			"max": 60,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 15
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 20
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 33.3
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 49.333333333333336
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 48.666666666666664
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 44.666666666666664
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 30
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 15
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 20
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 12.525000000000002
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 54.9
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 50.2
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 50,
+			"max": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 5
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 5
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 5.45
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 5.9
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 8.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 18.5
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 11.11111111111111
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 23
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 16.666666666666664
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 34.97
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 31.444444444444443
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 72.95
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 78.33333333333333
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 94.1
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 95
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 95
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 5
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 5
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 5.833333333333333
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 6.666666666666667
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 11.666666666666668
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 30
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 6
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 9
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 18.849999999999998
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 60
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 38.33333333333333
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 77.85
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 72.14285714285714
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 94.3
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 95
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 95
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": -10,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 10
+		},
+		{
+			"value": 0,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 5.45
+		},
+		{
+			"value": 0.5,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 5.9
+		},
+		{
+			"value": 1,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 1
+		},
+		{
+			"value": 4,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 8.6
+		},
+		{
+			"value": 4,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 4
+		},
+		{
+			"value": 15,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 18.5
+		},
+		{
+			"value": 15,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 11.11111111111111
+		},
+		{
+			"value": 20,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 23
+		},
+		{
+			"value": 20,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 16.666666666666664
+		},
+		{
+			"value": 33.3,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 34.97
+		},
+		{
+			"value": 33.3,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 31.444444444444443
+		},
+		{
+			"value": 50,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 50,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 72.95
+		},
+		{
+			"value": 75.5,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 78.33333333333333
+		},
+		{
+			"value": 99,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 94.1
+		},
+		{
+			"value": 99,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 99
+		},
+		{
+			"value": 100,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 95
+		},
+		{
+			"value": 100,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": 120,
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 95
+		},
+		{
+			"value": 120,
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": false,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"normalize": true,
+			"min": 5,
+			"max": 95,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"result": {
+				"$js": "NaN"
+			}
+		}
+	]
+}

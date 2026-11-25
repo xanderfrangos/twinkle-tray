@@ -1,0 +1,80 @@
+name: Rust
+
+# The Rust rewrite (RUST_REWRITE_PLAN.md). Runs when the Rust code, its
+# fixtures or the JavaScript the fixtures come from change.
+on:
+  push:
+    paths: ['crates/**', 'Cargo.*', 'deny.toml', 'fixtures/**', 'src/**', 'tests/**', 'package*.json', '.github/workflows/rust.yml']
+  pull_request:
+    paths: ['crates/**', 'Cargo.*', 'deny.toml', 'fixtures/**', 'src/**', 'tests/**', 'package*.json', '.github/workflows/rust.yml']
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Test and lint
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      # Only the pure JavaScript is needed; skip the native module builds
+      - name: Install JavaScript dependencies
+        run: npm ci --ignore-scripts
+
+      - name: JavaScript tests
+        run: npm test
+
+      - name: Fixtures match the JavaScript
+        shell: bash
+        run: |
+          npm run fixtures
+          git diff --exit-code -- fixtures/ || { echo "::error::Fixtures are out of date. Run 'npm run fixtures' and commit the result."; exit 1; }
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: aarch64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-deny
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo nextest run --workspace
+
+      - name: Doc tests
+        run: cargo test --workspace --doc
+
+      - name: Licences and advisories
+        run: cargo deny check
+
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: windows-2025
+    strategy:
+      matrix:
+        target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --workspace --release --target ${{ matrix.target }}

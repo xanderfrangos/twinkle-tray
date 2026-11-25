@@ -1,0 +1,774 @@
+{
+	"source": "src/electron.js getExtendedMinimumLevel",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": true,
+			"level": 4
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": true,
+			"level": 4
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": true,
+			"level": 10
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": true,
+			"level": 10
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": true,
+			"level": 20
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 0,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": true,
+			"level": 20
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": true,
+			"level": 4
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": true,
+			"level": 4
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": true,
+			"level": 10
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": true,
+			"level": 10
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 21
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 1,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": true,
+			"level": 20
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": true,
+			"level": 4
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": true,
+			"level": 4
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": true,
+			"level": 10
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": true,
+			"level": 10
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 23
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 4,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": true,
+			"level": 20
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 5,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": false,
+			"level": 24
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 50,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": false,
+			"level": 60
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 20,
+			"hardware": 100,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": true,
+			"level": 7
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": true,
+			"level": 7
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": true,
+			"level": 18
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": true,
+			"level": 18
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": true,
+			"level": 35
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 0,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": true,
+			"level": 35
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": true,
+			"level": 7
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": true,
+			"level": 7
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": true,
+			"level": 18
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": true,
+			"level": 18
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 36
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 1,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": true,
+			"level": 35
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": true,
+			"level": 0
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": true,
+			"level": 7
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": true,
+			"level": 7
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": true,
+			"level": 18
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": true,
+			"level": 18
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 4,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": true,
+			"level": 35
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 5,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": false,
+			"level": 38
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 50,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": false,
+			"level": 68
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 20,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 20,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 37,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 37,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 60,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 60,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 100,
+			"pinned": false,
+			"atFloor": false,
+			"level": 100
+		},
+		{
+			"breakpoint": 35,
+			"hardware": 100,
+			"gammaBrightness": 100,
+			"pinned": true,
+			"atFloor": false,
+			"level": 100
+		}
+	]
+}

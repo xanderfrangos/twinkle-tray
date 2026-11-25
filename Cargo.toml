@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The flyout experiments are standalone prototypes with their own lock files.
+exclude = ["experiments"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# preserve_order keeps settings keys in the order the file has them;
+# float_roundtrip reads every number exactly as JavaScript does.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# One version of the windows crate for the whole workspace (plan section 4.6).
+windows = "=0.62.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,591 @@
+{
+	"source": "src/electron.js getLocalization",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"locale": "en-US",
+			"language": "system",
+			"detected": "en"
+		},
+		{
+			"locale": "en-US",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "en-US",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "en-US",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "en-US",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "en-US",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "en-US",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "en-GB",
+			"language": "system",
+			"detected": "en"
+		},
+		{
+			"locale": "en-GB",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "en-GB",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "en-GB",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "en-GB",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "en-GB",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "en-GB",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "en",
+			"language": "system",
+			"detected": "en"
+		},
+		{
+			"locale": "en",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "en",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "en",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "en",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "en",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "en",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "zh-CN",
+			"language": "system",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "zh-CN",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "zh-CN",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "zh-CN",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "zh-CN",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "zh-CN",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "zh-CN",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "zh-TW",
+			"language": "system",
+			"detected": "zh-Hant"
+		},
+		{
+			"locale": "zh-TW",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "zh-TW",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "zh-TW",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "zh-TW",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "zh-TW",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "zh-TW",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "zh-HK",
+			"language": "system",
+			"detected": "zh-Hant"
+		},
+		{
+			"locale": "zh-HK",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "zh-HK",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "zh-HK",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "zh-HK",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "zh-HK",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "zh-HK",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "zh-MO",
+			"language": "system",
+			"detected": "zh-Hant"
+		},
+		{
+			"locale": "zh-MO",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "zh-MO",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "zh-MO",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "zh-MO",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "zh-MO",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "zh-MO",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "zh-SG",
+			"language": "system",
+			"detected": "zh"
+		},
+		{
+			"locale": "zh-SG",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "zh-SG",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "zh-SG",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "zh-SG",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "zh-SG",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "zh-SG",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "pt-BR",
+			"language": "system",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "pt-BR",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "pt-BR",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "pt-BR",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "pt-BR",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "pt-BR",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "pt-BR",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "pt-PT",
+			"language": "system",
+			"detected": "pt-PT"
+		},
+		{
+			"locale": "pt-PT",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "pt-PT",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "pt-PT",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "pt-PT",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "pt-PT",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "pt-PT",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "pt",
+			"language": "system",
+			"detected": "pt"
+		},
+		{
+			"locale": "pt",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "pt",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "pt",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "pt",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "pt",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "pt",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "de-DE",
+			"language": "system",
+			"detected": "de"
+		},
+		{
+			"locale": "de-DE",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "de-DE",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "de-DE",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "de-DE",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "de-DE",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "de-DE",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "fil",
+			"language": "system",
+			"detected": "fil"
+		},
+		{
+			"locale": "fil",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "fil",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "fil",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "fil",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "fil",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "fil",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": "system",
+			"detected": "sr"
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "sr-Latn-RS",
+			"language": 5,
+			"detected": 5
+		},
+		{
+			"locale": "",
+			"language": "system",
+			"detected": ""
+		},
+		{
+			"locale": "",
+			"language": "fr",
+			"detected": "fr"
+		},
+		{
+			"locale": "",
+			"language": "zh_Hans",
+			"detected": "zh_Hans"
+		},
+		{
+			"locale": "",
+			"language": "pt-BR",
+			"detected": "pt-BR"
+		},
+		{
+			"locale": "",
+			"language": {
+				"$js": "undefined"
+			},
+			"detected": {
+				"$js": "undefined"
+			}
+		},
+		{
+			"locale": "",
+			"language": null,
+			"detected": null
+		},
+		{
+			"locale": "",
+			"language": 5,
+			"detected": 5
+		}
+	]
+}

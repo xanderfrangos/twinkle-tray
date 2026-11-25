@@ -1,0 +1,3810 @@
+{
+	"source": "src/Utils.js getCalibratedValue",
+	"generatedBy": "fixtures/generate.cjs",
+	"cases": [
+		{
+			"value": -10,
+			"points": [],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [],
+			"reverse": false,
+			"result": 0.5
+		},
+		{
+			"value": 0.5,
+			"points": [],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"points": [],
+			"reverse": false,
+			"result": 1
+		},
+		{
+			"value": 1,
+			"points": [],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 4,
+			"points": [],
+			"reverse": false,
+			"result": 4
+		},
+		{
+			"value": 4,
+			"points": [],
+			"reverse": true,
+			"result": 4
+		},
+		{
+			"value": 15,
+			"points": [],
+			"reverse": false,
+			"result": 15
+		},
+		{
+			"value": 15,
+			"points": [],
+			"reverse": true,
+			"result": 15
+		},
+		{
+			"value": 20,
+			"points": [],
+			"reverse": false,
+			"result": 20
+		},
+		{
+			"value": 20,
+			"points": [],
+			"reverse": true,
+			"result": 20
+		},
+		{
+			"value": 33.3,
+			"points": [],
+			"reverse": false,
+			"result": 33.3
+		},
+		{
+			"value": 33.3,
+			"points": [],
+			"reverse": true,
+			"result": 33.3
+		},
+		{
+			"value": 50,
+			"points": [],
+			"reverse": false,
+			"result": 50
+		},
+		{
+			"value": 50,
+			"points": [],
+			"reverse": true,
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"points": [],
+			"reverse": false,
+			"result": 75.5
+		},
+		{
+			"value": 75.5,
+			"points": [],
+			"reverse": true,
+			"result": 75.5
+		},
+		{
+			"value": 99,
+			"points": [],
+			"reverse": false,
+			"result": 99
+		},
+		{
+			"value": 99,
+			"points": [],
+			"reverse": true,
+			"result": 99
+		},
+		{
+			"value": 100,
+			"points": [],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 1
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0.25
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 2
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 8
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 2
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 30
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 7.5
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 34.285714285714285
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 10
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 45.68571428571428
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 18.849999999999998
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 60
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 38.33333333333333
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 80.4
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 69.375
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 99.2
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 98.75
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 15,
+					"output": 30
+				},
+				{
+					"input": 50,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 10
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 10
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 10.45
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 10.9
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 13.6
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 4
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 23.5
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 5.555555555555555
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 28
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 11.11111111111111
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 39.97
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 25.888888888888882
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 55
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 44.44444444444444
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 77.95
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 72.77777777777777
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 99.1
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 98.88888888888889
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 0.45
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0.5555555555555556
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 0.9
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 1.1111111111111112
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 3.6
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 4.444444444444445
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 13.5
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 16.666666666666664
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 18
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 22.22222222222222
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 29.969999999999995
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 37
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 45
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 55.55555555555556
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 67.95
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 83.88888888888889
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 89.1
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 99
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 90
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 90
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10.4
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10.8
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 13.2
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 4
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 22
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 6.25
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 26
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 12.5
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 36.64
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 29.124999999999996
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 50
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 70.4
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 81.875
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 89.2
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 99
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 90
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 90
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 0,
+					"output": 10
+				},
+				{
+					"input": 100,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 0.5
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 1
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 4
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 4
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 15
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 15
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 20
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 20
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 33.3
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 33.3
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 50
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 85.3
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 59.166666666666664
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 99.4
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 98.33333333333334
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 50,
+					"output": 50
+				},
+				{
+					"input": 50,
+					"output": 70
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 2
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 0.125
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 4
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 0.25
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 16
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 60
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 3.75
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 80
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 5
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 63.375
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 8.325
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 42.5
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 12.5
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 57.125
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 18.875
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 98.25
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 99.42857142857143
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 20,
+					"output": 80
+				},
+				{
+					"input": 60,
+					"output": 30
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10.4
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 10.8
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 13.2
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 4
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 22
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 6.25
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 26
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 12.5
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 36.64
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 29.124999999999996
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 50
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 50
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 70.4
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 81.875
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 89.2
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 99
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 90
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": 90
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": -5,
+					"output": 10
+				},
+				{
+					"input": 150,
+					"output": 90
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 1
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0.25
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 2
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 8
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 2
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 30
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 7.5
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 40
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 10
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 56.7
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 16.65
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 40
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 25
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 34.666666666666664
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 90.8125
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 97.33333333333333
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 99.625
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 70,
+					"output": 20
+				},
+				{
+					"input": 30,
+					"output": 60
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": -10,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 0
+		},
+		{
+			"value": 0,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 0
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 0.5
+		},
+		{
+			"value": 0.5,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 0.5
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 1
+		},
+		{
+			"value": 1,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 1
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 4
+		},
+		{
+			"value": 4,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 4
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 15
+		},
+		{
+			"value": 15,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 15
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 20
+		},
+		{
+			"value": 20,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 20
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 33.3
+		},
+		{
+			"value": 33.3,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 33.3
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 40
+		},
+		{
+			"value": 50,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 66.66666666666667
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 63.25
+		},
+		{
+			"value": 75.5,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 83.66666666666667
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 98.5
+		},
+		{
+			"value": 99,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 99.33333333333333
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 100,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": 100
+		},
+		{
+			"value": 120,
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": 100
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": false,
+			"result": {
+				"$js": "NaN"
+			}
+		},
+		{
+			"value": {
+				"$js": "NaN"
+			},
+			"points": [
+				{
+					"input": 40,
+					"output": 40
+				},
+				{
+					"input": 60,
+					"output": 40
+				}
+			],
+			"reverse": true,
+			"result": {
+				"$js": "NaN"
+			}
+		}
+	]
+}

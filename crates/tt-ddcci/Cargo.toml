@@ -1,0 +1,16 @@
+[package]
+name = "tt-ddcci"
+description = "Port of node-ddcci. Phase 1 has only the capabilities-string parser; phase 2 adds the Windows calls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

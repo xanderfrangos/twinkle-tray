@@ -1,0 +1,20 @@
+[package]
+name = "tt-hdr"
+description = "Port of windows-hdr: advanced colour state and SDR white level"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Devices_Display"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "bindings/*"]
 # The flyout experiments are standalone prototypes with their own lock files.
 exclude = ["experiments"]
 

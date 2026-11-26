@@ -40,7 +40,7 @@ The main decisions, with reasons given in the sections named:
 - **The flyout is a window that never moves, with the backdrop and the slide drawn inside it.** That keeps it on one display and off the taskbar by construction, with real Acrylic or Mica. This is the research result in section 7. Five experiments have passed on this machine: the card never reached a real second display or the taskbar (experiment 1), the slide showed no skipped frames on 240 Hz and 60 Hz displays even with the app's main thread busy (experiment 3), a small effect graph matched the colour and grain of the real Quick Settings to within a few levels in dark and light mode (experiment 4), the real React panel ran inside the card with mouse, wheel, keyboard, touch, focus and the accessibility tree all working (experiment 5), and 200 scripted open-and-close cycles by tray click, hotkey, Esc and clicking away ended cleanly every time, including across a real Explorer restart (experiment 6). Five experiments are still open, and section 7 keeps two fallbacks.
 - **Existing users must be able to update in place.** Settings files, monitor identifiers, the command line, the named pipe, the UDP protocol and the installer upgrade path are compatibility surfaces. They are listed in section 13 and tested in section 9.
 
-**Where it stands (2026-11-25):** phase 1 is written and its tests pass on this machine. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. The CI workflow has not run on GitHub yet. Details in section 8, phase 1.
+**Where it stands (2026-11-25):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. The CI workflow has not run on GitHub yet. Details in section 8.
 
 ---
 
@@ -1041,6 +1041,43 @@ Not checked yet: `cargo deny` (not installed here) and the arm64 build (target n
 
 Done when: the comparison scripts show no differences on the test machines, and a beta with the Rust DDC/CI module has run for one release without new detection reports.
 
+**Status (2026-11-25): steps 1 to 3 done on one machine; step 3's beta release and step 4 not started.**
+
+Test machine: Windows 11, three external monitors over DDC/CI (Gigabyte GBT2729, LG GSM7707, Dell DELA0B8), no internal panel, HDR off.
+
+| Crate | Ported from | `ttctl` | Comparison with the Node module |
+|---|---|---|---|
+| `tt-ddcci` | `ddcci.cc`, literally: matching order, validation methods, handle reuse, exclusion, retries | `ddcci monitors, list, get, set, caps, inputs, hl, report` | No differences in the monitor list, identifiers, capabilities strings, VCP reads, inputs, high-level reads, a second refresh reusing handles, fast detection with one display blocked, and the legacy method. A write (brightness 41 → 42 → 41) read back correctly |
+| `tt-displayconfig` | `win32-displayconfig`: query, `extractDisplayConfig`, the change listener, the refresh-rate lookup | `displayconfig query, extract, refresh-rate, watch` | No differences in 26,255 values from `queryDisplayConfig` and 2,553 from `extractDisplayConfig` |
+| `tt-hdr` | `windows-hdr` | `hdr displays, set-sdr` | No differences. The SDR write was only checked as refused: no display has HDR on |
+| `tt-wmi` | `wmi-bridge`, on raw COM | `wmi monitors, get, set` | No differences. No display here reports brightness through WMI, so a successful set wasn't tried |
+| `tt-windows-utils::display_brightness` | the gamma-ramp module, with every constant | `gamma get, set, ramp` | No differences. Each module set 95% on one display for about a second; the two ramps were identical in all 768 entries, and 100% restored the original ramp exactly. The curve maths also matches a fixture built by compiling the C++ functions unchanged (`fixtures/gen/gamma-curve.cjs`, needs MSVC) |
+
+The comparison scripts are in `crates/ttctl/compare`. Each runs the same calls through the Node module and through `ttctl`, one after the other, and exits with 1 on any difference.
+
+Step 3, the binding: `bindings/ddcci-node` is a napi-rs addon with the same 14 exports as the C++ addon. `node crates/ttctl/compare/ddcci.cjs --binding` loads both addons into one Node process and runs the same sequence through each, including error objects and their `win32Code`: no differences. How it is wired into the app:
+
+- **Setting:** `useRustDDCCI`, default off, shown as "Rust DDC/CI module (beta)" on the settings window's Debug page. Turning it on or off restarts the monitor worker with the other module and runs a full refresh.
+- **Loading:** the host passes `TT_DDCCI_BACKEND` to the worker when it starts it. `node-ddcci/index.js` then loads `rust/ddcci_rs.node`, and falls back to the C++ addon if that file is missing or lacks an export. The worker logs which module it loaded, and the diagnostics report includes it (`ddcciBackend`, `ddcciBackendFallbackReason`).
+- **Building:** `npm run rust-ddcci -- x64|arm64` builds the addon into the module folder. Every packaging script runs it first; electron-builder packages the file. CI installs Rust and builds it with `--required`, so a release can't ship without it. On a machine without Rust the script only warns, and the app uses the C++ addon. The C runtime is linked statically (`.cargo/config.toml`), so users don't need the Visual C++ redistributable.
+- **Tested here:** the real `Monitors.js` worker, started once with each module on this machine's displays, gave identical results for a full refresh, the capabilities pass and a VCP read. With the Rust file hidden it loaded the C++ addon and said why. **Not tested:** the toggle and worker restart inside the running Electron app, and a packaged build (Electron isn't installed in this checkout).
+
+Still to do for step 3: a beta release with the setting, and one release without new detection reports.
+
+Design points that differ from the C++ on purpose:
+
+- The physical-monitor handle is a type that destroys itself when nothing refers to it any more. The C++ rule that only one map may destroy a handle is gone.
+- Log lines go to a callback (standard error by default), not standard output. In phase 3 the worker's standard output carries its messages.
+- WMI instance names are decoded from UTF-16. The C++ converted them with the system code page and then read the bytes as UTF-8, which garbles non-ASCII names.
+
+Found in the C++ and JavaScript (also in section 11):
+
+- `windows-hdr.cc:241`: on Windows before 11 24H2, reading the HDR state works by setting the SDR white level, so a read writes to the display.
+- `ddcci.cc:755`: the legacy method leaves `handleIsValid` uninitialized. On this machine the legacy method finds no monitors at all, in both versions, because it expects physical monitor `i` to be named `Monitor<i>`, and here they are `Monitor1` for index 0.
+- `win32-displayconfig.cc:510` spells LVDS as "ldvs", and `Monitors.js:1262` relies on the misspelling. Kept.
+
+Not covered yet: Windows 10, arm64 hardware, an internal panel (WMI), HDR on, a monitor that fails DDC/CI, display changes while running. Each needs another test machine or a person.
+
 ### Phase 3: The monitor worker (swap B)
 
 1. `tt-monitors`: port `Monitors.js`. Keep the structure:
@@ -1266,6 +1303,9 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | Pipe and UDP `set` with `monitor: "all"` always sets brightness, whatever `vcp` says | `electron.js:6468` |
 | The panel's `setVCP` handler uses variables that don't exist after sending, so it throws on every send | `panel-preload.js:426` |
 | A settings file that starts with a byte-order mark resets every setting; a `settingsVer` that isn't text stops the app from starting (the Rust port already handles both) | `electron.js:1044`, `:1064` |
+| On Windows before 11 24H2, reading a display's HDR state sets its SDR white level | `windows-hdr.cc:241` |
+| The legacy DDC/CI method leaves `handleIsValid` uninitialized | `ddcci.cc:755` |
+| WMI monitor names with non-ASCII characters come out garbled (the Rust port already decodes them correctly) | `wmi-bridge.cc:112` |
 
 **Decide (behaviour change users may notice)**
 

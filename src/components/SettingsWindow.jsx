@@ -1767,6 +1767,8 @@ export default class SettingsWindow extends PureComponent {
 
                                     <SettingsOption title="Gamma ramp fallback" description="Adjust brightness with the display's gamma ramp when no hardware brightness control (DDC/CI, WMI) is available. This dims the image instead of the backlight." input={this.renderToggle("useSoftwareBrightnessFallback")} />
 
+                                    <SettingsOption title="Rust DDC/CI module (beta)" description="Use the Rust version of the DDC/CI module, which finds displays and changes their brightness. Changing this restarts display detection. If the Rust module can't load, the current module is used." input={this.renderToggle("useRustDDCCI")} />
+
                                     <SettingsOption title={T.t("SETTINGS_MONITORS_HDR_DISPLAYS_TITLE")} description={T.t("SETTINGS_MONITORS_HDR_DISPLAYS_DESC")} expandable={true}>
                                         {this.getHDRMonitors()}
                                     </SettingsOption>

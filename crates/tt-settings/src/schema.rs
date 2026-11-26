@@ -193,6 +193,9 @@ pub struct Settings {
     pub preferred_ddcci_method: String,
     #[serde(rename = "lastDetectedDDCCIMethod", deserialize_with = "de_string")]
     pub last_detected_ddcci_method: String,
+    /// Beta: the worker loads the Rust DDC/CI addon instead of the C++ one.
+    #[serde(rename = "useRustDDCCI", deserialize_with = "de_bool")]
+    pub use_rust_ddcci: bool,
     #[serde(rename = "forceLowPowerGPU", deserialize_with = "de_bool")]
     pub force_low_power_gpu: bool,
     #[serde(

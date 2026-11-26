@@ -289,6 +289,8 @@ async function handleMonitorMessage(data) {
             process.send({
                 type: `getReport`,
                 report: {
+                    ddcciBackend: (ddcci ? ddcci.backend : "not loaded"),
+                    ddcciBackendFallbackReason: (ddcci ? ddcci.backendFallbackReason : null),
                     lastDDCCIList,
                     lastWMI,
                     lastWin32,
@@ -2023,6 +2025,8 @@ function getDDCCI() {
     if (ddcci) return false;
     try {
         ddcci = require("@hensm/ddcci");
+        console.log(`DDC/CI module: ${ddcci.backend === "rust" ? "Rust (tt-ddcci)" : "C++"}`
+            + (ddcci.backendFallbackReason ? `. The Rust module couldn't load: ${ddcci.backendFallbackReason}` : ""))
         // Level 2 (verbose) in dev; level 1 (errors/warnings) otherwise, captured to the session log
         ddcci._setLogLevel(isDev ? 2 : 1);
         return true;

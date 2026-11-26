@@ -1,0 +1,19 @@
+[package]
+name = "ttctl"
+description = "Command-line tool over the hardware crates: testing on real displays, and for users reporting detection problems"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+tt-ddcci = { path = "../tt-ddcci" }
+tt-displayconfig = { path = "../tt-displayconfig" }
+tt-hdr = { path = "../tt-hdr" }
+tt-wmi = { path = "../tt-wmi" }
+tt-windows-utils = { path = "../tt-windows-utils" }
+
+[lints]
+workspace = true

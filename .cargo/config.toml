@@ -1,0 +1,4 @@
+# Link the C runtime statically, so the app and the Rust DDC/CI addon don't
+# need the Visual C++ redistributable on users' machines.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

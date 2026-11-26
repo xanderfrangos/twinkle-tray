@@ -343,6 +343,33 @@ function clearDDCSafetyStatus() {
   }
 }
 
+// Beta: the Rust port of the DDC/CI module (plan phase 2). "rust" or "cpp".
+let monitorsThreadBackend = false
+let ddcciBackendRestartPromise = false
+function getDDCCIBackend() {
+  return (settings.useRustDDCCI === true ? "rust" : "cpp")
+}
+
+// The worker loads its DDC/CI module once, so switching means a new worker.
+async function restartMonitorThreadForDDCCIBackend() {
+  if (ddcciBackendRestartPromise) return ddcciBackendRestartPromise
+
+  ddcciBackendRestartPromise = (async () => {
+    console.log(`Restarting the monitor thread to use the ${getDDCCIBackend() === "rust" ? "Rust" : "C++"} DDC/CI module`)
+    await stopMonitorThread()
+    const thread = startMonitorThread({ allowWhileWindowsIdle: true })
+    if (!thread) throw new Error("Monitor thread could not be restarted for the DDC/CI module change.")
+    await waitForMonitorThreadReady(thread)
+    await refreshMonitors(true, true, true)
+  })().catch(error => {
+    console.error("Couldn't switch the DDC/CI module.", error)
+  }).finally(() => {
+    ddcciBackendRestartPromise = false
+  })
+
+  return ddcciBackendRestartPromise
+}
+
 async function retryDDCCIValidation(newSettings = { preferredDDCCIMethod: "auto" }) {
   if (ddcSafetyRetryPromise) return ddcSafetyRetryPromise
 
@@ -373,7 +400,9 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   monitorThreadStartDeferred = false
   console.log("Starting monitor thread")
   const skipTest = (settings.preferredDDCCIMethod == "auto" ? false : true)
-  monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true })
+  // The DDC/CI module is chosen when the worker starts (see restartMonitorThreadForDDCCIBackend)
+  monitorsThreadBackend = getDDCCIBackend()
+  monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true, env: { ...process.env, TT_DDCCI_BACKEND: monitorsThreadBackend } })
   logger.attachChild(monitorsThreadReal, "MON")
   const monitorThread = monitorsThreadReal
   monitorThread.on("message", (data) => {
@@ -990,6 +1019,7 @@ const defaultSettings = {
   userSkipReapply: [],
   preferredDDCCIMethod: "accurate",
   lastDetectedDDCCIMethod: "none",
+  useRustDDCCI: false,
   forceLowPowerGPU: false,
   ddcPowerOffValue: 5,
   disableAutoRefresh: false,
@@ -1341,6 +1371,10 @@ function processSettings(newSettings = {}, sendUpdate = true) {
 
     if (newSettings.userDDCBrightnessVCPs !== undefined) {
       shouldRefreshMonitors = true
+    }
+
+    if (newSettings.useRustDDCCI !== undefined && monitorsThreadBackend && monitorsThreadBackend !== getDDCCIBackend()) {
+      restartMonitorThreadForDDCCIBackend()
     }
 
     if (newSettings.disableDDCDisplays !== undefined) {

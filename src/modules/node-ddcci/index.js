@@ -1,10 +1,38 @@
 "use strict";
 
-const ddcci = require("bindings")("ddcci");
 const vcp = require("./vcp");
+
+// The functions both addons must export
+const NATIVE_FUNCTIONS = [
+    "getMonitorList", "getAllMonitors", "clearDisplayCache", "refresh", "setVCP", "getVCP",
+    "getCapabilitiesString", "saveCurrentSettings", "getHighLevelBrightness", "setHighLevelBrightness",
+    "getHighLevelContrast", "setHighLevelContrast", "setLogLevel", "getMonitorInputs"
+];
+
+// Picks the addon. With TT_DDCCI_BACKEND=rust (the useRustDDCCI setting) the
+// Rust port (bindings/ddcci-node, built into rust/ddcci_rs.node) is loaded;
+// if it is missing or incomplete, the C++ addon is used instead.
+function loadNative() {
+    if (process.env.TT_DDCCI_BACKEND === "rust") {
+        try {
+            const native = require("./rust/ddcci_rs.node");
+            const missing = NATIVE_FUNCTIONS.filter(name => typeof native[name] !== "function");
+            if (missing.length) throw new Error(`missing exports: ${missing.join(", ")}`);
+            return { native, backend: "rust", fallbackReason: null };
+        } catch (e) {
+            return { native: require("bindings")("ddcci"), backend: "cpp", fallbackReason: String(e?.message || e) };
+        }
+    }
+    return { native: require("bindings")("ddcci"), backend: "cpp", fallbackReason: null };
+}
+const { native: ddcci, backend, fallbackReason } = loadNative();
 
 module.exports = {
     vcp
+
+    // "rust" or "cpp", and why the Rust addon wasn't used when it was asked for
+    , backend
+    , backendFallbackReason: fallbackReason
 
     , _getVCP: ddcci.getVCP
     , _setVCP: ddcci.setVCP

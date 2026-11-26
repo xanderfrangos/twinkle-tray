@@ -1,10 +1,19 @@
-//! Port of `node-ddcci` (`src/modules/node-ddcci`).
+//! Port of `node-ddcci` (`src/modules/node-ddcci`): finding monitors that
+//! answer DDC/CI, matching them to their device keys, and reading and
+//! writing VCP codes.
 //!
-//! Phase 1 holds only the capabilities-string parser, which is pure. Phase 2
-//! adds the Windows calls; it will relax `forbid(unsafe_code)` to the FFI
-//! module only.
-#![forbid(unsafe_code)]
+//! [`Ddcci`] holds what the C++ module kept in globals. The Windows calls
+//! are in `win`, the only module with `unsafe` code; the capabilities parser
+//! and the input-list reader are pure.
+#![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod capabilities;
+pub mod inputs;
+#[cfg(windows)]
+mod monitors;
+#[cfg(windows)]
+mod win;
 
 pub use capabilities::{Capabilities, parse_capabilities};
+#[cfg(windows)]
+pub use monitors::{DdcError, Ddcci, Logger, Method, MonitorInfo, is_excluded};

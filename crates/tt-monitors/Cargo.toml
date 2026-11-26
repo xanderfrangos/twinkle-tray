@@ -1,0 +1,28 @@
+[package]
+name = "tt-monitors"
+description = "Port of Monitors.js: the monitor worker that finds displays and reads and sets brightness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tt-monitor-worker"
+path = "src/bin/tt-monitor-worker.rs"
+
+[dependencies]
+serde_json.workspace = true
+tt-settings = { path = "../tt-settings" }
+tt-ddcci = { path = "../tt-ddcci" }
+
+[target.'cfg(windows)'.dependencies]
+serde = { workspace = true }
+tt-displayconfig = { path = "../tt-displayconfig" }
+tt-hdr = { path = "../tt-hdr" }
+tt-wmi = { path = "../tt-wmi" }
+tt-windows-utils = { path = "../tt-windows-utils" }
+windows = { workspace = true, features = ["Win32_System_Threading"] }
+
+[lints]
+workspace = true

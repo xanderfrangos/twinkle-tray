@@ -1769,6 +1769,8 @@ export default class SettingsWindow extends PureComponent {
 
                                     <SettingsOption title="Rust DDC/CI module (beta)" description="Use the Rust version of the DDC/CI module, which finds displays and changes their brightness. Changing this restarts display detection. If the Rust module can't load, the current module is used." input={this.renderToggle("useRustDDCCI")} />
 
+                                    <SettingsOption title="Rust monitor worker (beta)" description="Use the Rust version of the background worker that finds displays and changes their brightness. Changing this restarts display detection. If the Rust worker can't start, the current worker is used." input={this.renderToggle("useRustMonitorWorker")} />
+
                                     <SettingsOption title={T.t("SETTINGS_MONITORS_HDR_DISPLAYS_TITLE")} description={T.t("SETTINGS_MONITORS_HDR_DISPLAYS_DESC")} expandable={true}>
                                         {this.getHDRMonitors()}
                                     </SettingsOption>

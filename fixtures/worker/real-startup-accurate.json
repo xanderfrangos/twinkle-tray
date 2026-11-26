@@ -1,0 +1,9748 @@
+{
+	"name": "real-startup-accurate",
+	"description": "Startup with Accurate detection: full refresh, capabilities enrichment, a brightness read with the shown features, one VCP read and the diagnostics report.",
+	"source": "real hardware (3 DDC/CI monitors)",
+	"args": [
+		"--isdev=false",
+		"--skiptest=true"
+	],
+	"env": {},
+	"events": [
+		{
+			"out": {
+				"type": "ready"
+			}
+		},
+		{
+			"in": {
+				"type": "settings",
+				"settings": {
+					"isDev": false,
+					"settingsVer": "v1.18.0-beta2",
+					"settingsBuild": "63a2bfc06b9f3d7c07db7b4afd94cb27b4a1a59a",
+					"userClosedIntro": true,
+					"theme": "default",
+					"icon": "fluent",
+					"updateInterval": 500,
+					"openAtLogin": true,
+					"brightnessAtStartup": true,
+					"killWhenIdle": false,
+					"remaps": {
+						"\\\\?\\DISPLAY#GBT2729#5&7a9822e&0&UID4353": {
+							"min": 0,
+							"max": 100,
+							"calibration": []
+						},
+						"\\\\?\\DISPLAY#GSM7707#5&7a9822e&0&UID4355": {
+							"min": 0,
+							"max": 100,
+							"calibration": [
+								{
+									"input": 70,
+									"output": 30
+								}
+							]
+						},
+						"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&0&UID4641": {
+							"min": 0,
+							"max": 100,
+							"calibration": [
+								{
+									"input": 70,
+									"output": 30
+								}
+							]
+						}
+					},
+					"hotkeys": [
+						{
+							"accelerator": "Control+num9",
+							"actions": [
+								{
+									"type": "offset",
+									"target": "brightness",
+									"monitors": {},
+									"allMonitors": true,
+									"value": "5",
+									"values": [
+										0
+									],
+									"id": "9b5e9956-91b8-4dc5-9a29-567c4f771ac5"
+								}
+							],
+							"id": "e1f100f6-cc77-4e8c-aefd-16e52dbf4182",
+							"active": true
+						},
+						{
+							"accelerator": "Control+num8",
+							"actions": [
+								{
+									"type": "offset",
+									"target": "brightness",
+									"monitors": {},
+									"allMonitors": true,
+									"value": "-5",
+									"values": [
+										0
+									],
+									"id": "9b5e9956-91b8-4dc5-9a29-567c4f771ac5"
+								}
+							],
+							"id": "5cc53d1e-c242-4326-8b4c-1e39963884a5",
+							"active": true
+						},
+						{
+							"accelerator": "Control+num7",
+							"actions": [
+								{
+									"type": "off",
+									"target": "brightness",
+									"monitors": {},
+									"allMonitors": false,
+									"value": 0,
+									"values": [
+										0
+									],
+									"id": "9b5e9956-91b8-4dc5-9a29-567c4f771ac5"
+								}
+							],
+							"id": "58a652d1-ad3a-4f0a-b485-546118bd6a2e",
+							"active": true
+						},
+						{
+							"accelerator": "Control+num1",
+							"name": "hotkey",
+							"showInPanel": true,
+							"actions": [
+								{
+									"type": "hdr",
+									"target": "brightness",
+									"monitors": {
+										"\\\\?\\DISPLAY#GBT2729#5&7a9822e&0&UID4353": true
+									},
+									"allMonitors": false,
+									"value": 1,
+									"values": [
+										0
+									],
+									"wait": 0,
+									"id": "a5fde8f6-5b73-4044-8134-9f653337c971"
+								}
+							],
+							"id": "fc61655a-c970-4622-bf58-cea4c37a8700",
+							"active": true
+						},
+						{
+							"accelerator": "Control+num2",
+							"name": "hotkey 2",
+							"showInPanel": true,
+							"actions": [
+								{
+									"type": "hdr",
+									"target": "brightness",
+									"monitors": {
+										"\\\\?\\DISPLAY#GBT2729#5&7a9822e&0&UID4353": true
+									},
+									"allMonitors": false,
+									"value": 0,
+									"values": [
+										0
+									],
+									"wait": 0,
+									"id": "a5fde8f6-5b73-4044-8134-9f653337c971"
+								}
+							],
+							"id": "27c1f40e-4731-4bb5-9835-09bf85c30763",
+							"active": true
+						}
+					],
+					"hotkeyPercent": 10,
+					"adjustmentTimes": [],
+					"adjustmentTimeIndividualDisplays": false,
+					"adjustmentTimeSpeed": "normal",
+					"adjustmentTimeAnimate": false,
+					"adjustmentTimeLongitude": 0,
+					"adjustmentTimeLatitude": 0,
+					"checkTimeAtStartup": true,
+					"order": [
+						"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641"
+					],
+					"monitorFeatures": {
+						"GBT2729": {
+							"0x60": false,
+							"0x12": false,
+							"0x62": false
+						},
+						"GSM7707": {
+							"0x60": false,
+							"0x12": false,
+							"0x62": false
+						},
+						"DELA0B8": {
+							"0x12": false
+						}
+					},
+					"monitorFeaturesSettings": {
+						"GBT2729": {
+							"0x60": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 100,
+								"maxVisual": 100,
+								"linked": false
+							},
+							"0x12": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 100,
+								"maxVisual": 100,
+								"linked": false
+							},
+							"0x62": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 100,
+								"maxVisual": 100,
+								"linked": false
+							}
+						},
+						"GSM7707": {
+							"0x60": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 100,
+								"maxVisual": 100,
+								"linked": false
+							},
+							"0x12": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 70,
+								"maxVisual": 10,
+								"linked": false
+							},
+							"0x62": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 100,
+								"maxVisual": 100,
+								"linked": false
+							}
+						},
+						"DELA0B8": {
+							"0x12": {
+								"icon": "e897",
+								"iconType": "windows",
+								"iconText": "",
+								"iconPath": "",
+								"min": 0,
+								"max": 70,
+								"maxVisual": 10,
+								"linked": false
+							}
+						}
+					},
+					"hideDisplays": {},
+					"hdrDisplays": {},
+					"gammaAsMainSliderDisplays": {
+						"5&7a9822e&1&UID4352": false
+					},
+					"extendMinimumDisplays": {
+						"5&7a9822e&0&UID4353": true,
+						"5&7a9822e&0&UID4355": true,
+						"5&7a9822e&0&UID4641": true,
+						"5&7a9822e&1&UID4353": false,
+						"5&7a9822e&1&UID4355": false,
+						"5&7a9822e&1&UID4641": false
+					},
+					"extendMinimumBreakpoints": {},
+					"sdrAsMainSliderDisplays": {
+						"5&7a9822e&0&UID4353": false,
+						"5&7a9822e&0&UID4352": false
+					},
+					"sdrAsMainSlider": false,
+					"checkForUpdates": true,
+					"dismissedUpdate": "v1.18.0-beta1",
+					"language": "system",
+					"names": {},
+					"analytics": false,
+					"scrollShortcut": true,
+					"scrollShortcutAmount": 4,
+					"scrollFlyoutAmount": 2,
+					"invertScroll": false,
+					"useAcrylic": true,
+					"useNativeAnimation": false,
+					"sleepAction": "ps",
+					"hotkeysBreakLinkedLevels": true,
+					"enableSunValley": true,
+					"isWin11": true,
+					"windowsStyle": "system",
+					"hideClosedLid": false,
+					"getDDCBrightnessUpdates": false,
+					"detectIdleTimeEnabled": true,
+					"detectIdleTimeSeconds": 0,
+					"detectIdleTimeMinutes": "3",
+					"detectIdleCheckFullscreen": true,
+					"detectIdleMedia": true,
+					"idleRestoreSeconds": 0,
+					"wakeRestoreSeconds": 0,
+					"hardwareRestoreSeconds": 0,
+					"restartOnWake": false,
+					"checkVCPWaitMS": 20,
+					"overrideTaskbarPosition": false,
+					"overrideTaskbarGap": false,
+					"disableAppleStudio": false,
+					"disableHighLevel": false,
+					"disableWMIC": false,
+					"disableWMI": false,
+					"disableWin32": false,
+					"disableHDR": false,
+					"useSoftwareBrightnessFallback": false,
+					"useWin32Event": true,
+					"useElectronEvents": true,
+					"useWmDisplayChangeEvent": true,
+					"useScMonitorPowerEvent": true,
+					"useGuidPresenceEvent": true,
+					"useGuidBrightnessEvent": true,
+					"recreateTray": false,
+					"recreateFlyout": false,
+					"defaultOverlayType": "safe",
+					"disableMouseEvents": false,
+					"disableThrottling": false,
+					"userDDCBrightnessVCPs": {},
+					"userSkipReapply": [],
+					"preferredDDCCIMethod": "accurate",
+					"lastDetectedDDCCIMethod": "none",
+					"forceLowPowerGPU": false,
+					"ddcPowerOffValue": 5,
+					"disableAutoRefresh": false,
+					"disableAutoApply": false,
+					"disableOnLockScreen": true,
+					"udpEnabled": false,
+					"udpRemote": false,
+					"udpPortStart": 14715,
+					"udpPortActive": 14715,
+					"udpKey": "scrubbed",
+					"showConsole": false,
+					"logging": true,
+					"profiles": [],
+					"uuid": "scrubbed",
+					"branch": "beta",
+					"lightSensor": {
+						"enabled": false,
+						"active": "fake",
+						"sensorPollingInterval": 10,
+						"sensors": {
+							"yocto": {
+								"hubUrl": "user:password@localhost"
+							},
+							"fake": {
+								"overriddenLux": 50
+							},
+							"windows": {}
+						},
+						"monitorSettings": {}
+					},
+					"useTaskbarRegistry": false,
+					"disableDDCDisplays": {}
+				}
+			}
+		},
+		{
+			"in": {
+				"type": "ddcBrightnessVCPs",
+				"ddcBrightnessVCPs": {}
+			}
+		},
+		{
+			"in": {
+				"type": "wmi-bridge-ok",
+				"value": true
+			}
+		},
+		{
+			"in": {
+				"type": "localization",
+				"localization": {
+					"GENERIC_DISPLAY_SINGLE": "Display"
+				}
+			}
+		},
+		{
+			"in": {
+				"type": "refreshMonitors",
+				"fullRefresh": true,
+				"generation": 1
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getMonitors",
+				"args": [],
+				"async": true,
+				"result": {
+					"DISPLAY\\GSM81CD\\5&7a9822e&1&UID4352_0": {
+						"InstanceName": "DISPLAY\\GSM81CD\\5&7a9822e&1&UID4352_0",
+						"UserFriendlyName": "LG TV SSCR2"
+					},
+					"DISPLAY\\GBT2729\\5&7a9822e&1&UID4353_0": {
+						"InstanceName": "DISPLAY\\GBT2729\\5&7a9822e&1&UID4353_0",
+						"UserFriendlyName": "AORUS FO27Q2"
+					},
+					"DISPLAY\\GSM7707\\5&7a9822e&1&UID4355_0": {
+						"InstanceName": "DISPLAY\\GSM7707\\5&7a9822e&1&UID4355_0",
+						"UserFriendlyName": "LG HDR 4K"
+					},
+					"DISPLAY\\DELA0B8\\5&7a9822e&1&UID4641_0": {
+						"InstanceName": "DISPLAY\\DELA0B8\\5&7a9822e&1&UID4641_0",
+						"UserFriendlyName": "DELL U2415"
+					}
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "win32-displayconfig",
+				"fn": "extractDisplayConfig",
+				"args": [],
+				"async": true,
+				"result": [
+					{
+						"displayName": "AORUS FO27Q2",
+						"devicePath": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 1056750000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 1056750000,
+								"Denominator": 2720
+							},
+							"vSyncFreq": {
+								"Numerator": 239970,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 2560,
+								"cy": 1440
+							},
+							"totalSize": {
+								"cx": 2720,
+								"cy": 1619
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								160,
+								10,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								160,
+								10,
+								0,
+								0,
+								83,
+								6,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG HDR 4K",
+						"devicePath": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4355
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 533250000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 533250000,
+								"Denominator": 4000
+							},
+							"vSyncFreq": {
+								"Numerator": 59997,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 3840,
+								"cy": 2160
+							},
+							"totalSize": {
+								"cx": 4000,
+								"cy": 2222
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								160,
+								15,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								160,
+								15,
+								0,
+								0,
+								174,
+								8,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "DELL U2415",
+						"devicePath": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4641
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 154000000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 154000000,
+								"Denominator": 2080
+							},
+							"vSyncFreq": {
+								"Numerator": 59950,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 1920,
+								"cy": 1200
+							},
+							"totalSize": {
+								"cx": 2080,
+								"cy": 1235
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								32,
+								8,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								32,
+								8,
+								0,
+								0,
+								211,
+								4,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG TV SSCR2",
+						"devicePath": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4352
+						},
+						"inUse": false,
+						"outputTechnology": "hdmi",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								17,
+								0,
+								0,
+								255,
+								255,
+								255,
+								255,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG TV SSCR2",
+						"devicePath": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4352
+						},
+						"inUse": false,
+						"outputTechnology": "hdmi",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								17,
+								0,
+								0,
+								255,
+								255,
+								255,
+								255,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG TV SSCR2",
+						"devicePath": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4352
+						},
+						"inUse": false,
+						"outputTechnology": "hdmi",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								17,
+								0,
+								0,
+								255,
+								255,
+								255,
+								255,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "AORUS FO27Q2",
+						"devicePath": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 1056750000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 1056750000,
+								"Denominator": 2720
+							},
+							"vSyncFreq": {
+								"Numerator": 239970,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 2560,
+								"cy": 1440
+							},
+							"totalSize": {
+								"cx": 2720,
+								"cy": 1619
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								160,
+								10,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								160,
+								10,
+								0,
+								0,
+								83,
+								6,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "AORUS FO27Q2",
+						"devicePath": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 1056750000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 1056750000,
+								"Denominator": 2720
+							},
+							"vSyncFreq": {
+								"Numerator": 239970,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 2560,
+								"cy": 1440
+							},
+							"totalSize": {
+								"cx": 2720,
+								"cy": 1619
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								160,
+								10,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								160,
+								10,
+								0,
+								0,
+								83,
+								6,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG HDR 4K",
+						"devicePath": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4355
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 533250000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 533250000,
+								"Denominator": 4000
+							},
+							"vSyncFreq": {
+								"Numerator": 59997,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 3840,
+								"cy": 2160
+							},
+							"totalSize": {
+								"cx": 4000,
+								"cy": 2222
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								160,
+								15,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								160,
+								15,
+								0,
+								0,
+								174,
+								8,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG HDR 4K",
+						"devicePath": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4355
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 533250000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 533250000,
+								"Denominator": 4000
+							},
+							"vSyncFreq": {
+								"Numerator": 59997,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 3840,
+								"cy": 2160
+							},
+							"totalSize": {
+								"cx": 4000,
+								"cy": 2222
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								160,
+								15,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								160,
+								15,
+								0,
+								0,
+								174,
+								8,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "DELL U2415",
+						"devicePath": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4641
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 154000000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 154000000,
+								"Denominator": 2080
+							},
+							"vSyncFreq": {
+								"Numerator": 59950,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 1920,
+								"cy": 1200
+							},
+							"totalSize": {
+								"cx": 2080,
+								"cy": 1235
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								32,
+								8,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								32,
+								8,
+								0,
+								0,
+								211,
+								4,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "DELL U2415",
+						"devicePath": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4641
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 154000000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 154000000,
+								"Denominator": 2080
+							},
+							"vSyncFreq": {
+								"Numerator": 59950,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 1920,
+								"cy": 1200
+							},
+							"totalSize": {
+								"cx": 2080,
+								"cy": 1235
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								32,
+								8,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								32,
+								8,
+								0,
+								0,
+								211,
+								4,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_setLogLevel",
+				"args": [
+					1
+				],
+				"result": {
+					"$js": "undefined"
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getAllMonitors",
+				"args": [
+					"fast",
+					true,
+					true,
+					[]
+				],
+				"result": [
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY1",
+						"fullName": "\\\\.\\DISPLAY1\\Monitor1",
+						"physicalName": "\\\\.\\DISPLAY1\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"deviceID": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					},
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY2",
+						"fullName": "\\\\.\\DISPLAY2\\Monitor1",
+						"physicalName": "\\\\.\\DISPLAY2\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"deviceID": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					},
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY3",
+						"fullName": "\\\\.\\DISPLAY3\\Monitor1",
+						"physicalName": "\\\\.\\DISPLAY3\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"deviceID": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					16
+				],
+				"result": [
+					41,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353"
+				],
+				"result": [
+					41,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					16
+				],
+				"result": [
+					24,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355"
+				],
+				"result": [
+					24,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+					16
+				],
+				"result": [
+					27,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641"
+				],
+				"result": [
+					27,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"failed": true,
+					"unsupported": true
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "DELL U2415",
+						"path": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"nits": 80,
+						"hdrSupported": false,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 8
+					},
+					{
+						"name": "AORUS FO27Q2",
+						"path": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					},
+					{
+						"name": "LG HDR 4K",
+						"path": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"nits": 80,
+						"hdrSupported": false,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 8
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY1\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY2\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY3\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"out": {
+				"type": "refreshMonitors",
+				"monitors": {
+					"5&7a9822e&1&UID4352": {
+						"id": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352",
+						"key": "5&7a9822e&1&UID4352",
+						"num": 0,
+						"brightness": 50,
+						"brightnessMax": 100,
+						"brightnessRaw": 50,
+						"type": "none",
+						"connector": "unknown",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"DISPLAY",
+							"GSM81CD",
+							"5&7a9822e&1&UID4352"
+						],
+						"name": "LG TV SSCR2"
+					},
+					"5&7a9822e&1&UID4353": {
+						"id": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"key": "5&7a9822e&1&UID4353",
+						"num": 1,
+						"brightness": 41,
+						"brightnessMax": 100,
+						"brightnessRaw": 41,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"GBT2729",
+							"5&7a9822e&1&UID4353"
+						],
+						"name": "AORUS FO27Q2",
+						"sourceID": 0,
+						"scaling": "identity",
+						"bounds": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY1\\Monitor1",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								41,
+								100,
+								0
+							]
+						},
+						"vcpCodes": {},
+						"featuresPending": true,
+						"brightnessType": 16,
+						"brightnessValues": [
+							41,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"softwarePath": "\\\\.\\DISPLAY1\\Monitor1",
+						"gammaBrightness": 100
+					},
+					"5&7a9822e&1&UID4355": {
+						"id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"key": "5&7a9822e&1&UID4355",
+						"num": 2,
+						"brightness": 24,
+						"brightnessMax": 100,
+						"brightnessRaw": 24,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"GSM7707",
+							"5&7a9822e&1&UID4355"
+						],
+						"name": "LG HDR 4K",
+						"sourceID": 1,
+						"scaling": "identity",
+						"bounds": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY2\\Monitor1",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								24,
+								100,
+								0
+							]
+						},
+						"vcpCodes": {},
+						"featuresPending": true,
+						"brightnessType": 16,
+						"brightnessValues": [
+							24,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"softwarePath": "\\\\.\\DISPLAY2\\Monitor1",
+						"gammaBrightness": 100
+					},
+					"5&7a9822e&1&UID4641": {
+						"id": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"key": "5&7a9822e&1&UID4641",
+						"num": 3,
+						"brightness": 27,
+						"brightnessMax": 100,
+						"brightnessRaw": 27,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"DELA0B8",
+							"5&7a9822e&1&UID4641"
+						],
+						"name": "DELL U2415",
+						"sourceID": 2,
+						"scaling": "identity",
+						"bounds": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY3\\Monitor1",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								27,
+								100,
+								0
+							]
+						},
+						"vcpCodes": {},
+						"featuresPending": true,
+						"brightnessType": 16,
+						"brightnessValues": [
+							27,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"softwarePath": "\\\\.\\DISPLAY3\\Monitor1",
+						"gammaBrightness": 100
+					}
+				},
+				"generation": 1,
+				"canEnrichCapabilities": true
+			}
+		},
+		{
+			"in": {
+				"type": "enrichMonitorCapabilities",
+				"generation": 1
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getCapabilitiesRaw",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353"
+				],
+				"result": "(prot(monitor)type(LCD)model(AORUS)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 06 08 0B 0C 10 12 14(01 02 04 05 06 08 0B) 16 18 1A 52 60(0F 10 11 12) 62 87 8D(01 02) AC AE B2 B6 C6 C8 CA CC(01 02 03 04 06 0A 0D) D6(01 04 05) DF FD FF)mswhql(1)asset_eep(40)mccs_ver(2.2))"
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getCapabilitiesRaw",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355"
+				],
+				"result": "(prot(monitor)type(lcd)UL650_600cmds(01 02 03 0C E3 F3)vcp(02 04 05 08 10 12 14(05 08 0B ) 16 18 1A 52 60( 11 12 0F 10) AC AE B2 B6 C0 C6 C8 C9 D6(01 04) DF 62 8D F4 F5(00 01 02) F6(00 01 02) 4D 4E 4F 15(01 06 09 10 11 13 14 28 29 32  44 48) F7(00 01 02 03) F8(00 01) F9 EF FD(00 01) FE(00 01 02) FF)mccs_ver(2.1)mswhql(1))"
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getCapabilitiesRaw",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641"
+				],
+				"result": "(prot(monitor)type(LCD)model(U2415)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 08 10 12 14(04 0B 05 06 08 09 0C) 16 18 1A 52 60(0F 10 11 12) AA(01 02 04) AC AE B2 B6 C6 C8 C9 D6(01 04 05) DC(00 02 03 05) DF E0 E1 E2(00 01 02 04 14 19 0C 0D 0F 10 11 13) F0(00 08) F1(01 02) F2 FD)mswhql(1)asset_eep(40)mccs_ver(2.1))"
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getMonitors",
+				"args": [],
+				"async": true,
+				"result": {
+					"DISPLAY\\GSM81CD\\5&7a9822e&1&UID4352_0": {
+						"InstanceName": "DISPLAY\\GSM81CD\\5&7a9822e&1&UID4352_0",
+						"UserFriendlyName": "LG TV SSCR2"
+					},
+					"DISPLAY\\GBT2729\\5&7a9822e&1&UID4353_0": {
+						"InstanceName": "DISPLAY\\GBT2729\\5&7a9822e&1&UID4353_0",
+						"UserFriendlyName": "AORUS FO27Q2"
+					},
+					"DISPLAY\\GSM7707\\5&7a9822e&1&UID4355_0": {
+						"InstanceName": "DISPLAY\\GSM7707\\5&7a9822e&1&UID4355_0",
+						"UserFriendlyName": "LG HDR 4K"
+					},
+					"DISPLAY\\DELA0B8\\5&7a9822e&1&UID4641_0": {
+						"InstanceName": "DISPLAY\\DELA0B8\\5&7a9822e&1&UID4641_0",
+						"UserFriendlyName": "DELL U2415"
+					}
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "win32-displayconfig",
+				"fn": "extractDisplayConfig",
+				"args": [],
+				"async": true,
+				"result": [
+					{
+						"displayName": "AORUS FO27Q2",
+						"devicePath": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 1056750000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 1056750000,
+								"Denominator": 2720
+							},
+							"vSyncFreq": {
+								"Numerator": 239970,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 2560,
+								"cy": 1440
+							},
+							"totalSize": {
+								"cx": 2720,
+								"cy": 1619
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								160,
+								10,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								160,
+								10,
+								0,
+								0,
+								83,
+								6,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG HDR 4K",
+						"devicePath": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4355
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 533250000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 533250000,
+								"Denominator": 4000
+							},
+							"vSyncFreq": {
+								"Numerator": 59997,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 3840,
+								"cy": 2160
+							},
+							"totalSize": {
+								"cx": 4000,
+								"cy": 2222
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								160,
+								15,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								160,
+								15,
+								0,
+								0,
+								174,
+								8,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "DELL U2415",
+						"devicePath": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4641
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 154000000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 154000000,
+								"Denominator": 2080
+							},
+							"vSyncFreq": {
+								"Numerator": 59950,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 1920,
+								"cy": 1200
+							},
+							"totalSize": {
+								"cx": 2080,
+								"cy": 1235
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								32,
+								8,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								32,
+								8,
+								0,
+								0,
+								211,
+								4,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG TV SSCR2",
+						"devicePath": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4352
+						},
+						"inUse": false,
+						"outputTechnology": "hdmi",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								17,
+								0,
+								0,
+								255,
+								255,
+								255,
+								255,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG TV SSCR2",
+						"devicePath": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4352
+						},
+						"inUse": false,
+						"outputTechnology": "hdmi",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								17,
+								0,
+								0,
+								255,
+								255,
+								255,
+								255,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG TV SSCR2",
+						"devicePath": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4352
+						},
+						"inUse": false,
+						"outputTechnology": "hdmi",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								17,
+								0,
+								0,
+								255,
+								255,
+								255,
+								255,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "AORUS FO27Q2",
+						"devicePath": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 1056750000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 1056750000,
+								"Denominator": 2720
+							},
+							"vSyncFreq": {
+								"Numerator": 239970,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 2560,
+								"cy": 1440
+							},
+							"totalSize": {
+								"cx": 2720,
+								"cy": 1619
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								160,
+								10,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								160,
+								10,
+								0,
+								0,
+								83,
+								6,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "AORUS FO27Q2",
+						"devicePath": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 1056750000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 1056750000,
+								"Denominator": 2720
+							},
+							"vSyncFreq": {
+								"Numerator": 239970,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 2560,
+								"cy": 1440
+							},
+							"totalSize": {
+								"cx": 2720,
+								"cy": 1619
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								1,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								0,
+								0,
+								0,
+								0,
+								176,
+								185,
+								252,
+								62,
+								160,
+								10,
+								0,
+								0,
+								98,
+								169,
+								3,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								160,
+								10,
+								0,
+								0,
+								83,
+								6,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG HDR 4K",
+						"devicePath": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4355
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 533250000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 533250000,
+								"Denominator": 4000
+							},
+							"vSyncFreq": {
+								"Numerator": 59997,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 3840,
+								"cy": 2160
+							},
+							"totalSize": {
+								"cx": 4000,
+								"cy": 2222
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								160,
+								15,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								160,
+								15,
+								0,
+								0,
+								174,
+								8,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "LG HDR 4K",
+						"devicePath": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 2
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4355
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								5,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								2,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 533250000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 533250000,
+								"Denominator": 4000
+							},
+							"vSyncFreq": {
+								"Numerator": 59997,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 3840,
+								"cy": 2160
+							},
+							"totalSize": {
+								"cx": 4000,
+								"cy": 2222
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								3,
+								17,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								0,
+								0,
+								0,
+								0,
+								208,
+								191,
+								200,
+								31,
+								160,
+								15,
+								0,
+								0,
+								93,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								160,
+								15,
+								0,
+								0,
+								174,
+								8,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "DELL U2415",
+						"devicePath": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4641
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								160,
+								5,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 154000000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 154000000,
+								"Denominator": 2080
+							},
+							"vSyncFreq": {
+								"Numerator": 59950,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 1920,
+								"cy": 1200
+							},
+							"totalSize": {
+								"cx": 2080,
+								"cy": 1235
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								32,
+								8,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								32,
+								8,
+								0,
+								0,
+								211,
+								4,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					},
+					{
+						"displayName": "DELL U2415",
+						"devicePath": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 76834,
+								"HighPart": 0
+							},
+							"id": 4641
+						},
+						"inUse": false,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "preferred",
+						"sourceMode": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"pathBuffer": {
+							"type": "Buffer",
+							"data": [
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								3,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								10,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								128,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"sourceModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								15,
+								0,
+								0,
+								112,
+								8,
+								0,
+								0,
+								4,
+								0,
+								0,
+								0,
+								0,
+								241,
+								255,
+								255,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0,
+								0
+							]
+						},
+						"targetVideoSignalInfo": {
+							"pixelRate": {
+								"lowPart": 154000000,
+								"highPart": 0
+							},
+							"hSyncFreq": {
+								"Numerator": 154000000,
+								"Denominator": 2080
+							},
+							"vSyncFreq": {
+								"Numerator": 59950,
+								"Denominator": 1000
+							},
+							"activeSize": {
+								"cx": 1920,
+								"cy": 1200
+							},
+							"totalSize": {
+								"cx": 2080,
+								"cy": 1235
+							},
+							"videoStandard": 255,
+							"scanlineOrdering": "progressive"
+						},
+						"targetModeBuffer": {
+							"type": "Buffer",
+							"data": [
+								2,
+								0,
+								0,
+								0,
+								33,
+								18,
+								0,
+								0,
+								34,
+								44,
+								1,
+								0,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								0,
+								0,
+								0,
+								0,
+								128,
+								218,
+								45,
+								9,
+								32,
+								8,
+								0,
+								0,
+								46,
+								234,
+								0,
+								0,
+								232,
+								3,
+								0,
+								0,
+								128,
+								7,
+								0,
+								0,
+								176,
+								4,
+								0,
+								0,
+								32,
+								8,
+								0,
+								0,
+								211,
+								4,
+								0,
+								0,
+								255,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0
+							]
+						}
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getAllMonitors",
+				"args": [
+					"fast",
+					true,
+					true,
+					[]
+				],
+				"result": [
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY1",
+						"fullName": "\\\\.\\DISPLAY1\\Monitor1",
+						"physicalName": "\\\\.\\DISPLAY1\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"deviceID": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"capabilities": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x06": [],
+							"0x08": [],
+							"0x0B": [],
+							"0x0C": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								1,
+								2,
+								4,
+								5,
+								6,
+								8,
+								11
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								15,
+								16,
+								17,
+								18
+							],
+							"0x62": [],
+							"0x87": [],
+							"0x8D": [
+								1,
+								2
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xCA": [],
+							"0xCC": [
+								1,
+								2,
+								3,
+								4,
+								6,
+								10,
+								13
+							],
+							"0xD6": [
+								1,
+								4,
+								5
+							],
+							"0xDF": [],
+							"0xFD": [],
+							"0xFF": []
+						},
+						"capabilitiesRaw": "(prot(monitor)type(LCD)model(AORUS)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 06 08 0B 0C 10 12 14(01 02 04 05 06 08 0B) 16 18 1A 52 60(0F 10 11 12) 62 87 8D(01 02) AC AE B2 B6 C6 C8 CA CC(01 02 03 04 06 0A 0D) D6(01 04 05) DF FD FF)mswhql(1)asset_eep(40)mccs_ver(2.2))"
+					},
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY2",
+						"fullName": "\\\\.\\DISPLAY2\\Monitor1",
+						"physicalName": "\\\\.\\DISPLAY2\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"deviceID": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"capabilities": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x08": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								5,
+								8,
+								11
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								17,
+								18,
+								15,
+								16
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC0": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xC9": [],
+							"0xD6": [
+								1,
+								4
+							],
+							"0xDF": [],
+							"0x62": [],
+							"0x8D": [],
+							"0xF4": [],
+							"0xF5": [
+								0,
+								1,
+								2
+							],
+							"0xF6": [
+								0,
+								1,
+								2
+							],
+							"0x4D": [],
+							"0x4E": [],
+							"0x4F": [],
+							"0x15": [
+								1,
+								6,
+								9,
+								16,
+								17,
+								19,
+								20,
+								40,
+								41,
+								50,
+								68,
+								72
+							],
+							"0xF7": [
+								0,
+								1,
+								2,
+								3
+							],
+							"0xF8": [
+								0,
+								1
+							],
+							"0xF9": [],
+							"0xEF": [],
+							"0xFD": [
+								0,
+								1
+							],
+							"0xFE": [
+								0,
+								1,
+								2
+							],
+							"0xFF": []
+						},
+						"capabilitiesRaw": "(prot(monitor)type(lcd)UL650_600cmds(01 02 03 0C E3 F3)vcp(02 04 05 08 10 12 14(05 08 0B ) 16 18 1A 52 60( 11 12 0F 10) AC AE B2 B6 C0 C6 C8 C9 D6(01 04) DF 62 8D F4 F5(00 01 02) F6(00 01 02) 4D 4E 4F 15(01 06 09 10 11 13 14 28 29 32  44 48) F7(00 01 02 03) F8(00 01) F9 EF FD(00 01) FE(00 01 02) FF)mccs_ver(2.1)mswhql(1))"
+					},
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY3",
+						"fullName": "\\\\.\\DISPLAY3\\Monitor1",
+						"physicalName": "\\\\.\\DISPLAY3\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"deviceID": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"capabilities": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x08": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								4,
+								11,
+								5,
+								6,
+								8,
+								9,
+								12
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								15,
+								16,
+								17,
+								18
+							],
+							"0xAA": [
+								1,
+								2,
+								4
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xC9": [],
+							"0xD6": [
+								1,
+								4,
+								5
+							],
+							"0xDC": [
+								0,
+								2,
+								3,
+								5
+							],
+							"0xDF": [],
+							"0xE0": [],
+							"0xE1": [],
+							"0xE2": [
+								0,
+								1,
+								2,
+								4,
+								20,
+								25,
+								12,
+								13,
+								15,
+								16,
+								17,
+								19
+							],
+							"0xF0": [
+								0,
+								8
+							],
+							"0xF1": [
+								1,
+								2
+							],
+							"0xF2": [],
+							"0xFD": []
+						},
+						"capabilitiesRaw": "(prot(monitor)type(LCD)model(U2415)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 08 10 12 14(04 0B 05 06 08 09 0C) 16 18 1A 52 60(0F 10 11 12) AA(01 02 04) AC AE B2 B6 C6 C8 C9 D6(01 04 05) DC(00 02 03 05) DF E0 E1 E2(00 01 02 04 14 19 0C 0D 0F 10 11 13) F0(00 08) F1(01 02) F2 FD)mswhql(1)asset_eep(40)mccs_ver(2.1))"
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					18
+				],
+				"result": [
+					56,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					214
+				],
+				"result": [
+					1,
+					5
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					96
+				],
+				"result": [
+					15,
+					3
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getMonitorInputs",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					15
+				],
+				"result": [
+					15,
+					[
+						15,
+						16,
+						17,
+						18
+					]
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					98
+				],
+				"result": [
+					0,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					18
+				],
+				"result": [
+					70,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					214
+				],
+				"result": [
+					1,
+					5
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					96
+				],
+				"result": [
+					15,
+					18
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getMonitorInputs",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					15
+				],
+				"result": [
+					15,
+					[
+						17,
+						18,
+						15,
+						16
+					]
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					98
+				],
+				"result": [
+					16,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+					18
+				],
+				"result": [
+					70,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+					214
+				],
+				"result": [
+					1,
+					5
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+					96
+				],
+				"result": [
+					15,
+					18
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getMonitorInputs",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+					15
+				],
+				"result": [
+					15,
+					[
+						15,
+						16,
+						17,
+						18
+					]
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353"
+				],
+				"result": [
+					41,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355"
+				],
+				"result": [
+					24,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641"
+				],
+				"result": [
+					27,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"failed": true,
+					"unsupported": true
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "DELL U2415",
+						"path": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"nits": 80,
+						"hdrSupported": false,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 8
+					},
+					{
+						"name": "AORUS FO27Q2",
+						"path": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					},
+					{
+						"name": "LG HDR 4K",
+						"path": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"nits": 80,
+						"hdrSupported": false,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 8
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY1\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY2\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY3\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"out": {
+				"type": "monitorsEnriched",
+				"monitors": {
+					"5&7a9822e&1&UID4352": {
+						"id": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352",
+						"key": "5&7a9822e&1&UID4352",
+						"num": 0,
+						"brightness": 50,
+						"brightnessMax": 100,
+						"brightnessRaw": 50,
+						"type": "none",
+						"connector": "unknown",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"DISPLAY",
+							"GSM81CD",
+							"5&7a9822e&1&UID4352"
+						],
+						"name": "LG TV SSCR2"
+					},
+					"5&7a9822e&1&UID4353": {
+						"id": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"key": "5&7a9822e&1&UID4353",
+						"num": 1,
+						"brightness": 41,
+						"brightnessMax": 100,
+						"brightnessRaw": 41,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"GBT2729",
+							"5&7a9822e&1&UID4353"
+						],
+						"name": "AORUS FO27Q2",
+						"sourceID": 0,
+						"scaling": "identity",
+						"bounds": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY1\\Monitor1",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								41,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								56,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [
+								15,
+								[
+									15,
+									16,
+									17,
+									18
+								]
+							],
+							"0x62": [
+								0,
+								100
+							]
+						},
+						"vcpCodes": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x06": [],
+							"0x08": [],
+							"0x0B": [],
+							"0x0C": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								1,
+								2,
+								4,
+								5,
+								6,
+								8,
+								11
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								15,
+								16,
+								17,
+								18
+							],
+							"0x62": [],
+							"0x87": [],
+							"0x8D": [
+								1,
+								2
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xCA": [],
+							"0xCC": [
+								1,
+								2,
+								3,
+								4,
+								6,
+								10,
+								13
+							],
+							"0xD6": [
+								1,
+								4,
+								5
+							],
+							"0xDF": [],
+							"0xFD": [],
+							"0xFF": []
+						},
+						"featuresPending": false,
+						"brightnessType": 16,
+						"brightnessValues": [
+							41,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"softwarePath": "\\\\.\\DISPLAY1\\Monitor1",
+						"gammaBrightness": 100
+					},
+					"5&7a9822e&1&UID4355": {
+						"id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"key": "5&7a9822e&1&UID4355",
+						"num": 2,
+						"brightness": 24,
+						"brightnessMax": 100,
+						"brightnessRaw": 24,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"GSM7707",
+							"5&7a9822e&1&UID4355"
+						],
+						"name": "LG HDR 4K",
+						"sourceID": 1,
+						"scaling": "identity",
+						"bounds": {
+							"width": 3840,
+							"height": 2160,
+							"pixelFormat": 32,
+							"position": {
+								"x": -3840,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY2\\Monitor1",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								24,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								70,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [
+								15,
+								[
+									17,
+									18,
+									15,
+									16
+								]
+							],
+							"0x62": [
+								16,
+								100
+							]
+						},
+						"vcpCodes": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x08": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								5,
+								8,
+								11
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								17,
+								18,
+								15,
+								16
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC0": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xC9": [],
+							"0xD6": [
+								1,
+								4
+							],
+							"0xDF": [],
+							"0x62": [],
+							"0x8D": [],
+							"0xF4": [],
+							"0xF5": [
+								0,
+								1,
+								2
+							],
+							"0xF6": [
+								0,
+								1,
+								2
+							],
+							"0x4D": [],
+							"0x4E": [],
+							"0x4F": [],
+							"0x15": [
+								1,
+								6,
+								9,
+								16,
+								17,
+								19,
+								20,
+								40,
+								41,
+								50,
+								68,
+								72
+							],
+							"0xF7": [
+								0,
+								1,
+								2,
+								3
+							],
+							"0xF8": [
+								0,
+								1
+							],
+							"0xF9": [],
+							"0xEF": [],
+							"0xFD": [
+								0,
+								1
+							],
+							"0xFE": [
+								0,
+								1,
+								2
+							],
+							"0xFF": []
+						},
+						"featuresPending": false,
+						"brightnessType": 16,
+						"brightnessValues": [
+							24,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"softwarePath": "\\\\.\\DISPLAY2\\Monitor1",
+						"gammaBrightness": 100
+					},
+					"5&7a9822e&1&UID4641": {
+						"id": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"key": "5&7a9822e&1&UID4641",
+						"num": 3,
+						"brightness": 27,
+						"brightnessMax": 100,
+						"brightnessRaw": 27,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"DELA0B8",
+							"5&7a9822e&1&UID4641"
+						],
+						"name": "DELL U2415",
+						"sourceID": 2,
+						"scaling": "identity",
+						"bounds": {
+							"width": 1920,
+							"height": 1200,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY3\\Monitor1",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								27,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								70,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [
+								15,
+								[
+									15,
+									16,
+									17,
+									18
+								]
+							],
+							"0x62": false
+						},
+						"vcpCodes": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x08": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								4,
+								11,
+								5,
+								6,
+								8,
+								9,
+								12
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								15,
+								16,
+								17,
+								18
+							],
+							"0xAA": [
+								1,
+								2,
+								4
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xC9": [],
+							"0xD6": [
+								1,
+								4,
+								5
+							],
+							"0xDC": [
+								0,
+								2,
+								3,
+								5
+							],
+							"0xDF": [],
+							"0xE0": [],
+							"0xE1": [],
+							"0xE2": [
+								0,
+								1,
+								2,
+								4,
+								20,
+								25,
+								12,
+								13,
+								15,
+								16,
+								17,
+								19
+							],
+							"0xF0": [
+								0,
+								8
+							],
+							"0xF1": [
+								1,
+								2
+							],
+							"0xF2": [],
+							"0xFD": []
+						},
+						"featuresPending": false,
+						"brightnessType": 16,
+						"brightnessValues": [
+							27,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"softwarePath": "\\\\.\\DISPLAY3\\Monitor1",
+						"gammaBrightness": 100
+					}
+				},
+				"generation": 1,
+				"failed": false
+			}
+		},
+		{
+			"in": {
+				"type": "readKnownBrightness",
+				"requestId": "r1",
+				"readDDC": true,
+				"includeFeatures": "shown"
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					16
+				],
+				"result": [
+					41,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+					16
+				],
+				"result": [
+					24,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+					16
+				],
+				"result": [
+					27,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"failed": true,
+					"unsupported": true
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "DELL U2415",
+						"path": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+						"nits": 80,
+						"hdrSupported": false,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 8
+					},
+					{
+						"name": "AORUS FO27Q2",
+						"path": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					},
+					{
+						"name": "LG HDR 4K",
+						"path": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+						"nits": 80,
+						"hdrSupported": false,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 8
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY1\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY2\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"call": {
+				"module": "tt-windows-utils",
+				"fn": "DisplayBrightness.getBrightness",
+				"args": [
+					"\\\\.\\DISPLAY3\\Monitor1"
+				],
+				"result": 100
+			}
+		},
+		{
+			"out": {
+				"type": "knownBrightness",
+				"brightness": {
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353": {
+						"brightness": 41,
+						"brightnessRaw": 41,
+						"brightnessMax": 100,
+						"gammaBrightness": 100,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"features": {
+							"0x10": [
+								41,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								56,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [
+								15,
+								[
+									15,
+									16,
+									17,
+									18
+								]
+							],
+							"0x62": [
+								0,
+								100
+							]
+						}
+					},
+					"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355": {
+						"brightness": 24,
+						"brightnessRaw": 24,
+						"brightnessMax": 100,
+						"gammaBrightness": 100,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"features": {
+							"0x10": [
+								24,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								70,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [
+								15,
+								[
+									17,
+									18,
+									15,
+									16
+								]
+							],
+							"0x62": [
+								16,
+								100
+							]
+						}
+					},
+					"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641": {
+						"brightness": 27,
+						"brightnessRaw": 27,
+						"brightnessMax": 100,
+						"gammaBrightness": 100,
+						"sdrLevel": 0,
+						"hdr": "unsupported",
+						"features": {
+							"0x10": [
+								27,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								70,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [
+								15,
+								[
+									15,
+									16,
+									17,
+									18
+								]
+							],
+							"0x62": false
+						}
+					}
+				},
+				"unreadable": [],
+				"requestId": "r1"
+			}
+		},
+		{
+			"in": {
+				"type": "getVCP",
+				"monitor": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+				"code": 16
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+					16
+				],
+				"result": [
+					41,
+					100
+				]
+			}
+		},
+		{
+			"out": {
+				"type": "getVCP::\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353::16",
+				"monitor": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+				"code": 16,
+				"value": [
+					41,
+					100
+				]
+			}
+		},
+		{
+			"in": {
+				"type": "getReport"
+			}
+		},
+		{
+			"out": {
+				"type": "getReport",
+				"report": {
+					"ddcciBackend": "cpp",
+					"ddcciBackendFallbackReason": null,
+					"lastDDCCIList": [
+						{
+							"ddcciSupported": true,
+							"hlBrightnessSupported": true,
+							"hlContrastSupported": true,
+							"handleIsValid": true,
+							"name": "\\\\.\\DISPLAY1",
+							"fullName": "\\\\.\\DISPLAY1\\Monitor1",
+							"physicalName": "\\\\.\\DISPLAY1\\Monitor0",
+							"deviceKey": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+							"deviceID": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+							"capabilities": {
+								"0x02": [],
+								"0x04": [],
+								"0x05": [],
+								"0x06": [],
+								"0x08": [],
+								"0x0B": [],
+								"0x0C": [],
+								"0x10": [],
+								"0x12": [],
+								"0x14": [
+									1,
+									2,
+									4,
+									5,
+									6,
+									8,
+									11
+								],
+								"0x16": [],
+								"0x18": [],
+								"0x1A": [],
+								"0x52": [],
+								"0x60": [
+									15,
+									16,
+									17,
+									18
+								],
+								"0x62": [],
+								"0x87": [],
+								"0x8D": [
+									1,
+									2
+								],
+								"0xAC": [],
+								"0xAE": [],
+								"0xB2": [],
+								"0xB6": [],
+								"0xC6": [],
+								"0xC8": [],
+								"0xCA": [],
+								"0xCC": [
+									1,
+									2,
+									3,
+									4,
+									6,
+									10,
+									13
+								],
+								"0xD6": [
+									1,
+									4,
+									5
+								],
+								"0xDF": [],
+								"0xFD": [],
+								"0xFF": []
+							},
+							"capabilitiesRaw": "(prot(monitor)type(LCD)model(AORUS)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 06 08 0B 0C 10 12 14(01 02 04 05 06 08 0B) 16 18 1A 52 60(0F 10 11 12) 62 87 8D(01 02) AC AE B2 B6 C6 C8 CA CC(01 02 03 04 06 0A 0D) D6(01 04 05) DF FD FF)mswhql(1)asset_eep(40)mccs_ver(2.2))"
+						},
+						{
+							"ddcciSupported": true,
+							"hlBrightnessSupported": true,
+							"hlContrastSupported": true,
+							"handleIsValid": true,
+							"name": "\\\\.\\DISPLAY2",
+							"fullName": "\\\\.\\DISPLAY2\\Monitor1",
+							"physicalName": "\\\\.\\DISPLAY2\\Monitor0",
+							"deviceKey": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+							"deviceID": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+							"capabilities": {
+								"0x02": [],
+								"0x04": [],
+								"0x05": [],
+								"0x08": [],
+								"0x10": [],
+								"0x12": [],
+								"0x14": [
+									5,
+									8,
+									11
+								],
+								"0x16": [],
+								"0x18": [],
+								"0x1A": [],
+								"0x52": [],
+								"0x60": [
+									17,
+									18,
+									15,
+									16
+								],
+								"0xAC": [],
+								"0xAE": [],
+								"0xB2": [],
+								"0xB6": [],
+								"0xC0": [],
+								"0xC6": [],
+								"0xC8": [],
+								"0xC9": [],
+								"0xD6": [
+									1,
+									4
+								],
+								"0xDF": [],
+								"0x62": [],
+								"0x8D": [],
+								"0xF4": [],
+								"0xF5": [
+									0,
+									1,
+									2
+								],
+								"0xF6": [
+									0,
+									1,
+									2
+								],
+								"0x4D": [],
+								"0x4E": [],
+								"0x4F": [],
+								"0x15": [
+									1,
+									6,
+									9,
+									16,
+									17,
+									19,
+									20,
+									40,
+									41,
+									50,
+									68,
+									72
+								],
+								"0xF7": [
+									0,
+									1,
+									2,
+									3
+								],
+								"0xF8": [
+									0,
+									1
+								],
+								"0xF9": [],
+								"0xEF": [],
+								"0xFD": [
+									0,
+									1
+								],
+								"0xFE": [
+									0,
+									1,
+									2
+								],
+								"0xFF": []
+							},
+							"capabilitiesRaw": "(prot(monitor)type(lcd)UL650_600cmds(01 02 03 0C E3 F3)vcp(02 04 05 08 10 12 14(05 08 0B ) 16 18 1A 52 60( 11 12 0F 10) AC AE B2 B6 C0 C6 C8 C9 D6(01 04) DF 62 8D F4 F5(00 01 02) F6(00 01 02) 4D 4E 4F 15(01 06 09 10 11 13 14 28 29 32  44 48) F7(00 01 02 03) F8(00 01) F9 EF FD(00 01) FE(00 01 02) FF)mccs_ver(2.1)mswhql(1))"
+						},
+						{
+							"ddcciSupported": true,
+							"hlBrightnessSupported": true,
+							"hlContrastSupported": true,
+							"handleIsValid": true,
+							"name": "\\\\.\\DISPLAY3",
+							"fullName": "\\\\.\\DISPLAY3\\Monitor1",
+							"physicalName": "\\\\.\\DISPLAY3\\Monitor0",
+							"deviceKey": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+							"deviceID": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+							"capabilities": {
+								"0x02": [],
+								"0x04": [],
+								"0x05": [],
+								"0x08": [],
+								"0x10": [],
+								"0x12": [],
+								"0x14": [
+									4,
+									11,
+									5,
+									6,
+									8,
+									9,
+									12
+								],
+								"0x16": [],
+								"0x18": [],
+								"0x1A": [],
+								"0x52": [],
+								"0x60": [
+									15,
+									16,
+									17,
+									18
+								],
+								"0xAA": [
+									1,
+									2,
+									4
+								],
+								"0xAC": [],
+								"0xAE": [],
+								"0xB2": [],
+								"0xB6": [],
+								"0xC6": [],
+								"0xC8": [],
+								"0xC9": [],
+								"0xD6": [
+									1,
+									4,
+									5
+								],
+								"0xDC": [
+									0,
+									2,
+									3,
+									5
+								],
+								"0xDF": [],
+								"0xE0": [],
+								"0xE1": [],
+								"0xE2": [
+									0,
+									1,
+									2,
+									4,
+									20,
+									25,
+									12,
+									13,
+									15,
+									16,
+									17,
+									19
+								],
+								"0xF0": [
+									0,
+									8
+								],
+								"0xF1": [
+									1,
+									2
+								],
+								"0xF2": [],
+								"0xFD": []
+							},
+							"capabilitiesRaw": "(prot(monitor)type(LCD)model(U2415)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 08 10 12 14(04 0B 05 06 08 09 0C) 16 18 1A 52 60(0F 10 11 12) AA(01 02 04) AC AE B2 B6 C6 C8 C9 D6(01 04 05) DC(00 02 03 05) DF E0 E1 E2(00 01 02 04 14 19 0C 0D 0F 10 11 13) F0(00 08) F1(01 02) F2 FD)mswhql(1)asset_eep(40)mccs_ver(2.1))"
+						}
+					],
+					"lastWMI": {
+						"5&7a9822e&1&UID4352": {
+							"id": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352",
+							"key": "5&7a9822e&1&UID4352",
+							"hwid": [
+								"DISPLAY",
+								"GSM81CD",
+								"5&7a9822e&1&UID4352"
+							],
+							"name": "LG TV SSCR2"
+						},
+						"5&7a9822e&1&UID4353": {
+							"id": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+							"key": "5&7a9822e&1&UID4353",
+							"hwid": [
+								"DISPLAY",
+								"GBT2729",
+								"5&7a9822e&1&UID4353"
+							],
+							"name": "AORUS FO27Q2"
+						},
+						"5&7a9822e&1&UID4355": {
+							"id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+							"key": "5&7a9822e&1&UID4355",
+							"hwid": [
+								"DISPLAY",
+								"GSM7707",
+								"5&7a9822e&1&UID4355"
+							],
+							"name": "LG HDR 4K"
+						},
+						"5&7a9822e&1&UID4641": {
+							"id": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+							"key": "5&7a9822e&1&UID4641",
+							"hwid": [
+								"DISPLAY",
+								"DELA0B8",
+								"5&7a9822e&1&UID4641"
+							],
+							"name": "DELL U2415"
+						}
+					},
+					"lastWin32": {
+						"5&7a9822e&1&UID4353": {
+							"id": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+							"key": "5&7a9822e&1&UID4353",
+							"connector": "displayport_external",
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"GBT2729",
+								"5&7a9822e&1&UID4353",
+								"{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+							],
+							"sourceID": 0,
+							"scaling": "identity",
+							"bounds": {
+								"width": 2560,
+								"height": 1440,
+								"pixelFormat": 32,
+								"position": {
+									"x": 0,
+									"y": 0
+								}
+							},
+							"name": "AORUS FO27Q2"
+						},
+						"5&7a9822e&1&UID4355": {
+							"id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+							"key": "5&7a9822e&1&UID4355",
+							"connector": "displayport_external",
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"GSM7707",
+								"5&7a9822e&1&UID4355",
+								"{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+							],
+							"sourceID": 1,
+							"scaling": "identity",
+							"bounds": {
+								"width": 3840,
+								"height": 2160,
+								"pixelFormat": 32,
+								"position": {
+									"x": -3840,
+									"y": 0
+								}
+							},
+							"name": "LG HDR 4K"
+						},
+						"5&7a9822e&1&UID4641": {
+							"id": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+							"key": "5&7a9822e&1&UID4641",
+							"connector": "displayport_external",
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"DELA0B8",
+								"5&7a9822e&1&UID4641",
+								"{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+							],
+							"sourceID": 2,
+							"scaling": "identity",
+							"bounds": {
+								"width": 1920,
+								"height": 1200,
+								"pixelFormat": 32,
+								"position": {
+									"x": 2560,
+									"y": 0
+								}
+							},
+							"name": "DELL U2415"
+						}
+					},
+					"lastHDR": [
+						{
+							"name": "DELL U2415",
+							"path": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+							"nits": 80,
+							"hdrSupported": false,
+							"hdrEnabled": false,
+							"hdrActive": false,
+							"bits": 8
+						},
+						{
+							"name": "AORUS FO27Q2",
+							"path": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+							"nits": 80,
+							"hdrSupported": true,
+							"hdrEnabled": false,
+							"hdrActive": false,
+							"bits": 10
+						},
+						{
+							"name": "LG HDR 4K",
+							"path": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+							"nits": 80,
+							"hdrSupported": false,
+							"hdrEnabled": false,
+							"hdrActive": false,
+							"bits": 8
+						}
+					],
+					"monitorsAppleStudio": {},
+					"monitorReports": {
+						"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x06": [],
+							"0x08": [],
+							"0x0B": [],
+							"0x0C": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								1,
+								2,
+								4,
+								5,
+								6,
+								8,
+								11
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								15,
+								16,
+								17,
+								18
+							],
+							"0x62": [],
+							"0x87": [],
+							"0x8D": [
+								1,
+								2
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xCA": [],
+							"0xCC": [
+								1,
+								2,
+								3,
+								4,
+								6,
+								10,
+								13
+							],
+							"0xD6": [
+								1,
+								4,
+								5
+							],
+							"0xDF": [],
+							"0xFD": [],
+							"0xFF": []
+						},
+						"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x08": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								5,
+								8,
+								11
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								17,
+								18,
+								15,
+								16
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC0": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xC9": [],
+							"0xD6": [
+								1,
+								4
+							],
+							"0xDF": [],
+							"0x62": [],
+							"0x8D": [],
+							"0xF4": [],
+							"0xF5": [
+								0,
+								1,
+								2
+							],
+							"0xF6": [
+								0,
+								1,
+								2
+							],
+							"0x4D": [],
+							"0x4E": [],
+							"0x4F": [],
+							"0x15": [
+								1,
+								6,
+								9,
+								16,
+								17,
+								19,
+								20,
+								40,
+								41,
+								50,
+								68,
+								72
+							],
+							"0xF7": [
+								0,
+								1,
+								2,
+								3
+							],
+							"0xF8": [
+								0,
+								1
+							],
+							"0xF9": [],
+							"0xEF": [],
+							"0xFD": [
+								0,
+								1
+							],
+							"0xFE": [
+								0,
+								1,
+								2
+							],
+							"0xFF": []
+						},
+						"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641": {
+							"0x02": [],
+							"0x04": [],
+							"0x05": [],
+							"0x08": [],
+							"0x10": [],
+							"0x12": [],
+							"0x14": [
+								4,
+								11,
+								5,
+								6,
+								8,
+								9,
+								12
+							],
+							"0x16": [],
+							"0x18": [],
+							"0x1A": [],
+							"0x52": [],
+							"0x60": [
+								15,
+								16,
+								17,
+								18
+							],
+							"0xAA": [
+								1,
+								2,
+								4
+							],
+							"0xAC": [],
+							"0xAE": [],
+							"0xB2": [],
+							"0xB6": [],
+							"0xC6": [],
+							"0xC8": [],
+							"0xC9": [],
+							"0xD6": [
+								1,
+								4,
+								5
+							],
+							"0xDC": [
+								0,
+								2,
+								3,
+								5
+							],
+							"0xDF": [],
+							"0xE0": [],
+							"0xE1": [],
+							"0xE2": [
+								0,
+								1,
+								2,
+								4,
+								20,
+								25,
+								12,
+								13,
+								15,
+								16,
+								17,
+								19
+							],
+							"0xF0": [
+								0,
+								8
+							],
+							"0xF1": [
+								1,
+								2
+							],
+							"0xF2": [],
+							"0xFD": []
+						}
+					},
+					"monitorReportsRaw": {
+						"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353": "(prot(monitor)type(LCD)model(AORUS)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 06 08 0B 0C 10 12 14(01 02 04 05 06 08 0B) 16 18 1A 52 60(0F 10 11 12) 62 87 8D(01 02) AC AE B2 B6 C6 C8 CA CC(01 02 03 04 06 0A 0D) D6(01 04 05) DF FD FF)mswhql(1)asset_eep(40)mccs_ver(2.2))",
+						"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355": "(prot(monitor)type(lcd)UL650_600cmds(01 02 03 0C E3 F3)vcp(02 04 05 08 10 12 14(05 08 0B ) 16 18 1A 52 60( 11 12 0F 10) AC AE B2 B6 C0 C6 C8 C9 D6(01 04) DF 62 8D F4 F5(00 01 02) F6(00 01 02) 4D 4E 4F 15(01 06 09 10 11 13 14 28 29 32  44 48) F7(00 01 02 03) F8(00 01) F9 EF FD(00 01) FE(00 01 02) FF)mccs_ver(2.1)mswhql(1))",
+						"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641": "(prot(monitor)type(LCD)model(U2415)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 08 10 12 14(04 0B 05 06 08 09 0C) 16 18 1A 52 60(0F 10 11 12) AA(01 02 04) AC AE B2 B6 C6 C8 C9 D6(01 04 05) DC(00 02 03 05) DF E0 E1 E2(00 01 02 04 14 19 0C 0D 0F 10 11 13) F0(00 08) F1(01 02) F2 FD)mswhql(1)asset_eep(40)mccs_ver(2.1))"
+					},
+					"lastRefresh": {
+						"5&7a9822e&1&UID4352": {
+							"id": "\\\\?\\DISPLAY#GSM81CD#5&7a9822e&1&UID4352",
+							"key": "5&7a9822e&1&UID4352",
+							"num": 0,
+							"brightness": 50,
+							"brightnessMax": 100,
+							"brightnessRaw": 50,
+							"type": "none",
+							"connector": "unknown",
+							"min": 0,
+							"max": 100,
+							"hwid": [
+								"DISPLAY",
+								"GSM81CD",
+								"5&7a9822e&1&UID4352"
+							],
+							"name": "LG TV SSCR2"
+						},
+						"5&7a9822e&1&UID4353": {
+							"id": "\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+							"key": "5&7a9822e&1&UID4353",
+							"num": 1,
+							"brightness": 41,
+							"brightnessMax": 100,
+							"brightnessRaw": 41,
+							"type": "ddcci",
+							"connector": "displayport_external",
+							"min": 0,
+							"max": 100,
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"GBT2729",
+								"5&7a9822e&1&UID4353"
+							],
+							"name": "AORUS FO27Q2",
+							"sourceID": 0,
+							"scaling": "identity",
+							"bounds": {
+								"width": 2560,
+								"height": 1440,
+								"pixelFormat": 32,
+								"position": {
+									"x": 0,
+									"y": 0
+								}
+							},
+							"path": "\\\\.\\DISPLAY1\\Monitor1",
+							"ddcciSupported": true,
+							"highLevelSupported": {
+								"brightness": true,
+								"contrast": true
+							},
+							"features": {
+								"0x10": [
+									41,
+									100,
+									0
+								],
+								"0x13": false,
+								"0x12": [
+									56,
+									100
+								],
+								"0xD6": [
+									1,
+									5
+								],
+								"0x60": [
+									15,
+									[
+										15,
+										16,
+										17,
+										18
+									]
+								],
+								"0x62": [
+									0,
+									100
+								]
+							},
+							"vcpCodes": {
+								"0x02": [],
+								"0x04": [],
+								"0x05": [],
+								"0x06": [],
+								"0x08": [],
+								"0x0B": [],
+								"0x0C": [],
+								"0x10": [],
+								"0x12": [],
+								"0x14": [
+									1,
+									2,
+									4,
+									5,
+									6,
+									8,
+									11
+								],
+								"0x16": [],
+								"0x18": [],
+								"0x1A": [],
+								"0x52": [],
+								"0x60": [
+									15,
+									16,
+									17,
+									18
+								],
+								"0x62": [],
+								"0x87": [],
+								"0x8D": [
+									1,
+									2
+								],
+								"0xAC": [],
+								"0xAE": [],
+								"0xB2": [],
+								"0xB6": [],
+								"0xC6": [],
+								"0xC8": [],
+								"0xCA": [],
+								"0xCC": [
+									1,
+									2,
+									3,
+									4,
+									6,
+									10,
+									13
+								],
+								"0xD6": [
+									1,
+									4,
+									5
+								],
+								"0xDF": [],
+								"0xFD": [],
+								"0xFF": []
+							},
+							"featuresPending": false,
+							"brightnessType": 16,
+							"brightnessValues": [
+								41,
+								100,
+								0
+							],
+							"sdrNits": 80,
+							"sdrLevel": 0,
+							"hdr": "unsupported",
+							"softwarePath": "\\\\.\\DISPLAY1\\Monitor1",
+							"gammaBrightness": 100
+						},
+						"5&7a9822e&1&UID4355": {
+							"id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+							"key": "5&7a9822e&1&UID4355",
+							"num": 2,
+							"brightness": 24,
+							"brightnessMax": 100,
+							"brightnessRaw": 24,
+							"type": "ddcci",
+							"connector": "displayport_external",
+							"min": 0,
+							"max": 100,
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"GSM7707",
+								"5&7a9822e&1&UID4355"
+							],
+							"name": "LG HDR 4K",
+							"sourceID": 1,
+							"scaling": "identity",
+							"bounds": {
+								"width": 3840,
+								"height": 2160,
+								"pixelFormat": 32,
+								"position": {
+									"x": -3840,
+									"y": 0
+								}
+							},
+							"path": "\\\\.\\DISPLAY2\\Monitor1",
+							"ddcciSupported": true,
+							"highLevelSupported": {
+								"brightness": true,
+								"contrast": true
+							},
+							"features": {
+								"0x10": [
+									24,
+									100,
+									0
+								],
+								"0x13": false,
+								"0x12": [
+									70,
+									100
+								],
+								"0xD6": [
+									1,
+									5
+								],
+								"0x60": [
+									15,
+									[
+										17,
+										18,
+										15,
+										16
+									]
+								],
+								"0x62": [
+									16,
+									100
+								]
+							},
+							"vcpCodes": {
+								"0x02": [],
+								"0x04": [],
+								"0x05": [],
+								"0x08": [],
+								"0x10": [],
+								"0x12": [],
+								"0x14": [
+									5,
+									8,
+									11
+								],
+								"0x16": [],
+								"0x18": [],
+								"0x1A": [],
+								"0x52": [],
+								"0x60": [
+									17,
+									18,
+									15,
+									16
+								],
+								"0xAC": [],
+								"0xAE": [],
+								"0xB2": [],
+								"0xB6": [],
+								"0xC0": [],
+								"0xC6": [],
+								"0xC8": [],
+								"0xC9": [],
+								"0xD6": [
+									1,
+									4
+								],
+								"0xDF": [],
+								"0x62": [],
+								"0x8D": [],
+								"0xF4": [],
+								"0xF5": [
+									0,
+									1,
+									2
+								],
+								"0xF6": [
+									0,
+									1,
+									2
+								],
+								"0x4D": [],
+								"0x4E": [],
+								"0x4F": [],
+								"0x15": [
+									1,
+									6,
+									9,
+									16,
+									17,
+									19,
+									20,
+									40,
+									41,
+									50,
+									68,
+									72
+								],
+								"0xF7": [
+									0,
+									1,
+									2,
+									3
+								],
+								"0xF8": [
+									0,
+									1
+								],
+								"0xF9": [],
+								"0xEF": [],
+								"0xFD": [
+									0,
+									1
+								],
+								"0xFE": [
+									0,
+									1,
+									2
+								],
+								"0xFF": []
+							},
+							"featuresPending": false,
+							"brightnessType": 16,
+							"brightnessValues": [
+								24,
+								100,
+								0
+							],
+							"sdrNits": 80,
+							"sdrLevel": 0,
+							"hdr": "unsupported",
+							"softwarePath": "\\\\.\\DISPLAY2\\Monitor1",
+							"gammaBrightness": 100
+						},
+						"5&7a9822e&1&UID4641": {
+							"id": "\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641",
+							"key": "5&7a9822e&1&UID4641",
+							"num": 3,
+							"brightness": 27,
+							"brightnessMax": 100,
+							"brightnessRaw": 27,
+							"type": "ddcci",
+							"connector": "displayport_external",
+							"min": 0,
+							"max": 100,
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"DELA0B8",
+								"5&7a9822e&1&UID4641"
+							],
+							"name": "DELL U2415",
+							"sourceID": 2,
+							"scaling": "identity",
+							"bounds": {
+								"width": 1920,
+								"height": 1200,
+								"pixelFormat": 32,
+								"position": {
+									"x": 2560,
+									"y": 0
+								}
+							},
+							"path": "\\\\.\\DISPLAY3\\Monitor1",
+							"ddcciSupported": true,
+							"highLevelSupported": {
+								"brightness": true,
+								"contrast": true
+							},
+							"features": {
+								"0x10": [
+									27,
+									100,
+									0
+								],
+								"0x13": false,
+								"0x12": [
+									70,
+									100
+								],
+								"0xD6": [
+									1,
+									5
+								],
+								"0x60": [
+									15,
+									[
+										15,
+										16,
+										17,
+										18
+									]
+								],
+								"0x62": false
+							},
+							"vcpCodes": {
+								"0x02": [],
+								"0x04": [],
+								"0x05": [],
+								"0x08": [],
+								"0x10": [],
+								"0x12": [],
+								"0x14": [
+									4,
+									11,
+									5,
+									6,
+									8,
+									9,
+									12
+								],
+								"0x16": [],
+								"0x18": [],
+								"0x1A": [],
+								"0x52": [],
+								"0x60": [
+									15,
+									16,
+									17,
+									18
+								],
+								"0xAA": [
+									1,
+									2,
+									4
+								],
+								"0xAC": [],
+								"0xAE": [],
+								"0xB2": [],
+								"0xB6": [],
+								"0xC6": [],
+								"0xC8": [],
+								"0xC9": [],
+								"0xD6": [
+									1,
+									4,
+									5
+								],
+								"0xDC": [
+									0,
+									2,
+									3,
+									5
+								],
+								"0xDF": [],
+								"0xE0": [],
+								"0xE1": [],
+								"0xE2": [
+									0,
+									1,
+									2,
+									4,
+									20,
+									25,
+									12,
+									13,
+									15,
+									16,
+									17,
+									19
+								],
+								"0xF0": [
+									0,
+									8
+								],
+								"0xF1": [
+									1,
+									2
+								],
+								"0xF2": [],
+								"0xFD": []
+							},
+							"featuresPending": false,
+							"brightnessType": 16,
+							"brightnessValues": [
+								27,
+								100,
+								0
+							],
+							"sdrNits": 80,
+							"sdrLevel": 0,
+							"hdr": "unsupported",
+							"softwarePath": "\\\\.\\DISPLAY3\\Monitor1",
+							"gammaBrightness": 100
+						}
+					},
+					"settings": {
+						"isDev": false,
+						"settingsVer": "v1.18.0-beta2",
+						"settingsBuild": "63a2bfc06b9f3d7c07db7b4afd94cb27b4a1a59a",
+						"userClosedIntro": true,
+						"theme": "default",
+						"icon": "fluent",
+						"updateInterval": 500,
+						"openAtLogin": true,
+						"brightnessAtStartup": true,
+						"killWhenIdle": false,
+						"remaps": {
+							"\\\\?\\DISPLAY#GBT2729#5&7a9822e&0&UID4353": {
+								"min": 0,
+								"max": 100,
+								"calibration": []
+							},
+							"\\\\?\\DISPLAY#GSM7707#5&7a9822e&0&UID4355": {
+								"min": 0,
+								"max": 100,
+								"calibration": [
+									{
+										"input": 70,
+										"output": 30
+									}
+								]
+							},
+							"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&0&UID4641": {
+								"min": 0,
+								"max": 100,
+								"calibration": [
+									{
+										"input": 70,
+										"output": 30
+									}
+								]
+							}
+						},
+						"hotkeys": [
+							{
+								"accelerator": "Control+num9",
+								"actions": [
+									{
+										"type": "offset",
+										"target": "brightness",
+										"monitors": {},
+										"allMonitors": true,
+										"value": "5",
+										"values": [
+											0
+										],
+										"id": "9b5e9956-91b8-4dc5-9a29-567c4f771ac5"
+									}
+								],
+								"id": "e1f100f6-cc77-4e8c-aefd-16e52dbf4182",
+								"active": true
+							},
+							{
+								"accelerator": "Control+num8",
+								"actions": [
+									{
+										"type": "offset",
+										"target": "brightness",
+										"monitors": {},
+										"allMonitors": true,
+										"value": "-5",
+										"values": [
+											0
+										],
+										"id": "9b5e9956-91b8-4dc5-9a29-567c4f771ac5"
+									}
+								],
+								"id": "5cc53d1e-c242-4326-8b4c-1e39963884a5",
+								"active": true
+							},
+							{
+								"accelerator": "Control+num7",
+								"actions": [
+									{
+										"type": "off",
+										"target": "brightness",
+										"monitors": {},
+										"allMonitors": false,
+										"value": 0,
+										"values": [
+											0
+										],
+										"id": "9b5e9956-91b8-4dc5-9a29-567c4f771ac5"
+									}
+								],
+								"id": "58a652d1-ad3a-4f0a-b485-546118bd6a2e",
+								"active": true
+							},
+							{
+								"accelerator": "Control+num1",
+								"name": "hotkey",
+								"showInPanel": true,
+								"actions": [
+									{
+										"type": "hdr",
+										"target": "brightness",
+										"monitors": {
+											"\\\\?\\DISPLAY#GBT2729#5&7a9822e&0&UID4353": true
+										},
+										"allMonitors": false,
+										"value": 1,
+										"values": [
+											0
+										],
+										"wait": 0,
+										"id": "a5fde8f6-5b73-4044-8134-9f653337c971"
+									}
+								],
+								"id": "fc61655a-c970-4622-bf58-cea4c37a8700",
+								"active": true
+							},
+							{
+								"accelerator": "Control+num2",
+								"name": "hotkey 2",
+								"showInPanel": true,
+								"actions": [
+									{
+										"type": "hdr",
+										"target": "brightness",
+										"monitors": {
+											"\\\\?\\DISPLAY#GBT2729#5&7a9822e&0&UID4353": true
+										},
+										"allMonitors": false,
+										"value": 0,
+										"values": [
+											0
+										],
+										"wait": 0,
+										"id": "a5fde8f6-5b73-4044-8134-9f653337c971"
+									}
+								],
+								"id": "27c1f40e-4731-4bb5-9835-09bf85c30763",
+								"active": true
+							}
+						],
+						"hotkeyPercent": 10,
+						"adjustmentTimes": [],
+						"adjustmentTimeIndividualDisplays": false,
+						"adjustmentTimeSpeed": "normal",
+						"adjustmentTimeAnimate": false,
+						"adjustmentTimeLongitude": 0,
+						"adjustmentTimeLatitude": 0,
+						"checkTimeAtStartup": true,
+						"order": [
+							"\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355",
+							"\\\\?\\DISPLAY#GBT2729#5&7a9822e&1&UID4353",
+							"\\\\?\\DISPLAY#DELA0B8#5&7a9822e&1&UID4641"
+						],
+						"monitorFeatures": {
+							"GBT2729": {
+								"0x60": false,
+								"0x12": false,
+								"0x62": false
+							},
+							"GSM7707": {
+								"0x60": false,
+								"0x12": false,
+								"0x62": false
+							},
+							"DELA0B8": {
+								"0x12": false
+							}
+						},
+						"monitorFeaturesSettings": {
+							"GBT2729": {
+								"0x60": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 100,
+									"maxVisual": 100,
+									"linked": false
+								},
+								"0x12": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 100,
+									"maxVisual": 100,
+									"linked": false
+								},
+								"0x62": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 100,
+									"maxVisual": 100,
+									"linked": false
+								}
+							},
+							"GSM7707": {
+								"0x60": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 100,
+									"maxVisual": 100,
+									"linked": false
+								},
+								"0x12": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 70,
+									"maxVisual": 10,
+									"linked": false
+								},
+								"0x62": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 100,
+									"maxVisual": 100,
+									"linked": false
+								}
+							},
+							"DELA0B8": {
+								"0x12": {
+									"icon": "e897",
+									"iconType": "windows",
+									"iconText": "",
+									"iconPath": "",
+									"min": 0,
+									"max": 70,
+									"maxVisual": 10,
+									"linked": false
+								}
+							}
+						},
+						"hideDisplays": {},
+						"hdrDisplays": {},
+						"gammaAsMainSliderDisplays": {
+							"5&7a9822e&1&UID4352": false
+						},
+						"extendMinimumDisplays": {
+							"5&7a9822e&0&UID4353": true,
+							"5&7a9822e&0&UID4355": true,
+							"5&7a9822e&0&UID4641": true,
+							"5&7a9822e&1&UID4353": false,
+							"5&7a9822e&1&UID4355": false,
+							"5&7a9822e&1&UID4641": false
+						},
+						"extendMinimumBreakpoints": {},
+						"sdrAsMainSliderDisplays": {
+							"5&7a9822e&0&UID4353": false,
+							"5&7a9822e&0&UID4352": false
+						},
+						"sdrAsMainSlider": false,
+						"checkForUpdates": true,
+						"dismissedUpdate": "v1.18.0-beta1",
+						"language": "system",
+						"names": {},
+						"analytics": false,
+						"scrollShortcut": true,
+						"scrollShortcutAmount": 4,
+						"scrollFlyoutAmount": 2,
+						"invertScroll": false,
+						"useAcrylic": true,
+						"useNativeAnimation": false,
+						"sleepAction": "ps",
+						"hotkeysBreakLinkedLevels": true,
+						"enableSunValley": true,
+						"isWin11": true,
+						"windowsStyle": "system",
+						"hideClosedLid": false,
+						"getDDCBrightnessUpdates": false,
+						"detectIdleTimeEnabled": true,
+						"detectIdleTimeSeconds": 0,
+						"detectIdleTimeMinutes": "3",
+						"detectIdleCheckFullscreen": true,
+						"detectIdleMedia": true,
+						"idleRestoreSeconds": 0,
+						"wakeRestoreSeconds": 0,
+						"hardwareRestoreSeconds": 0,
+						"restartOnWake": false,
+						"checkVCPWaitMS": 20,
+						"overrideTaskbarPosition": false,
+						"overrideTaskbarGap": false,
+						"disableAppleStudio": false,
+						"disableHighLevel": false,
+						"disableWMIC": false,
+						"disableWMI": false,
+						"disableWin32": false,
+						"disableHDR": false,
+						"useSoftwareBrightnessFallback": false,
+						"useWin32Event": true,
+						"useElectronEvents": true,
+						"useWmDisplayChangeEvent": true,
+						"useScMonitorPowerEvent": true,
+						"useGuidPresenceEvent": true,
+						"useGuidBrightnessEvent": true,
+						"recreateTray": false,
+						"recreateFlyout": false,
+						"defaultOverlayType": "safe",
+						"disableMouseEvents": false,
+						"disableThrottling": false,
+						"userDDCBrightnessVCPs": {},
+						"userSkipReapply": [],
+						"preferredDDCCIMethod": "accurate",
+						"lastDetectedDDCCIMethod": "none",
+						"forceLowPowerGPU": false,
+						"ddcPowerOffValue": 5,
+						"disableAutoRefresh": false,
+						"disableAutoApply": false,
+						"disableOnLockScreen": true,
+						"udpEnabled": false,
+						"udpRemote": false,
+						"udpPortStart": 14715,
+						"udpPortActive": 14715,
+						"udpKey": "scrubbed",
+						"showConsole": false,
+						"logging": true,
+						"profiles": [],
+						"uuid": "scrubbed",
+						"branch": "beta",
+						"lightSensor": {
+							"enabled": false,
+							"active": "fake",
+							"sensorPollingInterval": 10,
+							"sensors": {
+								"yocto": {
+									"hubUrl": "user:password@localhost"
+								},
+								"fake": {
+									"overriddenLux": 50
+								},
+								"windows": {}
+							},
+							"monitorSettings": {}
+						},
+						"useTaskbarRegistry": false,
+						"disableDDCDisplays": {}
+					},
+					"unstableDDC": {},
+					"ddcSafetyFallback": {
+						"active": false,
+						"fallbackInEffect": false,
+						"effectiveValidationMethod": "accurate",
+						"fallbackValidationMethod": false,
+						"detectedAt": false,
+						"stage": false,
+						"affectedDisplays": []
+					}
+				}
+			}
+		}
+	]
+}

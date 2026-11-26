@@ -401,6 +401,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tt-monitors"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tt-ddcci",
+ "tt-displayconfig",
+ "tt-hdr",
+ "tt-settings",
+ "tt-windows-utils",
+ "tt-wmi",
+ "windows",
+]
+
+[[package]]
 name = "tt-protocol"
 version = "0.1.0"
 dependencies = [

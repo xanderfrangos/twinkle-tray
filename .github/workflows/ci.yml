@@ -42,6 +42,9 @@ jobs:
       - name: Build the Rust DDC/CI addon (x64)
         run: node src/modules/node-ddcci/build-rust.cjs x64 --required
 
+      - name: Build the Rust monitor worker (x64)
+        run: node src/monitor-worker/build-rust.cjs x64 --required
+
       - name: Build Win32 installer
         run: npm exec electron-builder -- --x64 --config.extraMetadata.versionBuild="${{ steps.info.outputs.version }}+${{ github.sha }}" --config.win.artifactName="Twinkle.Tray.v${{ steps.info.outputs.version }}.exe" --publish="never"
         env:
@@ -79,6 +82,10 @@ jobs:
       - name: Build the Rust DDC/CI addon (ARM64)
         if: ${{ env.BRANCH_NAME == 'master' || env.BRANCH_NAME == 'ci-test' }}
         run: node src/modules/node-ddcci/build-rust.cjs arm64 --required
+
+      - name: Build the Rust monitor worker (ARM64)
+        if: ${{ env.BRANCH_NAME == 'master' || env.BRANCH_NAME == 'ci-test' }}
+        run: node src/monitor-worker/build-rust.cjs arm64 --required
 
       - name: Build ARM64 AppX
         if: ${{ env.BRANCH_NAME == 'master' || env.BRANCH_NAME == 'ci-test' }}

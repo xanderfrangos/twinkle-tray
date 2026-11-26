@@ -1,0 +1,1348 @@
+{
+	"name": "fake-laptop",
+	"description": "A laptop panel controlled through WMI next to a DDC/CI monitor. Brightness is set through WMI, then the lid closes with hideClosedLid on.",
+	"source": "scripted fake: laptop panel over WMI plus one DDC/CI monitor",
+	"args": [
+		"--isdev=false",
+		"--skiptest=true"
+	],
+	"env": {},
+	"events": [
+		{
+			"out": {
+				"type": "ready"
+			}
+		},
+		{
+			"in": {
+				"type": "settings",
+				"settings": {
+					"order": [],
+					"remaps": {},
+					"names": {},
+					"monitorFeatures": {},
+					"monitorFeaturesSettings": {},
+					"userDDCBrightnessVCPs": {},
+					"disableDDCDisplays": {},
+					"hideDisplays": {},
+					"gammaAsMainSliderDisplays": {},
+					"extendMinimumDisplays": {},
+					"sdrAsMainSliderDisplays": {},
+					"preferredDDCCIMethod": "fast",
+					"getDDCBrightnessUpdates": false,
+					"disableHighLevel": false,
+					"disableHDR": false,
+					"disableWin32": false,
+					"disableWMI": false,
+					"disableWMIC": false,
+					"disableAppleStudio": false,
+					"hideClosedLid": false,
+					"useSoftwareBrightnessFallback": false,
+					"checkVCPWaitMS": 20
+				}
+			}
+		},
+		{
+			"in": {
+				"type": "ddcBrightnessVCPs",
+				"ddcBrightnessVCPs": {}
+			}
+		},
+		{
+			"in": {
+				"type": "wmi-bridge-ok",
+				"value": true
+			}
+		},
+		{
+			"in": {
+				"type": "localization",
+				"localization": {
+					"GENERIC_DISPLAY_SINGLE": "Display"
+				}
+			}
+		},
+		{
+			"in": {
+				"type": "refreshMonitors",
+				"fullRefresh": true,
+				"generation": 1
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getMonitors",
+				"args": [],
+				"async": true,
+				"result": {
+					"DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0": {
+						"InstanceName": "DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0",
+						"UserFriendlyName": ""
+					}
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "win32-displayconfig",
+				"fn": "extractDisplayConfig",
+				"args": [],
+				"async": true,
+				"result": [
+					{
+						"displayName": "",
+						"devicePath": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 1000,
+								"HighPart": 0
+							},
+							"id": 0
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 1000,
+								"HighPart": 0
+							},
+							"id": 4353
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_embedded",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						}
+					},
+					{
+						"displayName": "Fake FAK0002",
+						"devicePath": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 1000,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 1000,
+								"HighPart": 0
+							},
+							"id": 4354
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						}
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_setLogLevel",
+				"args": [
+					1
+				],
+				"result": {
+					"$js": "undefined"
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getAllMonitors",
+				"args": [
+					"fast",
+					true,
+					true,
+					[]
+				],
+				"result": [
+					{
+						"ddcciSupported": false,
+						"hlBrightnessSupported": false,
+						"hlContrastSupported": false,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY1",
+						"fullName": "\\\\.\\DISPLAY1\\Monitor0",
+						"physicalName": "\\\\.\\DISPLAY1\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"deviceID": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					},
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY2",
+						"fullName": "\\\\.\\DISPLAY2\\Monitor0",
+						"physicalName": "\\\\.\\DISPLAY2\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"deviceID": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					16
+				],
+				"result": [
+					40,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					19
+				],
+				"error": {
+					"message": "Failed to get VCP code value",
+					"win32Code": 3223725444
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					18
+				],
+				"result": [
+					50,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					214
+				],
+				"result": [
+					1,
+					5
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					96
+				],
+				"result": [
+					15,
+					18
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getMonitorInputs",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					15
+				],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					98
+				],
+				"result": [
+					20,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2"
+				],
+				"result": [
+					40,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"InstanceName": "DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0",
+					"Brightness": 60
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "",
+						"path": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					},
+					{
+						"name": "Fake FAK0002",
+						"path": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					}
+				]
+			}
+		},
+		{
+			"out": {
+				"type": "refreshMonitors",
+				"monitors": {
+					"4&2b1&0&UID8388688": {
+						"id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"key": "4&2b1&0&UID8388688",
+						"num": 0,
+						"brightness": 60,
+						"brightnessMax": 100,
+						"brightnessRaw": 60,
+						"type": "wmi",
+						"connector": "displayport_embedded",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"BOE0900",
+							"4&2b1&0&UID8388688"
+						],
+						"name": "Display 1",
+						"sourceID": 0,
+						"scaling": "identity",
+						"bounds": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 0,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY1\\Monitor0",
+						"ddcciSupported": false,
+						"highLevelSupported": {
+							"brightness": false,
+							"contrast": false
+						},
+						"features": {},
+						"vcpCodes": {},
+						"featuresPending": false,
+						"brightnessType": false,
+						"brightnessValues": [
+							50,
+							100
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported"
+					},
+					"4&1&0&UID2": {
+						"id": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"key": "4&1&0&UID2",
+						"num": 1,
+						"brightness": 40,
+						"brightnessMax": 100,
+						"brightnessRaw": 40,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"FAK0002",
+							"4&1&0&UID2"
+						],
+						"name": "Fake FAK0002",
+						"serial": null,
+						"sourceID": 1,
+						"scaling": "identity",
+						"bounds": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY2\\Monitor0",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								40,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								50,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [],
+							"0x62": [
+								20,
+								100
+							]
+						},
+						"vcpCodes": {},
+						"featuresPending": false,
+						"brightnessType": 16,
+						"brightnessValues": [
+							40,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported"
+					}
+				},
+				"generation": 1,
+				"canEnrichCapabilities": false
+			}
+		},
+		{
+			"in": {
+				"type": "brightness",
+				"brightness": 55.4
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "setBrightness",
+				"args": [
+					55
+				],
+				"async": true,
+				"result": true
+			}
+		},
+		{
+			"in": {
+				"type": "readKnownBrightness",
+				"requestId": "r1",
+				"readDDC": true,
+				"includeFeatures": false
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					16
+				],
+				"result": [
+					40,
+					100
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"InstanceName": "DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0",
+					"Brightness": 55
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "",
+						"path": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					},
+					{
+						"name": "Fake FAK0002",
+						"path": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					}
+				]
+			}
+		},
+		{
+			"out": {
+				"type": "knownBrightness",
+				"brightness": {
+					"\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688": {
+						"brightness": 55,
+						"brightnessRaw": 55,
+						"brightnessMax": 100,
+						"sdrLevel": 0,
+						"hdr": "unsupported"
+					},
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2": {
+						"brightness": 40,
+						"brightnessRaw": 40,
+						"brightnessMax": 100,
+						"sdrLevel": 0,
+						"hdr": "unsupported"
+					}
+				},
+				"unreadable": [],
+				"requestId": "r1"
+			}
+		},
+		{
+			"in": {
+				"type": "settings",
+				"settings": {
+					"order": [],
+					"remaps": {},
+					"names": {},
+					"monitorFeatures": {},
+					"monitorFeaturesSettings": {},
+					"userDDCBrightnessVCPs": {},
+					"disableDDCDisplays": {},
+					"hideDisplays": {},
+					"gammaAsMainSliderDisplays": {},
+					"extendMinimumDisplays": {},
+					"sdrAsMainSliderDisplays": {},
+					"preferredDDCCIMethod": "fast",
+					"getDDCBrightnessUpdates": false,
+					"disableHighLevel": false,
+					"disableHDR": false,
+					"disableWin32": false,
+					"disableWMI": false,
+					"disableWMIC": false,
+					"disableAppleStudio": false,
+					"hideClosedLid": true,
+					"useSoftwareBrightnessFallback": false,
+					"checkVCPWaitMS": 20
+				}
+			}
+		},
+		{
+			"in": {
+				"type": "refreshMonitors",
+				"fullRefresh": true,
+				"generation": 2
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getMonitors",
+				"args": [],
+				"async": true,
+				"result": {
+					"DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0": {
+						"InstanceName": "DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0",
+						"UserFriendlyName": ""
+					}
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "win32-displayconfig",
+				"fn": "extractDisplayConfig",
+				"args": [],
+				"async": true,
+				"result": [
+					{
+						"displayName": "Fake FAK0002",
+						"devicePath": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
+						"sourceConfigId": {
+							"adapterId": {
+								"LowPart": 1000,
+								"HighPart": 0
+							},
+							"id": 1
+						},
+						"targetConfigId": {
+							"adapterId": {
+								"LowPart": 1000,
+								"HighPart": 0
+							},
+							"id": 4354
+						},
+						"inUse": true,
+						"outputTechnology": "displayport_external",
+						"rotation": 0,
+						"scaling": "identity",
+						"sourceMode": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						}
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getAllMonitors",
+				"args": [
+					"fast",
+					true,
+					true,
+					[]
+				],
+				"result": [
+					{
+						"ddcciSupported": false,
+						"hlBrightnessSupported": false,
+						"hlContrastSupported": false,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY1",
+						"fullName": "\\\\.\\DISPLAY1\\Monitor0",
+						"physicalName": "\\\\.\\DISPLAY1\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"deviceID": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					},
+					{
+						"ddcciSupported": true,
+						"hlBrightnessSupported": true,
+						"hlContrastSupported": true,
+						"handleIsValid": true,
+						"name": "\\\\.\\DISPLAY2",
+						"fullName": "\\\\.\\DISPLAY2\\Monitor0",
+						"physicalName": "\\\\.\\DISPLAY2\\Monitor0",
+						"deviceKey": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"deviceID": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+					}
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					19
+				],
+				"error": {
+					"message": "Failed to get VCP code value",
+					"win32Code": 3223725444
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getVCP",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					96
+				],
+				"result": [
+					15,
+					18
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "getMonitorInputs",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+					15
+				],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "@hensm/ddcci",
+				"fn": "_getHighLevelBrightness",
+				"args": [
+					"\\\\?\\DISPLAY#FAK0002#4&1&0&UID2"
+				],
+				"result": [
+					40,
+					100,
+					0
+				]
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"InstanceName": "DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0",
+					"Brightness": 55
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "Fake FAK0002",
+						"path": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					}
+				]
+			}
+		},
+		{
+			"out": {
+				"type": "refreshMonitors",
+				"monitors": {
+					"4&2b1&0&UID8388688": {
+						"id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"key": "4&2b1&0&UID8388688",
+						"num": 0,
+						"brightness": 55,
+						"brightnessMax": 100,
+						"brightnessRaw": 55,
+						"type": "none",
+						"connector": "unknown",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"DISPLAY",
+							"BOE0900",
+							"4&2b1&0&UID8388688"
+						],
+						"name": "Display 1",
+						"path": "\\\\.\\DISPLAY1\\Monitor0",
+						"ddcciSupported": false,
+						"highLevelSupported": {
+							"brightness": false,
+							"contrast": false
+						},
+						"features": {},
+						"vcpCodes": {},
+						"featuresPending": false,
+						"brightnessType": false,
+						"brightnessValues": [
+							50,
+							100
+						]
+					},
+					"4&1&0&UID2": {
+						"id": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"key": "4&1&0&UID2",
+						"num": 1,
+						"brightness": 40,
+						"brightnessMax": 100,
+						"brightnessRaw": 40,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"FAK0002",
+							"4&1&0&UID2"
+						],
+						"name": "Fake FAK0002",
+						"serial": null,
+						"sourceID": 1,
+						"scaling": "identity",
+						"bounds": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY2\\Monitor0",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								40,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								50,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [],
+							"0x62": [
+								20,
+								100
+							]
+						},
+						"vcpCodes": {},
+						"featuresPending": false,
+						"brightnessType": 16,
+						"brightnessValues": [
+							40,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported"
+					}
+				},
+				"generation": 2,
+				"canEnrichCapabilities": false
+			}
+		},
+		{
+			"in": {
+				"type": "refreshMonitors",
+				"fullRefresh": false,
+				"generation": 3
+			}
+		},
+		{
+			"call": {
+				"module": "wmi-bridge",
+				"fn": "getBrightness",
+				"args": [],
+				"async": true,
+				"result": {
+					"InstanceName": "DISPLAY\\BOE0900\\4&2b1&0&UID8388688_0",
+					"Brightness": 55
+				}
+			}
+		},
+		{
+			"call": {
+				"module": "studio-display-control",
+				"fn": "getDisplays",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "usb",
+				"fn": "getDeviceList",
+				"args": [],
+				"result": []
+			}
+		},
+		{
+			"call": {
+				"module": "windows-hdr",
+				"fn": "getDisplays",
+				"args": [],
+				"result": [
+					{
+						"name": "Fake FAK0002",
+						"path": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"nits": 80,
+						"hdrSupported": true,
+						"hdrEnabled": false,
+						"hdrActive": false,
+						"bits": 10
+					}
+				]
+			}
+		},
+		{
+			"out": {
+				"type": "refreshMonitors",
+				"monitors": {
+					"4&2b1&0&UID8388688": {
+						"id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+						"key": "4&2b1&0&UID8388688",
+						"num": 0,
+						"brightness": 55,
+						"brightnessMax": 100,
+						"brightnessRaw": 55,
+						"type": "none",
+						"connector": "unknown",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"DISPLAY",
+							"BOE0900",
+							"4&2b1&0&UID8388688"
+						],
+						"name": "Display 1",
+						"path": "\\\\.\\DISPLAY1\\Monitor0",
+						"ddcciSupported": false,
+						"highLevelSupported": {
+							"brightness": false,
+							"contrast": false
+						},
+						"features": {},
+						"vcpCodes": {},
+						"featuresPending": false,
+						"brightnessType": false,
+						"brightnessValues": [
+							50,
+							100
+						]
+					},
+					"4&1&0&UID2": {
+						"id": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+						"key": "4&1&0&UID2",
+						"num": 1,
+						"brightness": 40,
+						"brightnessMax": 100,
+						"brightnessRaw": 40,
+						"type": "ddcci",
+						"connector": "displayport_external",
+						"min": 0,
+						"max": 100,
+						"hwid": [
+							"\\\\?\\DISPLAY",
+							"FAK0002",
+							"4&1&0&UID2"
+						],
+						"name": "Fake FAK0002",
+						"serial": null,
+						"sourceID": 1,
+						"scaling": "identity",
+						"bounds": {
+							"width": 2560,
+							"height": 1440,
+							"pixelFormat": 32,
+							"position": {
+								"x": 2560,
+								"y": 0
+							}
+						},
+						"path": "\\\\.\\DISPLAY2\\Monitor0",
+						"ddcciSupported": true,
+						"highLevelSupported": {
+							"brightness": true,
+							"contrast": true
+						},
+						"features": {
+							"0x10": [
+								40,
+								100,
+								0
+							],
+							"0x13": false,
+							"0x12": [
+								50,
+								100
+							],
+							"0xD6": [
+								1,
+								5
+							],
+							"0x60": [],
+							"0x62": [
+								20,
+								100
+							]
+						},
+						"vcpCodes": {},
+						"featuresPending": false,
+						"brightnessType": 16,
+						"brightnessValues": [
+							40,
+							100,
+							0
+						],
+						"sdrNits": 80,
+						"sdrLevel": 0,
+						"hdr": "unsupported"
+					}
+				},
+				"generation": 3,
+				"canEnrichCapabilities": false
+			}
+		},
+		{
+			"in": {
+				"type": "getReport"
+			}
+		},
+		{
+			"out": {
+				"type": "getReport",
+				"report": {
+					"ddcciBackend": "cpp",
+					"ddcciBackendFallbackReason": null,
+					"lastDDCCIList": [
+						{
+							"ddcciSupported": false,
+							"hlBrightnessSupported": false,
+							"hlContrastSupported": false,
+							"handleIsValid": true,
+							"name": "\\\\.\\DISPLAY1",
+							"fullName": "\\\\.\\DISPLAY1\\Monitor0",
+							"physicalName": "\\\\.\\DISPLAY1\\Monitor0",
+							"deviceKey": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+							"deviceID": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+						},
+						{
+							"ddcciSupported": true,
+							"hlBrightnessSupported": true,
+							"hlContrastSupported": true,
+							"handleIsValid": true,
+							"name": "\\\\.\\DISPLAY2",
+							"fullName": "\\\\.\\DISPLAY2\\Monitor0",
+							"physicalName": "\\\\.\\DISPLAY2\\Monitor0",
+							"deviceKey": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+							"deviceID": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+						}
+					],
+					"lastWMI": {
+						"4&2b1&0&UID8388688": {
+							"id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+							"key": "4&2b1&0&UID8388688",
+							"hwid": [
+								"DISPLAY",
+								"BOE0900",
+								"4&2b1&0&UID8388688"
+							]
+						}
+					},
+					"lastWin32": {
+						"4&1&0&UID2": {
+							"id": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+							"key": "4&1&0&UID2",
+							"connector": "displayport_external",
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"FAK0002",
+								"4&1&0&UID2",
+								"{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+							],
+							"sourceID": 1,
+							"scaling": "identity",
+							"bounds": {
+								"width": 2560,
+								"height": 1440,
+								"pixelFormat": 32,
+								"position": {
+									"x": 2560,
+									"y": 0
+								}
+							},
+							"name": "Fake FAK0002"
+						}
+					},
+					"lastHDR": [
+						{
+							"name": "Fake FAK0002",
+							"path": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+							"nits": 80,
+							"hdrSupported": true,
+							"hdrEnabled": false,
+							"hdrActive": false,
+							"bits": 10
+						}
+					],
+					"monitorsAppleStudio": {},
+					"monitorReports": {},
+					"monitorReportsRaw": {},
+					"lastRefresh": {
+						"4&2b1&0&UID8388688": {
+							"id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688",
+							"key": "4&2b1&0&UID8388688",
+							"num": 0,
+							"brightness": 55,
+							"brightnessMax": 100,
+							"brightnessRaw": 55,
+							"type": "none",
+							"connector": "unknown",
+							"min": 0,
+							"max": 100,
+							"hwid": [
+								"DISPLAY",
+								"BOE0900",
+								"4&2b1&0&UID8388688"
+							],
+							"name": "Display 1",
+							"path": "\\\\.\\DISPLAY1\\Monitor0",
+							"ddcciSupported": false,
+							"highLevelSupported": {
+								"brightness": false,
+								"contrast": false
+							},
+							"features": {},
+							"vcpCodes": {},
+							"featuresPending": false,
+							"brightnessType": false,
+							"brightnessValues": [
+								50,
+								100
+							]
+						},
+						"4&1&0&UID2": {
+							"id": "\\\\?\\DISPLAY#FAK0002#4&1&0&UID2",
+							"key": "4&1&0&UID2",
+							"num": 1,
+							"brightness": 40,
+							"brightnessMax": 100,
+							"brightnessRaw": 40,
+							"type": "ddcci",
+							"connector": "displayport_external",
+							"min": 0,
+							"max": 100,
+							"hwid": [
+								"\\\\?\\DISPLAY",
+								"FAK0002",
+								"4&1&0&UID2"
+							],
+							"name": "Fake FAK0002",
+							"serial": null,
+							"sourceID": 1,
+							"scaling": "identity",
+							"bounds": {
+								"width": 2560,
+								"height": 1440,
+								"pixelFormat": 32,
+								"position": {
+									"x": 2560,
+									"y": 0
+								}
+							},
+							"path": "\\\\.\\DISPLAY2\\Monitor0",
+							"ddcciSupported": true,
+							"highLevelSupported": {
+								"brightness": true,
+								"contrast": true
+							},
+							"features": {
+								"0x10": [
+									40,
+									100,
+									0
+								],
+								"0x13": false,
+								"0x12": [
+									50,
+									100
+								],
+								"0xD6": [
+									1,
+									5
+								],
+								"0x60": [],
+								"0x62": [
+									20,
+									100
+								]
+							},
+							"vcpCodes": {},
+							"featuresPending": false,
+							"brightnessType": 16,
+							"brightnessValues": [
+								40,
+								100,
+								0
+							],
+							"sdrNits": 80,
+							"sdrLevel": 0,
+							"hdr": "unsupported"
+						}
+					},
+					"settings": {
+						"order": [],
+						"remaps": {},
+						"names": {},
+						"monitorFeatures": {},
+						"monitorFeaturesSettings": {},
+						"userDDCBrightnessVCPs": {},
+						"disableDDCDisplays": {},
+						"hideDisplays": {},
+						"gammaAsMainSliderDisplays": {},
+						"extendMinimumDisplays": {},
+						"sdrAsMainSliderDisplays": {},
+						"preferredDDCCIMethod": "fast",
+						"getDDCBrightnessUpdates": false,
+						"disableHighLevel": false,
+						"disableHDR": false,
+						"disableWin32": false,
+						"disableWMI": false,
+						"disableWMIC": false,
+						"disableAppleStudio": false,
+						"hideClosedLid": true,
+						"useSoftwareBrightnessFallback": false,
+						"checkVCPWaitMS": 20
+					},
+					"unstableDDC": {},
+					"ddcSafetyFallback": {
+						"active": false,
+						"fallbackInEffect": false,
+						"effectiveValidationMethod": "fast",
+						"fallbackValidationMethod": false,
+						"detectedAt": false,
+						"stage": false,
+						"affectedDisplays": []
+					}
+				}
+			}
+		}
+	]
+}

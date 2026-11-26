@@ -196,6 +196,9 @@ pub struct Settings {
     /// Beta: the worker loads the Rust DDC/CI addon instead of the C++ one.
     #[serde(rename = "useRustDDCCI", deserialize_with = "de_bool")]
     pub use_rust_ddcci: bool,
+    /// Beta: the host runs the Rust monitor worker instead of Monitors.js.
+    #[serde(rename = "useRustMonitorWorker", deserialize_with = "de_bool")]
+    pub use_rust_monitor_worker: bool,
     #[serde(rename = "forceLowPowerGPU", deserialize_with = "de_bool")]
     pub force_low_power_gpu: bool,
     #[serde(

@@ -8,7 +8,9 @@ use windows::Win32::System::Com::{
     CoSetProxyBlanket, CoUninitialize, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL,
     RPC_C_AUTHN_LEVEL_CONNECT, RPC_C_IMP_LEVEL_IMPERSONATE,
 };
-use windows::Win32::System::Ole::{SafeArrayGetElement, SafeArrayGetLBound, SafeArrayGetUBound};
+use windows::Win32::System::Ole::{
+    SafeArrayGetElement, SafeArrayGetElemsize, SafeArrayGetLBound, SafeArrayGetUBound,
+};
 use windows::Win32::System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE};
 use windows::Win32::System::Variant::{
     VAR_CHANGE_FLAGS, VARIANT, VT_ARRAY, VT_BSTR, VT_I4, VT_UI1, VariantChangeType, VariantClear,
@@ -246,6 +248,11 @@ pub fn get_brightness() -> Result<WmiBrightness, WmiError> {
 
 /// `WmiMonitorID`'s names are arrays of UINT16 with one character each. The
 /// old module kept the low byte of each and read the bytes as UTF-8.
+///
+/// WMI hands UINT16 arrays over as 4-byte integers (VT_I4), so each element
+/// is read into a buffer of the array's own element size. Reading into a
+/// u16, as this did first, wrote past it and corrupted the loop in release
+/// builds.
 fn uint16_string(value: &Variant) -> String {
     if value.vt() & VT_ARRAY.0 == 0 {
         return String::new();
@@ -256,18 +263,27 @@ fn uint16_string(value: &Variant) -> String {
         return String::new();
     }
     let mut bytes = Vec::new();
-    // SAFETY: `array` is a live one-dimensional SAFEARRAY owned by `value`,
-    // and each element is a UINT16 read into a u16.
+    // SAFETY: `array` is a live one-dimensional SAFEARRAY owned by `value`.
+    // Each element is copied into `element`, which is checked to be at
+    // least as large as the array's element size.
     unsafe {
+        let size = SafeArrayGetElemsize(array) as usize;
+        if size == 0 || size > 8 {
+            return String::new();
+        }
         let (Ok(lower), Ok(upper)) = (SafeArrayGetLBound(array, 1), SafeArrayGetUBound(array, 1))
         else {
             return String::new();
         };
         for i in lower..=upper {
-            let mut element = 0u16;
-            if SafeArrayGetElement(array, &i, (&raw mut element).cast()).is_ok() && element != 0 {
-                #[allow(clippy::cast_possible_truncation)]
-                bytes.push(element as u8);
+            let mut element = [0u8; 8];
+            if SafeArrayGetElement(array, &i, element.as_mut_ptr().cast()).is_ok() {
+                // Little-endian: the first byte is the character's low byte
+                let code = u16::from_le_bytes([element[0], if size > 1 { element[1] } else { 0 }]);
+                if code != 0 {
+                    #[allow(clippy::cast_possible_truncation)]
+                    bytes.push(code as u8);
+                }
             }
         }
     }

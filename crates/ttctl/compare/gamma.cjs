@@ -11,7 +11,8 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '../../..')
-const ttctl = path.join(root, 'target', 'debug', 'ttctl.exe')
+// TTCTL picks another build, e.g. target/release/ttctl.exe
+const ttctl = process.env.TTCTL || path.join(root, 'target', 'debug', 'ttctl.exe')
 const { DisplayBrightness: node } = require(path.join(root, 'src/modules/tt-windows-utils'))
 
 const rust = (...args) => JSON.parse(execFileSync(ttctl, ['gamma', ...args], { encoding: 'utf8' }))

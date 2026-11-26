@@ -8,7 +8,8 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '../../..')
-const ttctl = path.join(root, 'target', 'debug', 'ttctl.exe')
+// TTCTL picks another build, e.g. target/release/ttctl.exe
+const ttctl = process.env.TTCTL || path.join(root, 'target', 'debug', 'ttctl.exe')
 const wmi = require(path.join(root, 'src/modules/wmi-bridge'))
 
 const rust = (...args) => JSON.parse(execFileSync(ttctl, ['wmi', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))

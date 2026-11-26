@@ -28,3 +28,5 @@ bin/
 /target
 # Built by src/modules/node-ddcci/build-rust.cjs
 src/modules/node-ddcci/rust/
+# Built by src/monitor-worker/build-rust.cjs
+src/monitor-worker/bin/

@@ -143,6 +143,7 @@ pub fn defaults(env: &mut Env) -> Map<String, Value> {
     put("preferredDDCCIMethod", json!("accurate"));
     put("lastDetectedDDCCIMethod", json!("none"));
     put("useRustDDCCI", json!(false));
+    put("useRustMonitorWorker", json!(false));
     put("forceLowPowerGPU", json!(false));
     put("ddcPowerOffValue", json!(5));
     put("disableAutoRefresh", json!(false));

@@ -40,7 +40,7 @@ The main decisions, with reasons given in the sections named:
 - **The flyout is a window that never moves, with the backdrop and the slide drawn inside it.** That keeps it on one display and off the taskbar by construction, with real Acrylic or Mica. This is the research result in section 7. Five experiments have passed on this machine: the card never reached a real second display or the taskbar (experiment 1), the slide showed no skipped frames on 240 Hz and 60 Hz displays even with the app's main thread busy (experiment 3), a small effect graph matched the colour and grain of the real Quick Settings to within a few levels in dark and light mode (experiment 4), the real React panel ran inside the card with mouse, wheel, keyboard, touch, focus and the accessibility tree all working (experiment 5), and 200 scripted open-and-close cycles by tray click, hotkey, Esc and clicking away ended cleanly every time, including across a real Explorer restart (experiment 6). Five experiments are still open, and section 7 keeps two fallbacks.
 - **Existing users must be able to update in place.** Settings files, monitor identifiers, the command line, the named pipe, the UDP protocol and the installer upgrade path are compatibility surfaces. They are listed in section 13 and tested in section 9.
 
-**Where it stands (2026-11-25):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. The CI workflow has not run on GitHub yet. Details in section 8.
+**Where it stands (2026-11-25):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. Phase 3 has started: the monitor worker is ported to Rust, replays every recorded session of the JavaScript worker identically, and is wired into the app behind a second beta setting. The CI workflow has not run on GitHub yet. Details in section 8.
 
 ---
 
@@ -1096,6 +1096,24 @@ Not covered yet: Windows 10, arm64 hardware, an internal panel (WMI), HDR on, a 
 
 Done when: replay tests pass, and a beta running the Rust worker has gone one release with sleep, wake and hot-plug reports no worse than before.
 
+**Status (2026-11-25): steps 1 to 5 written; replay tests pass; the beta release is still to come.**
+
+- **`tt-monitors`** ports `Monitors.js` function by function, in the same order and with the same checks. `Monitors.js` relies on JavaScript's shared references (one brightness array sits in the VCP cache, the feature list and `brightnessValues` at once, so a write through one shows in the others) and on `undefined` fields vanishing from messages. Plain Rust structs would change what it reports, so the port runs on a small JavaScript-like value type (`jsval.rs`) that keeps both. Deliberate differences are marked "Port:" in the code: the WMIC fallback is gone (plan 5.3), and Apple Studio Displays aren't supported yet (they need `tt-studio-display`, phase 2 step 4).
+- **Hardware behind one interface** (step 2): every call `Monitors.js` makes into a Node module is one `Hardware::call(module, function, args)`, with the module's own JSON shapes. `real.rs` sends each call to the phase 2 crate; `replay.rs` plays back a recording and checks the calls match.
+- **`tt-monitor-worker.exe --monitor-worker`** (step 3): messages one per line on stdin and stdout, logs on stderr, below-normal priority, exits when stdin closes.
+- **Recordings** (phase 0 step 5, done here): `fixtures/worker/record.cjs` runs the real `Monitors.js` with its hardware modules wrapped, and records every message in and out and every hardware call with its result. 10 sessions: 4 on this machine's monitors (start-up with each validation method, quick refreshes, brightness and contrast writes restored afterwards, settings changes such as blocking a display) and 6 on scripted hardware (a laptop panel over WMI, HDR on, DDC/CI errors and a null handle, hot-plug, crash evidence from a previous session, the gamma fallback). About 1 MB.
+- **Replay** (step 4): `cargo test -p tt-monitors` feeds each session's messages to the Rust worker with the recorded hardware results. All 10 replay identically: the same hardware calls with the same arguments in the same order, and the same messages, except the two report fields that name the implementation.
+- **Live, on this machine:** the real executable, started through the Electron adapter, ran the four real-hardware sessions' messages against this machine's monitors and sent the same messages as the JavaScript worker had in the recordings (`fixtures/worker/compare-live.cjs`). That includes the brightness and contrast writes, which it restored like the recordings did. It took 15 to 26 s per session where recording the JavaScript took 36 to 77 s; the two scripts pace messages similarly, but this is not a careful benchmark.
+- **Electron** (step 5): setting `useRustMonitorWorker`, default off, "Rust monitor worker (beta)" on the Debug page. `src/monitor-worker/adapter.js` gives the exe the child-process surface `electron.js` uses, with 6 tests in `npm test`. If the exe is missing, fails to start or stops before it is ready, the app uses `Monitors.js` for the rest of the session without the failure dialog. Switching the setting restarts the worker. `npm run rust-worker` builds it; the packaging scripts and CI build it, and it is unpacked from the asar so it can run.
+
+Found while doing this:
+
+- **A phase 2 bug that only release builds show.** `tt-wmi` read each character of a monitor's name into 2 bytes, but WMI hands them over as 4-byte integers. The extra bytes overwrote the loop counter, and the optimized build looped forever. Debug builds happened to work, which is what the phase 2 comparisons had used. Fixed, and every phase 2 comparison script now also passes against release builds (`TTCTL=target/release/ttctl.exe`). Comparisons should use release builds from now on, since that is what ships.
+- `getBrightnessDDC`'s fallback to the VCP cache can never work: it looks the cache up with the monitor object as the key and `"vcp_16"` instead of `"vcp_0x10"` (`Monitors.js:1688`). Ported as is.
+- When DDC/CI is already loaded, `getDDCCI()` returns false, and the quick refresh re-scans only in that case (`Monitors.js:574`). Ported as is.
+
+Not covered yet: the scan timeouts (80 s, 15 s, 8 s, 4 s) are modelled as checks at the points where the JavaScript could notice them, not as timers. No recording exercises them. Sleep, wake and real hot-plug need the app running, so they're left to the beta.
+
 ### Phase 4: Host core without windows
 
 1. `tt-app` starts, takes the single-instance mutex, loads settings, starts logging, and runs the core loop.
@@ -1306,6 +1324,7 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | On Windows before 11 24H2, reading a display's HDR state sets its SDR white level | `windows-hdr.cc:241` |
 | The legacy DDC/CI method leaves `handleIsValid` uninitialized | `ddcci.cc:755` |
 | WMI monitor names with non-ASCII characters come out garbled (the Rust port already decodes them correctly) | `wmi-bridge.cc:112` |
+| The DDC/CI brightness fallback to the VCP cache can never match: wrong key and wrong code name | `Monitors.js:1688` |
 
 **Decide (behaviour change users may notice)**
 

@@ -79,6 +79,7 @@ const monitorRules = require('./monitor-rules.json')
 const knownDDCBrightnessVCPs = monitorRules?.ddcBrightnessCodes
 
 const { fork, exec } = require('child_process');
+const { findRustWorker, spawnRustWorker } = require('./monitor-worker/adapter');
 const { VerticalRefreshRateContext, addDisplayChangeListener } = require("win32-displayconfig");
 const refreshCtx = new VerticalRefreshRateContext();
 
@@ -344,30 +345,45 @@ function clearDDCSafetyStatus() {
 }
 
 // Beta: the Rust port of the DDC/CI module (plan phase 2). "rust" or "cpp".
+// False while the Rust worker runs, which has its own DDC/CI code.
 let monitorsThreadBackend = false
-let ddcciBackendRestartPromise = false
+let monitorWorkerRestartPromise = false
 function getDDCCIBackend() {
   return (settings.useRustDDCCI === true ? "rust" : "cpp")
 }
 
-// The worker loads its DDC/CI module once, so switching means a new worker.
-async function restartMonitorThreadForDDCCIBackend() {
-  if (ddcciBackendRestartPromise) return ddcciBackendRestartPromise
+// Beta: the Rust port of Monitors.js (plan phase 3). "rust" or "node".
+let monitorsThreadKind = false
+// Set when the Rust worker couldn't start or stopped before it was ready. The
+// rest of the session uses Monitors.js, so a broken worker can't loop.
+let rustWorkerFailedReason = false
+function getMonitorWorkerKind() {
+  if (settings.useRustMonitorWorker !== true) return { kind: "node", reason: false }
+  if (rustWorkerFailedReason) return { kind: "node", reason: rustWorkerFailedReason }
+  const exe = findRustWorker(path.join(__dirname, "monitor-worker"))
+  if (!exe) return { kind: "node", reason: "tt-monitor-worker.exe isn't in this build" }
+  return { kind: "rust", exe, reason: false }
+}
 
-  ddcciBackendRestartPromise = (async () => {
-    console.log(`Restarting the monitor thread to use the ${getDDCCIBackend() === "rust" ? "Rust" : "C++"} DDC/CI module`)
+// The worker loads its modules once, so switching the DDC/CI module or the
+// worker itself means a new worker.
+async function restartMonitorThreadForModuleChange(what) {
+  if (monitorWorkerRestartPromise) return monitorWorkerRestartPromise
+
+  monitorWorkerRestartPromise = (async () => {
+    console.log(`Restarting the monitor thread to use ${what}`)
     await stopMonitorThread()
     const thread = startMonitorThread({ allowWhileWindowsIdle: true })
-    if (!thread) throw new Error("Monitor thread could not be restarted for the DDC/CI module change.")
+    if (!thread) throw new Error(`Monitor thread could not be restarted to use ${what}.`)
     await waitForMonitorThreadReady(thread)
     await refreshMonitors(true, true, true)
   })().catch(error => {
-    console.error("Couldn't switch the DDC/CI module.", error)
+    console.error(`Couldn't switch the monitor thread to ${what}.`, error)
   }).finally(() => {
-    ddcciBackendRestartPromise = false
+    monitorWorkerRestartPromise = false
   })
 
-  return ddcciBackendRestartPromise
+  return monitorWorkerRestartPromise
 }
 
 async function retryDDCCIValidation(newSettings = { preferredDDCCIMethod: "auto" }) {
@@ -400,14 +416,34 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   monitorThreadStartDeferred = false
   console.log("Starting monitor thread")
   const skipTest = (settings.preferredDDCCIMethod == "auto" ? false : true)
-  // The DDC/CI module is chosen when the worker starts (see restartMonitorThreadForDDCCIBackend)
-  monitorsThreadBackend = getDDCCIBackend()
-  monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true, env: { ...process.env, TT_DDCCI_BACKEND: monitorsThreadBackend } })
+  const workerArgs = ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")]
+  // The worker and its DDC/CI module are chosen when it starts (see restartMonitorThreadForModuleChange)
+  const worker = getMonitorWorkerKind()
+  monitorsThreadKind = worker.kind
+  if (worker.kind === "rust") {
+    console.log(`Monitor worker: Rust (${worker.exe})`)
+    monitorsThreadBackend = false
+    monitorsThreadReal = spawnRustWorker(worker.exe, workerArgs)
+  } else {
+    if (settings.useRustMonitorWorker === true) console.log(`Monitor worker: Monitors.js, because the Rust worker can't be used: ${worker.reason}`)
+    monitorsThreadBackend = getDDCCIBackend()
+    monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), workerArgs, { silent: true, env: { ...process.env, TT_DDCCI_BACKEND: monitorsThreadBackend } })
+  }
   logger.attachChild(monitorsThreadReal, "MON")
   const monitorThread = monitorsThreadReal
+  let monitorThreadWasReady = false
+  // A Rust worker that fails before it is ready is replaced by Monitors.js
+  // without the failure dialog: the beta shouldn't alarm anyone.
+  const failedBeforeReady = (error) => {
+    if (!monitorThread.isRustWorker || monitorThreadWasReady) return false
+    rustWorkerFailedReason = `it stopped before it was ready (${error?.message || error})`
+    console.log(`Rust monitor worker failed: ${rustWorkerFailedReason}. Using Monitors.js for the rest of this session.`)
+    return true
+  }
   monitorThread.on("message", (data) => {
     if (data?.type) {
       if (data.type === "ready") {
+        monitorThreadWasReady = true
         monitorsThreadReady = true
         monitorsThreadStarting = false
         // Only clear the failure flag once the replacement has stayed up for
@@ -442,7 +478,8 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
     }
   })
   monitorThread.on("error", error => {
-    recoverMonitorThread(monitorThread, error).then(recovered => {
+    const showDialog = !failedBeforeReady(error)
+    recoverMonitorThread(monitorThread, error, { showDialog }).then(recovered => {
       if (recovered && !activeCapabilitiesEnrichmentPromise) {
         scheduleMonitorInventoryRecovery()
       }
@@ -450,7 +487,8 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   })
   monitorThread.once("exit", (code, signal) => {
     const error = new Error(`Monitor thread exited (code: ${code}, signal: ${signal}).`)
-    recoverMonitorThread(monitorThread, error).then(recovered => {
+    const showDialog = !failedBeforeReady(error)
+    recoverMonitorThread(monitorThread, error, { showDialog }).then(recovered => {
       if (recovered && !activeCapabilitiesEnrichmentPromise) {
         scheduleMonitorInventoryRecovery()
       }
@@ -507,14 +545,14 @@ function scheduleMonitorInventoryRecovery(generation = monitorRefreshGeneration)
   }, 0)
 }
 
-function recoverMonitorThread(thread, error) {
+function recoverMonitorThread(thread, error, { showDialog = true } = {}) {
   // An explicit stop (wake recovery, validation retry, timeout recovery) has
   // its own replacement/refresh path and must not race this fallback.
   if (isAppQuitting || !thread || monitorsThreadStopTarget === thread) return Promise.resolve(false)
   if (monitorThreadRecoveryPromise) return monitorThreadRecoveryPromise
 
   console.error(error)
-  if (!monitorsThreadFailed) {
+  if (showDialog && !monitorsThreadFailed) {
     monitorsThreadFailed = true
     require('electron').dialog.showMessageBox(null, {
       title: 'Monitors thread failed',
@@ -1020,6 +1058,7 @@ const defaultSettings = {
   preferredDDCCIMethod: "accurate",
   lastDetectedDDCCIMethod: "none",
   useRustDDCCI: false,
+  useRustMonitorWorker: false,
   forceLowPowerGPU: false,
   ddcPowerOffValue: 5,
   disableAutoRefresh: false,
@@ -1373,8 +1412,10 @@ function processSettings(newSettings = {}, sendUpdate = true) {
       shouldRefreshMonitors = true
     }
 
-    if (newSettings.useRustDDCCI !== undefined && monitorsThreadBackend && monitorsThreadBackend !== getDDCCIBackend()) {
-      restartMonitorThreadForDDCCIBackend()
+    if (newSettings.useRustMonitorWorker !== undefined && monitorsThreadKind && monitorsThreadKind !== getMonitorWorkerKind().kind) {
+      restartMonitorThreadForModuleChange(getMonitorWorkerKind().kind === "rust" ? "the Rust monitor worker" : "Monitors.js")
+    } else if (newSettings.useRustDDCCI !== undefined && monitorsThreadBackend && monitorsThreadBackend !== getDDCCIBackend()) {
+      restartMonitorThreadForModuleChange(`the ${getDDCCIBackend() === "rust" ? "Rust" : "C++"} DDC/CI module`)
     }
 
     if (newSettings.disableDDCDisplays !== undefined) {

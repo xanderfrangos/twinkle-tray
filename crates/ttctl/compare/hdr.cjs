@@ -9,7 +9,8 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '../../..')
-const ttctl = path.join(root, 'target', 'debug', 'ttctl.exe')
+// TTCTL picks another build, e.g. target/release/ttctl.exe
+const ttctl = process.env.TTCTL || path.join(root, 'target', 'debug', 'ttctl.exe')
 const hdr = require(path.join(root, 'src/modules/windows-hdr'))
 
 const rust = (...args) => JSON.parse(execFileSync(ttctl, ['hdr', ...args], { encoding: 'utf8' }))

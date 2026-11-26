@@ -6,10 +6,11 @@
 //! session (`replay`). See plan section 8, phase 3.
 
 pub mod hardware;
-pub mod jsval;
+pub use tt_jsval as jsval;
 #[cfg(windows)]
 pub mod real;
 pub mod replay;
+pub mod stdio;
 pub mod worker;
 
 pub use hardware::{Clock, Hardware, HwError, HwResult, SystemClock, VirtualClock};

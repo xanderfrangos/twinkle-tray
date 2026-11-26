@@ -70,6 +70,12 @@ impl SettingsFile {
         (file, report)
     }
 
+    /// Settings already loaded and upgraded, such as the host's live copy,
+    /// for saving.
+    pub fn from_doc(doc: Map<String, Value>) -> Self {
+        Self { doc }
+    }
+
     /// The raw settings object.
     pub fn doc(&self) -> &Map<String, Value> {
         &self.doc

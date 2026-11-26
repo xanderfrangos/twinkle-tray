@@ -40,7 +40,7 @@ The main decisions, with reasons given in the sections named:
 - **The flyout is a window that never moves, with the backdrop and the slide drawn inside it.** That keeps it on one display and off the taskbar by construction, with real Acrylic or Mica. This is the research result in section 7. Five experiments have passed on this machine: the card never reached a real second display or the taskbar (experiment 1), the slide showed no skipped frames on 240 Hz and 60 Hz displays even with the app's main thread busy (experiment 3), a small effect graph matched the colour and grain of the real Quick Settings to within a few levels in dark and light mode (experiment 4), the real React panel ran inside the card with mouse, wheel, keyboard, touch, focus and the accessibility tree all working (experiment 5), and 200 scripted open-and-close cycles by tray click, hotkey, Esc and clicking away ended cleanly every time, including across a real Explorer restart (experiment 6). Five experiments are still open, and section 7 keeps two fallbacks.
 - **Existing users must be able to update in place.** Settings files, monitor identifiers, the command line, the named pipe, the UDP protocol and the installer upgrade path are compatibility surfaces. They are listed in section 13 and tested in section 9.
 
-**Where it stands (2026-11-25):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. Phase 3 has started: the monitor worker is ported to Rust, replays every recorded session of the JavaScript worker identically, and is wired into the app behind a second beta setting. The CI workflow has not run on GitHub yet. Details in section 8.
+**Where it stands (2026-11-25):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. Phase 3 has started: the monitor worker is ported to Rust, replays every recorded session of the JavaScript worker identically, and is wired into the app behind a second beta setting. Phase 4 is written: the rest of `electron.js` except its windows runs in a Rust host that is tested rule by rule against section 10 and survives a scripted soak, and runs headless on this machine. The CI workflow has not run on GitHub yet. Details in section 8.
 
 ---
 
@@ -230,7 +230,9 @@ WebView2 is part of Windows 11. On Windows 10 it is normally present through Edg
 
 ```
 crates/
-  tt-core/              app logic, no Windows imports, no unsafe
+  tt-core/              pure logic, fixture-tested; no Windows imports, no unsafe
+  tt-host/              the app's core: electron.js without windows (state, worker, refreshes, automation, events)
+  tt-jsval/             JavaScript-like values shared by the worker and host ports
   tt-protocol/          serde types: worker messages, UI messages, pipe/UDP commands
   tt-settings/          settings schema, defaults, migrations, atomic save
   tt-ddcci/             port of node-ddcci
@@ -1130,6 +1132,30 @@ At this point the app is usable from the command line and the pipe with no UI.
 
 Done when: every rule in section 10 has a passing test, and the headless app survives a scripted soak of sleep, wake, hot-plug and lock cycles.
 
+**Status (2026-11-25): steps 1 to 9 written; every section 10 rule outside the windows has a test; the scripted soak passes. Not run with real power events yet: those reach the host through phase 5's message window.**
+
+| Crate | What it has |
+|---|---|
+| `tt-host` | `electron.js` without its windows, ported function by function on a single-threaded tokio runtime: worker supervision and the held-write queue (`worker.rs`), refreshes and capabilities scans (`refresh.rs`), the brightness pipeline and gamma (`brightness.rs`), order, remaps, known displays and profiles (`displays.rs`), settings (`settings.rs`), start-up and quit (`lifecycle.rs`), hotkeys and brightness keys (`hotkeys.rs`), app profiles (`profiles.rs`), idle (`idle.rs`), time of day (`time_of_day.rs`), the light sensor (`light_sensor.rs`), power and display events (`events.rs`), the command line, pipe and UDP commands (`interfaces.rs`) and the windows' messages (`channels.rs`) |
+| `tt-jsval` | The JavaScript-like value type, moved out of `tt-monitors` so the worker and host share it |
+| `tt-app` | `twinkle-tray.exe`: the host, `--monitor-worker` and `--probe-wmi` in one executable; the worker in a kill-on-close job; the WMI probe; session logs in the old format; the single-instance lock with the second launch's command line handed to the first; the command pipe (current user only) and the UDP server; the user's idle time and time zone |
+
+How it was checked:
+
+- **Tests:** 140 in `tt-host`, on a fake worker and platform with paused time (`crates/tt-host/tests`). One or more per section 10 rule except those about windows (phase 5), each section 11 "Fix" item in these areas, and a soak (`tests/soak.rs`): 60 cycles of displays sleeping, suspend, resume with a display sometimes unplugged, slider input during the recovery, lock, a burst of display events, unlock and an occasional worker crash; after each cycle no busy flag, held write, queued refresh, block, scan or second worker is left. 31 more in `tt-app` (log rotation, the pipe's access list, UDP port fallback, the single-instance hand-off, the real worker and probe).
+- **On this machine:** the headless host ran against the three DDC/CI monitors with a scratch settings folder: probe, worker, full refresh, capabilities scan, the time-of-day check, the command pipe, and a second launch with `--List` answered by the first instance. Read-only.
+- **A review** of the lead's files against the JavaScript found and fixed 8 differences, the main one a capabilities scan that couldn't start leaving its slot taken, so no new scan ran.
+
+Design points:
+
+- **JavaScript's async order is kept on purpose.** Calling an async function runs it at once up to its first wait, so a held write flushed at the end of a refresh goes out before anything the caller sends next. `rt::spawn` and `rt::Promise` do the same; `rt::tick` stands in where a `.then` or `.finally` runs after the caller's code.
+- **Everything outside the state goes through `Platform`** and its two parts, `AutomationPlatform` and `EventsPlatform`. Each method has a default that behaves as if the service were missing, which is how the headless host runs. Their doc comments say what tt-app and tt-shell must return.
+- **Deliberate differences** are marked `Port:` in the code, and section 11 fixes `Fix (plan section 11):`. The core of the host is in `tt-host`, not `tt-core` as section 4.6 first said: `tt-core` stays the fixture-tested pure functions.
+
+Fixed from section 11 in this phase: the worker send that could wait forever, the settings save not flushed at quit, the hotkey power-state code, the "Faster" transition speed, the pre-profile levels being overwritten, the light sensor's lux range, the UDP port setting, `reloadFlyout`/`recreateFlyout`, pipe and UDP `get` for features, the UDP key in the log, the client's arguments under `data`, and `set` on all displays ignoring `vcp`.
+
+Not done: the Windows services automation needs beyond idle time and the time zone (foreground window, media status, light sensors, global hotkeys, raw input, geolocation) wait for phase 2 step 4 and phase 5, and report unavailable until then. The flyout and tray hooks are phase 5. The hosted app still uses the Electron build's command pipe name, so it can't run beside a running Electron Twinkle Tray.
+
 ### Phase 5: Shell and UI (swap C)
 
 1. Message-only window for notifications: display change, power settings, session changes, raw input, taskbar-created.
@@ -1325,6 +1351,9 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | The legacy DDC/CI method leaves `handleIsValid` uninitialized | `ddcci.cc:755` |
 | WMI monitor names with non-ASCII characters come out garbled (the Rust port already decodes them correctly) | `wmi-bridge.cc:112` |
 | The DDC/CI brightness fallback to the VCP cache can never match: wrong key and wrong code name | `Monitors.js:1688` |
+| Going to sleep clears the two display-change timers but leaves them set, so later metrics-change re-applies skip themselves until another display change completes (found in phase 4; ported as is) | `electron.js:4169` |
+| A display-change timer that ends resets `handleChangeTimeout2` even when a newer event replaced it, so resume and presence can no longer cancel the newer one (found in phase 4; ported as is) | `electron.js:5563` |
+| A volume hotkey offset below 0 is sent as a negative value, which a DDC/CI u16 wraps to full volume (fixed in the port) | `electron.js:1944` |
 
 **Decide (behaviour change users may notice)**
 

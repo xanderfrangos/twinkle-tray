@@ -15,6 +15,7 @@ path = "src/bin/tt-monitor-worker.rs"
 serde_json.workspace = true
 tt-settings = { path = "../tt-settings" }
 tt-ddcci = { path = "../tt-ddcci" }
+tt-jsval = { path = "../tt-jsval" }
 
 [target.'cfg(windows)'.dependencies]
 serde = { workspace = true }

@@ -1,0 +1,15 @@
+[package]
+name = "tt-jsval"
+description = "JavaScript values with JavaScript's sharing rules, for code ported line by line from the app's JavaScript"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+tt-settings = { path = "../tt-settings" }
+
+[lints]
+workspace = true

@@ -25,6 +25,8 @@ logs/
 cache/
 debug.log
 bin/
+# Rust binaries live in src/bin, which the rule above would hide
+!crates/*/src/bin/
 /target
 # Built by src/modules/node-ddcci/build-rust.cjs
 src/modules/node-ddcci/rust/

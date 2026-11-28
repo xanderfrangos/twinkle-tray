@@ -1355,6 +1355,11 @@ export default class SettingsWindow extends PureComponent {
 
         return (
             <SettingsOption
+                // SettingsOption only reads startExpanded when it mounts, and
+                // this row can mount before the settings arrive. The key makes
+                // it mount again when the toggle flips, so switching it on
+                // reveals the options inside.
+                key={`valueIcons-${enabled ? "on" : "off"}`}
                 title={T.t("SETTINGS_GENERAL_VALUE_ICONS_TITLE")}
                 description={T.t("SETTINGS_GENERAL_VALUE_ICONS_DESC")}
                 input={toggle(enabled, false, checked => this.setValueIconsSetting({ enabled: checked }))}

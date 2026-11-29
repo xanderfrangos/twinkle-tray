@@ -36,8 +36,23 @@ function unscaleFeature(value, feature, settings = {}) {
     return Math.max(0, Math.min(100, (raw - low) * 100 / (high - low)))
 }
 
+// Whether a display offers a feature, in three states: "supported",
+// "unsupported" if the feature scan populated a list without the code, or
+// "unknown" while that scan hasn't run yet. Callers must treat "unknown" as
+// "don't change anything yet": a monitor refresh reports an empty feature list
+// before the capabilities scan, which looks exactly like a display without
+// features.
+function getVcpSupport(features, vcp) {
+    if (!features || typeof features !== "object") return "unknown"
+    if (Object.prototype.hasOwnProperty.call(features, vcp)) {
+        return (Array.isArray(features[vcp]) ? "supported" : "unsupported")
+    }
+    return (Object.keys(features).length ? "unsupported" : "unknown")
+}
+
 module.exports = {
     getFeatureRawRange,
+    getVcpSupport,
     scaleFeature,
     unscaleFeature
 }

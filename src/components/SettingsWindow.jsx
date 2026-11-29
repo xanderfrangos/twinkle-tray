@@ -19,6 +19,7 @@ import MonitorFeatures from "./MonitorFeatures"
 import { SettingsOption, SettingsChild } from "./SettingsOption";
 import SafeRender from "./SafeRender";
 import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
+import { getVcpSupport } from "../feature-utils";
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
 
 import DefaultIcon from "../assets/tray-icons/dark/icon@4x.png"
@@ -1344,8 +1345,11 @@ export default class SettingsWindow extends PureComponent {
         const monitors = Object.values(this.state.monitors || {}).filter(monitor => isAdjustableDisplay(monitor))
         const selected = (monitors.find(monitor => monitor.id === valueIcons.monitorId)
             || monitors.find(monitor => monitor.type === "ddcci"))
-        // Contrast is a DDC/CI feature, so only displays that report 0x12 get an icon
-        const contrastSupported = !!(selected?.features?.["0x12"])
+        // Contrast is a DDC/CI feature, so the toggle is only locked once the
+        // feature scan says the display really lacks 0x12. Before that scan
+        // reports, the support is unknown and the user keeps their choice.
+        const contrastSupport = getVcpSupport(selected?.features, "0x12")
+        const contrastSupported = (contrastSupport !== "unsupported")
         const toggle = (checked, disabled, onChange) => (
             <div className="inputToggle-generic" data-textside={"right"}>
                 <input type="checkbox" checked={checked} data-checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />

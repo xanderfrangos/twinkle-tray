@@ -8,12 +8,18 @@
 
 const { Menu, Tray, nativeImage } = require("electron")
 const { renderIcon, formatValue, SCALES } = require("./tray-icons")
-const { scaleFeature, unscaleFeature } = require("./feature-utils")
+const { scaleFeature, unscaleFeature, getVcpSupport } = require("./feature-utils")
 
 const CONTRAST_VCP = "0x12"
 const CONTRAST_CODE = parseInt(CONTRAST_VCP)
 const ADJUSTABLE_TYPES = ["ddcci", "wmi", "studio-display", "software"]
 const REFRESH_DELAY = 120
+
+// Windows remembers a tray icon's place on the taskbar by its executable and
+// this GUID. Without one, Electron identifies the icon by a counter that
+// restarts every launch, so the icon is treated as new and lands in the
+// overflow. A second value icon needs its own GUID here.
+const CONTRAST_TRAY_GUID = "6f1b6a4e-0f5f-4f2f-9f9b-9d0c1f2a7c31"
 
 function inBounds(bounds, x, y) {
     if (!bounds) return false
@@ -94,9 +100,19 @@ class ValueTrayManager {
         return !!this.contrastFeature(monitor)
     }
 
+    // "supported", "unsupported" or "unknown" (the feature scan hasn't reported
+    // this display yet). The icon is only removed when the display is known to
+    // lack contrast: destroying and recreating it costs the spot the user
+    // dragged it to, and every wake would do it once.
+    contrastSupport(monitor) {
+        if (!monitor) return "unknown"
+        if (monitor.ddcciSupported === false) return "unsupported"
+        return getVcpSupport(monitor.features, CONTRAST_VCP)
+    }
+
     wantsContrast(monitor) {
         if (this.config().items?.contrast === false) return false
-        return this.supportsContrast(monitor)
+        return (this.contrastSupport(monitor) !== "unsupported")
     }
 
     // Contrast is edited in percent, and the raw value is what the monitor
@@ -195,7 +211,7 @@ class ValueTrayManager {
             const percent = this.contrastPercent(monitor)
             this.painted.contrast = this.paintKey(percent, label)
 
-            this.contrastTray = new Tray(this.imageFor(percent, label))
+            this.contrastTray = new Tray(this.imageFor(percent, label), CONTRAST_TRAY_GUID)
             this.contrastTray.setToolTip(this.contrastTooltip(monitor))
             this.contrastTray.on("click", () => this.deps.onOpenPanel?.())
             this.contrastTray.on("mouse-move", () => this.trackContrastBounds())
@@ -260,26 +276,22 @@ class ValueTrayManager {
         return true
     }
 
-    // Creates or removes icons so they match the settings and the display
+    // Creates or removes icons so they match the settings and the display.
+    // A display the app hasn't scanned yet keeps whatever icon exists, so a
+    // refresh can never cost the icon its place on the taskbar.
     sync() {
-        const monitor = this.monitor()
-
-        if (!monitor) {
+        if (!this.enabled()) {
             this.destroyContrastTray()
             this.painted.brightness = null
             this.deps.setStaticMainIcon?.()
             return false
         }
 
+        const monitor = this.monitor()
+        if (!monitor) return false
+
         this.paintBrightness(monitor, true)
-
-        if (this.wantsContrast(monitor)) {
-            if (!this.contrastTray) this.createContrastTray(monitor)
-            else this.paintContrast(monitor, true)
-        } else {
-            this.destroyContrastTray()
-        }
-
+        this.paintContrast(monitor, true)
         return true
     }
 
@@ -301,14 +313,17 @@ class ValueTrayManager {
     }
 
     paintNow(force = false) {
-        const monitor = this.monitor()
-
-        if (!monitor) {
+        if (!this.enabled()) {
             this.destroyContrastTray()
             this.painted.brightness = null
             this.deps.setStaticMainIcon?.()
             return false
         }
+
+        // The display list is briefly empty around a wake or a monitor change.
+        // Leaving the icons alone keeps them where the user put them.
+        const monitor = this.monitor()
+        if (!monitor) return false
 
         this.paintBrightness(monitor, force)
         this.paintContrast(monitor, force)
@@ -318,6 +333,7 @@ class ValueTrayManager {
     // Gives the main icon its live value. Returns false so the caller can fall
     // back to the stock icon file.
     applyMainTrayIcon(force = false) {
+        if (!this.enabled()) return false
         const monitor = this.monitor()
         if (!monitor) return false
         this.paintBrightness(monitor, force)

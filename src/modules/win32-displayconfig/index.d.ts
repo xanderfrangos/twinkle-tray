@@ -147,6 +147,10 @@ export interface ExtractedDisplayConfig {
 
 export function extractDisplayConfig(): Promise<ExtractedDisplayConfig[]>;
 
+export function rotateDisplay(devicePath: string): Promise<void>;
+
+export function setCursorPosition(x: number, y: number): void;
+
 export interface ToggleEnabledDisplayArgs {
   enable?: string[];
   disable?: string[];
@@ -173,6 +177,7 @@ export function displayConfigForRestoration(): Promise<
 export interface RestoreDisplayConfigArgs {
   config: DisplayRestorationConfigurationEntry[];
   persistent?: boolean;
+  allowChanges?: boolean;
 }
 
 export function restoreDisplayConfig(

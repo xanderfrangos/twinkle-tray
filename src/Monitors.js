@@ -1392,6 +1392,7 @@ getMonitorsWin32 = () => {
                 const win32Info = {
                     id: `${hwid[0]}#${hwid[1]}#${hwid[2]}`,
                     key: hwid[2],
+                    devicePath: monitor.devicePath,
                     connector: monitor.outputTechnology,
                     hwid: hwid,
                     sourceID: monitor.sourceConfigId?.id,

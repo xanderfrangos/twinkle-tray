@@ -428,7 +428,7 @@ LONG ToggleEnabled(const std::shared_ptr<struct Win32DeviceConfigToggleEnabled> 
         SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_SAVE_TO_DATABASE);
 }
 
-LONG RestoreDeviceConfig(const std::shared_ptr<std::vector<struct Win32RestoreDisplayConfigDevice>> restoreConfig, BOOL persistent) {
+LONG RestoreDeviceConfig(const std::shared_ptr<std::vector<struct Win32RestoreDisplayConfigDevice>> restoreConfig, BOOL persistent, BOOL allowChanges) {
     std::vector<DISPLAYCONFIG_PATH_INFO> rgPathInfo;
     std::vector<DISPLAYCONFIG_MODE_INFO> rgModeInfo;
     DWORD dwModeInfoOffset = 0;
@@ -461,13 +461,14 @@ LONG RestoreDeviceConfig(const std::shared_ptr<std::vector<struct Win32RestoreDi
     }
 
     auto persistFlag = persistent ? SDC_SAVE_TO_DATABASE : 0;
+    auto allowChangesFlag = allowChanges ? SDC_ALLOW_CHANGES : 0;
 
     return SetDisplayConfig(
         rgPathInfo.size(),
         rgPathInfo.data(),
         rgModeInfo.size(),
         rgModeInfo.data(),
-        SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | persistFlag);
+        SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | persistFlag | allowChangesFlag);
 }
 
 Napi::Object ConvertLUID(Napi::Env env, const LUID *luid) {
@@ -920,15 +921,23 @@ Napi::Value Win32ToggleEnabledDisplays(const Napi::CallbackInfo &info) {
 
 class Win32RestoreDisplayConfigWorker : public Napi::AsyncWorker {
    public:
-    Win32RestoreDisplayConfigWorker(Napi::Function &callback, std::shared_ptr<std::vector<struct Win32RestoreDisplayConfigDevice>> configs, BOOL persistent)
-        : Napi::AsyncWorker(callback), configs(configs), persistent(persistent) {}
+    Win32RestoreDisplayConfigWorker(Napi::Function &callback, std::shared_ptr<std::vector<struct Win32RestoreDisplayConfigDevice>> configs, BOOL persistent, BOOL allowChanges, POINT cursorPosition, LONG cursorPositionError)
+        : Napi::AsyncWorker(callback), configs(configs), persistent(persistent), allowChanges(allowChanges), cursorPosition(cursorPosition), cursorPositionError(cursorPositionError) {}
 
     void Execute() {
-        this->errorCode = RestoreDeviceConfig(this->configs, this->persistent);
+        this->errorCode = RestoreDeviceConfig(this->configs, this->persistent, this->allowChanges);
     }
 
     std::vector<napi_value> GetResult(Napi::Env env) {
-        std::vector<napi_value> result{env.Null(), Napi::Number::New(env, (double)this->errorCode)};
+        if (this->errorCode == ERROR_SUCCESS && this->allowChanges && this->cursorPositionError == ERROR_SUCCESS && !SetCursorPos(this->cursorPosition.x, this->cursorPosition.y)) {
+            this->cursorPositionError = GetLastError();
+        }
+
+        std::vector<napi_value> result{
+            env.Null(),
+            Napi::Number::New(env, (double)this->errorCode),
+            Napi::Number::New(env, (double)this->cursorPositionError)
+        };
         return result;
     }
 
@@ -936,6 +945,9 @@ class Win32RestoreDisplayConfigWorker : public Napi::AsyncWorker {
     std::shared_ptr<std::vector<struct Win32RestoreDisplayConfigDevice>> configs;
     LONG errorCode;
     BOOL persistent;
+    BOOL allowChanges;
+    POINT cursorPosition;
+    LONG cursorPositionError;
 };
 
 BOOL ExtractRestoreDisplayConfigEntry(Napi::Env env, Napi::Object obj, struct Win32RestoreDisplayConfigDevice *receiver) {
@@ -982,8 +994,17 @@ Napi::Value Win32RestoreDisplayConfig(const Napi::CallbackInfo &info) {
         return Napi::Boolean::New(info.Env(), false);
     }
     BOOL persistent = false;
+    BOOL allowChanges = false;
     if (info.Length() >= 3) {
         persistent = info[2].ToBoolean();
+    }
+    if (info.Length() >= 4) {
+        allowChanges = info[3].ToBoolean();
+    }
+    POINT cursorPosition = {};
+    LONG cursorPositionError = ERROR_SUCCESS;
+    if (allowChanges && !GetCursorPos(&cursorPosition)) {
+        cursorPositionError = GetLastError();
     }
 
     struct Win32RestoreDisplayConfigDevice curConfig;
@@ -1007,9 +1028,20 @@ Napi::Value Win32RestoreDisplayConfig(const Napi::CallbackInfo &info) {
     }
 
     auto callback = info[1].As<Napi::Function>();
-    auto worker = new Win32RestoreDisplayConfigWorker(callback, configs, persistent);
+    auto worker = new Win32RestoreDisplayConfigWorker(callback, configs, persistent, allowChanges, cursorPosition, cursorPositionError);
     worker->Queue();
     return Napi::Boolean::New(info.Env(), true);
+}
+
+Napi::Value Win32SetCursorPosition(const Napi::CallbackInfo &info) {
+    auto env = info.Env();
+    if (info.Length() < 2 || !info[0].IsNumber() || !info[1].IsNumber()) {
+        return Napi::Number::New(env, ERROR_INVALID_PARAMETER);
+    }
+
+    const auto x = info[0].As<Napi::Number>().Int32Value();
+    const auto y = info[1].As<Napi::Number>().Int32Value();
+    return Napi::Number::New(env, SetCursorPos(x, y) ? ERROR_SUCCESS : GetLastError());
 }
 
 static Win32DisplayChangeContext *displayEventContext = NULL;
@@ -1055,6 +1087,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("win32_queryDisplayConfig", Napi::Function::New(env, Win32QueryDisplayConfig));
     exports.Set("win32_toggleEnabledDisplays", Napi::Function::New(env, Win32ToggleEnabledDisplays));
     exports.Set("win32_restoreDisplayConfig", Napi::Function::New(env, Win32RestoreDisplayConfig));
+    exports.Set("win32_setCursorPosition", Napi::Function::New(env, Win32SetCursorPosition));
 
     // Take note: while none of these functions are meant to be called directly in JavaScript,
     // these two in particular _depend_ on ordering enforced by JavaScript to function correctly.

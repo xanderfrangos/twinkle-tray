@@ -79,7 +79,8 @@ const monitorRules = require('./monitor-rules.json')
 const knownDDCBrightnessVCPs = monitorRules?.ddcBrightnessCodes
 
 const { fork, exec } = require('child_process');
-const { VerticalRefreshRateContext, addDisplayChangeListener } = require("win32-displayconfig");
+const w32disp = require("win32-displayconfig");
+const { VerticalRefreshRateContext, addDisplayChangeListener } = w32disp;
 const refreshCtx = new VerticalRefreshRateContext();
 
 const {WindowUtils, BrightnessKeys, MediaStatus, PowerEvents, AppStartup, DisplayBrightness} = require("tt-windows-utils")
@@ -930,6 +931,7 @@ const defaultSettings = {
   order: [],
   monitorFeatures: {},
   monitorFeaturesSettings: {},
+  rotateDisplayButtons: {},
   hideDisplays: {},
   disableDDCDisplays: {},
   hdrDisplays: {},
@@ -1885,7 +1887,11 @@ async function doHotkey(hotkey, options = {}) {
       try {
 
         // Read current brightness first if that hasn't happened recently
-        if (action.type !== "refresh" && lastRefreshMonitors < Date.now() - 10000) {
+        if (
+          action.type !== "refresh" &&
+          action.type !== "rotate" &&
+          lastRefreshMonitors < Date.now() - 10000
+        ) {
           await refreshKnownBrightness()
         }
 
@@ -1895,6 +1901,15 @@ async function doHotkey(hotkey, options = {}) {
         } else if (action.type === "refresh") {
           showOverlay = false
           await refreshMonitors(true, true)
+        } else if (action.type === "rotate") {
+          showOverlay = false
+          const targets = Object.values(monitors).filter(
+            (monitor) => monitor.devicePath &&
+              (action.allMonitors || action.monitors?.[monitor.id])
+          )
+          for (const monitor of targets) {
+            await rotateDisplay(monitor.devicePath, undefined, panelState === "visible")
+          }
         } else if (action.type === "set" || action.type === "offset" || action.type === "cycle") {
 
           // Build list of all applicable monitors
@@ -3881,6 +3896,44 @@ ipcMain.on('apply-last-known-monitors', () => { setKnownBrightness() })
 
 ipcMain.on('sleep-displays', () => sleepDisplays(settings.sleepAction, 1000))
 ipcMain.on('sleep-display', (e, hwid) => turnOffDisplayDDC(hwid, true))
+
+async function rotateDisplay(devicePath, cursorOffset, reopenFlyout) {
+  const activeDisplays = await w32disp.extractDisplayConfig()
+  const targetDisplay = activeDisplays.find(
+    (display) => display.devicePath === devicePath && display.inUse
+  )
+  if (!targetDisplay) throw new Error(`Active display configuration not found for ${devicePath}`)
+
+  const primaryDisplay = screen.getPrimaryDisplay()
+  const primaryBounds = screen.dipToScreenRect(null, primaryDisplay.bounds)
+  const isPrimaryDisplay =
+    targetDisplay.sourceMode.position.x === primaryBounds.x &&
+    targetDisplay.sourceMode.position.y === primaryBounds.y
+
+  await w32disp.rotateDisplay(devicePath)
+
+  if (isPrimaryDisplay && reopenFlyout) {
+    await new Promise(resolve => setTimeout(resolve, 100))
+    toggleTray(true)
+    if (Number.isFinite(cursorOffset?.x) && Number.isFinite(cursorOffset?.y)) {
+      const bounds = mainWindow.getBounds()
+      const screenPoint = screen.dipToScreenPoint({
+        x: bounds.x + cursorOffset.x,
+        y: bounds.y + cursorOffset.y,
+      })
+      w32disp.setCursorPosition(Math.round(screenPoint.x), Math.round(screenPoint.y))
+    }
+  }
+}
+
+ipcMain.on('rotate-display', async (_, devicePath, cursorOffset) => {
+  try {
+    await rotateDisplay(devicePath, cursorOffset, true)
+  } catch (error) {
+    console.error(`rotate-display failed for ${devicePath}`, error)
+  }
+})
+
 ipcMain.on('set-volume', (e, values) => {
   if (!Number.isInteger(values.value) || values.value < 0 || values.value > 0xFFFF) return
   setRecentlyInteracted(true)

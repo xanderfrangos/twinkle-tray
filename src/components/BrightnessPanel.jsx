@@ -340,6 +340,25 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                 useFeatures = true
                 showHDRSliders = true
               }
+              const showRotationButton = () => {
+                if (!monitor.devicePath || !window.settings?.rotateDisplayButtons?.[monitor.key]) return null
+                return (
+                  <button
+                    type="button"
+                    title={T.t("PANEL_BUTTON_ROTATE_DISPLAY")}
+                    aria-label={T.t("PANEL_BUTTON_ROTATE_DISPLAY")}
+                    className="feature-rotation-icon"
+                    onClick={(event) => {
+                      const bounds = event.currentTarget.getBoundingClientRect()
+                      window.ipc.send("rotate-display", monitor.devicePath, {
+                        x: bounds.x + bounds.width / 2,
+                        y: bounds.y + bounds.height / 2,
+                      })
+                    }}>
+                    <span className="icon vfix">&#xE8B4;</span>
+                  </button>
+                )
+              }
               const powerOff = () => {
                 window.ipc.send("sleep-display", monitor.hwid.join("#"))
                 monitor.features["0xD6"][0] = (monitor.features["0xD6"][0] >= 4 ? 1 : settings.ddcPowerOffValue)
@@ -363,6 +382,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                         <div className="name-row">
                           <div className="icon"><span>&#xE7F4;</span></div>
                           <div className="title">{getMonitorName(monitor, state.names)}</div>
+                          { showRotationButton() }
                           { showPowerButton() }
                         </div>
                       </div>
@@ -372,7 +392,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                 }
                 return (
                   <div className="monitor-sliders" key={monitor.key}>
-                    <Slider name={getMonitorName(monitor, state.names)} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} afterName={showPowerButton()} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                    <Slider name={getMonitorName(monitor, state.names)} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} afterName={<>{showRotationButton()}{showPowerButton()}</>} scrollAmount={window.settings?.scrollFlyoutAmount} />
                   </div>
                 )
               } else {
@@ -382,6 +402,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                       <div className="name-row">
                         <div className="icon">{(monitor.type == "wmi" ? <span>&#xE770;</span> : <span>&#xE7F4;</span>)}</div>
                         <div className="title">{getMonitorName(monitor, state.names)}</div>
+                        {showRotationButton()}
                         {showPowerButton()}
                       </div>
                     </div>

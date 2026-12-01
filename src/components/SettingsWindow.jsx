@@ -1110,6 +1110,12 @@ export default class SettingsWindow extends PureComponent {
         this.setSetting("hideDisplays", hideDisplays)
     }
 
+    toggleRotationButton = (monitor) => {
+        const rotateDisplayButtons = Object.assign({}, this.state.rawSettings?.rotateDisplayButtons)
+        rotateDisplayButtons[monitor.key] = !rotateDisplayButtons[monitor.key]
+        this.setSetting("rotateDisplayButtons", rotateDisplayButtons)
+    }
+
     getDDCBlockedMonitors = () => {
         try {
             // Internal panels and Studio Displays aren't controlled over DDC/CI,
@@ -1652,6 +1658,31 @@ export default class SettingsWindow extends PureComponent {
                                 </div>
 
                                 <div className="pageSection">
+                                    <div className="sectionTitle">{T.t("SETTINGS_HOTKEYS_ROTATION_BUTTONS_TITLE")}</div>
+                                    <p>{T.t("SETTINGS_HOTKEYS_ROTATION_BUTTONS_DESC")}</p>
+                                    {Object.values(this.state.monitors ?? {}).filter(monitor => monitor.devicePath).map(monitor => {
+                                        const enabled = this.state.rawSettings?.rotateDisplayButtons?.[monitor.key] ?? false
+                                        return (
+                                            <SettingsOption
+                                                key={monitor.key}
+                                                title={getMonitorName(monitor, this.state.names)}
+                                                input={
+                                                    <div className="inputToggle-generic" data-textside="right">
+                                                        <input
+                                                            onChange={() => this.toggleRotationButton(monitor)}
+                                                            checked={enabled}
+                                                            data-checked={enabled}
+                                                            type="checkbox"
+                                                        />
+                                                        <div className="text">{enabled ? T.t("GENERIC_ON") : T.t("GENERIC_OFF")}</div>
+                                                    </div>
+                                                }
+                                            />
+                                        )
+                                    })}
+                                </div>
+
+                                <div className="pageSection">
                                     <div className="sectionTitle">{T.t("SETTINGS_HOTKEYS_TOD_TITLE")}</div>
                                     <SettingsOption title={T.t("SETTINGS_HOTKEYS_TOD_TITLE")} description={T.t("SETTINGS_HOTKEYS_TOD_DESC")} input={
                                         <select value={this.state.rawSettings.sleepAction} onChange={this.sleepActionChanged}>
@@ -1949,7 +1980,7 @@ function ActionItem(props) {
                 return (<div className="no-displays-message option-description" style={{lineHeight:1.35}}>{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
             } else {
                 return Object.values(monitors).map((monitor, index) => {
-                    if(!isAdjustableDisplay(monitor)) return null;
+                    if (action.type === "rotate" ? !monitor.devicePath : !isAdjustableDisplay(monitor)) return null;
                     return (
                         <div key={monitor.key} className="feature-toggle-row">
                             <input onChange={e => {
@@ -1972,6 +2003,8 @@ function ActionItem(props) {
         if (action.type === "off") {
             return (<div className="input-row"><p style={{lineHeight: 1.2}}>{T.t("SETTINGS_HOTKEY_OFF_WARN")}</p></div>)
         } else if (action.type === "refresh") {
+            return null
+        } else if (action.type === "rotate") {
             return null
         } else {
             let selectBoxValue = action.target
@@ -2096,6 +2129,7 @@ function ActionItem(props) {
                                 <option value="cycle">{T.t("SETTINGS_HOTKEY_ACTION_CYCLE")}</option>
                                 <option value="off">{T.t("PANEL_BUTTON_TURN_OFF_DISPLAYS")}</option>
                                 <option value="refresh">{T.t("GENERIC_REFRESH_DISPLAYS")}</option>
+                                <option value="rotate">{T.t("PANEL_BUTTON_ROTATE_DISPLAY")}</option>
                             </select>
                         </div>
                     </div>

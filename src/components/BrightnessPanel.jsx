@@ -292,7 +292,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
         let useFeatures = false
         // Check if we should use the extended DDC/CI layout or simple layout
         for (const { hwid } of sorted) {
-          const monitorFeatures = window.settings?.monitorFeatures?.[hwid[1]]
+          const monitorFeatures = window.settings?.monitorFeatures?.[hwid?.[1]]
           for (const vcp in monitorFeatures) {
             if (vcp == "0x10" || vcp == "0x13" || vcp == "0xD6") {
               continue; // Skip if brightness or power state
@@ -301,7 +301,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
             if (feature) {
               // Feature is active
               // Now we check if there are any settings active for the feature
-              const featureSettings = window.settings.monitorFeaturesSettings?.[hwid[1]]
+              const featureSettings = window.settings?.monitorFeaturesSettings?.[hwid?.[1]]
               if (!(featureSettings?.[vcp]?.linked)) {
                 // Isn't linked
                 useFeatures = true
@@ -318,7 +318,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
               let hasFeatures = true
               let featureCount = 0
-              const monitorFeatures = window.settings?.monitorFeatures?.[monitor.hwid[1]]
+              const monitorFeatures = window.settings?.monitorFeatures?.[monitor.hwid?.[1]]
               const features = ["0x12", "0xD6", "0x62"]
               if (monitor.features) {
                 features.forEach(f => {
@@ -341,13 +341,18 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                 showHDRSliders = true
               }
               const powerOff = () => {
+                if (!monitor.hwid?.length) return
                 window.ipc.send("sleep-display", monitor.hwid.join("#"))
-                monitor.features["0xD6"][0] = (monitor.features["0xD6"][0] >= 4 ? 1 : settings.ddcPowerOffValue)
+                const powerState = monitor.features?.["0xD6"]
+                if (powerState) {
+                  powerState[0] = (powerState[0] >= 4 ? 1 : settings.ddcPowerOffValue)
+                }
               }
               const showPowerButton = () => {
-                const customFeatureEnabled = window.settings?.monitorFeaturesSettings?.[monitor?.hwid[1]]?.["0xD6"]
+                const customFeatureEnabled = window.settings?.monitorFeaturesSettings?.[monitor?.hwid?.[1]]?.["0xD6"]
                 if (monitorFeatures?.["0xD6"] && (monitor.features?.["0xD6"] || customFeatureEnabled)) {
-                  return (<div className="feature-power-icon simple" onClick={powerOff}><span className="icon vfix">&#xE7E8;</span><span>{(monitor.features?.["0xD6"][0] >= 4 ? T.t("PANEL_LABEL_TURN_ON") : T.t("PANEL_LABEL_TURN_OFF"))}</span></div>)
+                  const powerState = monitor.features?.["0xD6"]?.[0]
+                  return (<div className="feature-power-icon simple" onClick={powerOff}><span className="icon vfix">&#xE7E8;</span><span>{(powerState >= 4 ? T.t("PANEL_LABEL_TURN_ON") : T.t("PANEL_LABEL_TURN_OFF"))}</span></div>)
                 }
               }
 

@@ -2704,6 +2704,50 @@ readKnownBrightnessJob = async (requestId, options = {}) => {
   })
 }
 
+let appleAmbientLightRequestId = 0
+readAppleAmbientLightJob = async () => {
+  const requestId = ++appleAmbientLightRequestId
+  return await new Promise((resolve, reject) => {
+    let cleanup = () => { }
+    try {
+      const worker = monitorsThreadReal
+      if (!(worker?.connected && worker?.exitCode === null)) {
+        resolve([])
+        return
+      }
+      const listener = data => {
+        if (data?.requestId !== requestId) return
+        cleanup()
+        resolve(Array.isArray(data?.sensors) ? data.sensors : [])
+      }
+      const workerStopped = () => {
+        cleanup()
+        reject(new Error("Monitor worker stopped during Apple ambient light read."))
+      }
+      const timeout = setTimeout(() => {
+        cleanup()
+        reject(new Error("Monitor worker timed out reading Apple ambient light sensor."))
+      }, 10000)
+      cleanup = () => {
+        clearTimeout(timeout)
+        monitorsEventEmitter.removeListener("appleAmbientLight", listener)
+        worker.removeListener("exit", workerStopped)
+        worker.removeListener("error", workerStopped)
+      }
+      monitorsEventEmitter.on("appleAmbientLight", listener)
+      worker.once("exit", workerStopped)
+      worker.once("error", workerStopped)
+      worker.send({
+        type: "readAppleAmbientLight",
+        requestId
+      })
+    } catch (e) {
+      cleanup()
+      reject(e)
+    }
+  })
+}
+
 enrichMonitorCapabilitiesJob = async (generation) => {
   return await new Promise((resolve, reject) => {
     let cleanup = () => { }
@@ -5511,6 +5555,10 @@ function addEventListeners() {
   // Disable mouse events at startup
   pauseMouseEvents(true)
 
+  lightSensor.setAppleAmbientLightReader(readAppleAmbientLightJob);
+  ipcMain.on('request-apple-light-sensor-status', () => {
+    lightSensor.sendAppleStatus();
+  });
   lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings);
 }
 

@@ -201,6 +201,13 @@ async function handleMonitorMessage(data) {
                 unreadable,
                 requestId: data.requestId
             })
+        } else if (data.type === "readAppleAmbientLight") {
+            const sensors = await readAppleAmbientLightSensors()
+            process.send({
+                type: 'appleAmbientLight',
+                sensors,
+                requestId: data.requestId
+            })
         } else if (data.type === "enrichMonitorCapabilities") {
             const results = await enrichMonitorCapabilities()
             if (results) lastRefresh = deepCopy(results)
@@ -1033,7 +1040,8 @@ const {
     PRO_DISPLAY_XDR_PRODUCT_ID,
     isWinUsbDriverMissingError,
     getFallbackAppleDisplays,
-    getAppleDisplayAliasKey
+    getAppleDisplayAliasKey,
+    readAppleAmbientLightSensors
 } = require("./apple-display-utils")
 
 function reportAppleWinUsbMissing(missingDevices) {

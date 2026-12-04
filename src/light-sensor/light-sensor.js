@@ -1,6 +1,7 @@
 const { YoctoLightSensor } = require('./sensors/yocto-light-sensor');
 const { FakeLightSensor } = require('./sensors/fake-light-sensor');
 const { WindowsAmbientLightSensor } = require('./sensors/windows-ambient-light-sensor');
+const { AppleDisplayLightSensor, VALID_SENSOR_MODES } = require('./sensors/apple-display-light-sensor');
 
 const defaultSettings = {
     enabled: false,
@@ -13,7 +14,10 @@ const defaultSettings = {
         fake: {
             overriddenLux: 50
         },
-        windows: {}
+        windows: {},
+        apple: {
+            sensorMode: "max"
+        }
     },
     monitorSettings: {}
 };
@@ -33,6 +37,7 @@ class LightSensor {
             yocto: new YoctoLightSensor(),
             fake: new FakeLightSensor(),
             windows: new WindowsAmbientLightSensor(),
+            apple: new AppleDisplayLightSensor(),
         };
         this.active = null;
         this.enabled = null;
@@ -123,6 +128,18 @@ class LightSensor {
         }
     }
 
+    setAppleAmbientLightReader(readerFn) {
+        if (this.sensors.apple) {
+            this.sensors.apple.setReader(readerFn);
+        }
+    }
+
+    sendAppleStatus() {
+        if (this.sensors.apple) {
+            this.sensors.apple.sendStatus();
+        }
+    }
+
     /**
      * @param {{ enabled?: boolean; active: 'fake' | 'yocto' | 'windows'; sensors?: { yocto: { hubUrl: string; }; fake: { overriddenLux: number; }; windows: {}; }; monitorSettings?: {}; } | undefined} settings
      * @param {{}} monitors
@@ -192,6 +209,14 @@ class LightSensor {
         if (settings.sensors.windows === undefined) {
             healed = true;
             settings.sensors.windows = clone(defaultSettings.sensors.windows);
+        }
+        if (settings.sensors.apple === undefined) {
+            healed = true;
+            settings.sensors.apple = clone(defaultSettings.sensors.apple);
+        }
+        if (!VALID_SENSOR_MODES.includes(settings.sensors.apple.sensorMode)) {
+            healed = true;
+            settings.sensors.apple.sensorMode = clone(defaultSettings.sensors.apple.sensorMode);
         }
         if (settings.monitorSettings === undefined) {
             healed = true;

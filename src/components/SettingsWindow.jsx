@@ -153,7 +153,8 @@ export default class SettingsWindow extends PureComponent {
             addFeatureMonitor: "",
             addFeatureValue: "",
             addFeatureError: false,
-            ddcSafetyStatus: false
+            ddcSafetyStatus: false,
+            appleWinUsbMissing: []
         }
         this.numMonitors = 0
         this.downKeys = {}
@@ -214,11 +215,14 @@ export default class SettingsWindow extends PureComponent {
         window.ipc.send("sendSettingsWindowPos")
         window.ipc.send('request-localization')
         window.requestDDCSafetyStatus()
+        window.ipc.on('apple-winusb-status', this.recievedAppleWinUsbStatus)
+        window.ipc.send('request-apple-winusb-status')
         window.reactReady = true
     }
 
     componentWillUnmount() {
         window.removeEventListener("nativeBrightnessKey", this.recievedNativeBrightnessKey)
+        window.ipc.removeListener('apple-winusb-status', this.recievedAppleWinUsbStatus)
         window.ipc.send("set-native-hotkey-recording", false)
     }
 
@@ -876,7 +880,7 @@ export default class SettingsWindow extends PureComponent {
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_INTERNAL_NAME")}: <b>{monitor.hwid[1]}</b>
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_COMMUNICATION")}: {this.getDebugMonitorType((monitor.type === "ddcci" && monitor.highLevelSupported?.brightness ? "ddcci-hl" : monitor.type))}
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_BRIGHTNESS")}: <b>{(monitor.type == "none" ? T.t("GENERIC_NOT_SUPPORTED") : brightness)}</b>
-                            <br />{T.t("SETTINGS_MONITORS_DETAILS_MAX_BRIGHTNESS")}: <b>{(monitor.type !== "ddcci" && monitor.type !== "software" ? T.t("GENERIC_NOT_SUPPORTED") : brightnessMax)}</b>
+                            <br />{T.t("SETTINGS_MONITORS_DETAILS_MAX_BRIGHTNESS")}: <b>{(monitor.type !== "ddcci" && monitor.type !== "software" && monitor.type !== "studio-display" ? T.t("GENERIC_NOT_SUPPORTED") : brightnessMax)}</b>
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_BRIGHTNESS_NORMALIZATION")}: <b>{(monitor.type == "none" ? T.t("GENERIC_NOT_SUPPORTED") : monitor.min + " - " + monitor.max)}</b>
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_HDR")}: <b>{(monitor.hdr == "active" ? T.t("GENERIC_ACTIVE") : monitor.hdr == "supported" ? T.t("GENERIC_SUPPORTED") : T.t("GENERIC_UNSUPPORTED"))}</b>
                         </p>
@@ -1282,6 +1286,10 @@ export default class SettingsWindow extends PureComponent {
         this.setState({ ddcSafetyStatus: e.detail || false })
     }
 
+    recievedAppleWinUsbStatus = (e, missing) => {
+        this.setState({ appleWinUsbMissing: Array.isArray(missing) ? missing : [] })
+    }
+
 
     isSection = (name) => {
         if (this.state.activePage == name) {
@@ -1528,6 +1536,21 @@ export default class SettingsWindow extends PureComponent {
 
                                 <div className="pageSection">
                                     <div className="sectionTitle">{T.t("GENERIC_ALL_DISPLAYS")}</div>
+                                    {this.state.appleWinUsbMissing.length > 0 && !this.state.rawSettings?.dismissedAppleWinUsbWarning ? (
+                                        <SettingsOption
+                                            title={T.t("SETTINGS_MONITORS_APPLE_WINUSB_TITLE")}
+                                            description={T.t(
+                                                "SETTINGS_MONITORS_APPLE_WINUSB_DESC",
+                                                this.state.appleWinUsbMissing[0].modelName || "Apple Pro Display XDR",
+                                                this.state.appleWinUsbMissing[0].deviceId || "USB\\VID_05AC&PID_9243"
+                                            )}
+                                            input={
+                                                <a className="button" onClick={() => window.ipc.send("dismiss-apple-winusb-warning")}>
+                                                    {T.t("GENERIC_DISMISS")}
+                                                </a>
+                                            }
+                                        />
+                                    ) : null}
                                     <div className="monitorItem-list">
                                         {this.getInfoMonitors()}
                                     </div>

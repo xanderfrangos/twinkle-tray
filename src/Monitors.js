@@ -1027,130 +1027,77 @@ function shouldEnrichCapabilities() {
 }
 
 let appleStudioUnavailable = false
-const STUDIO_DISPLAY_VENDOR_ID = 0x05ac
-const STUDIO_DISPLAY_PRODUCT_IDS = [0x1118]
-const STUDIO_DISPLAY_BRIGHTNESS_INTERFACE = 0x7
-const STUDIO_DISPLAY_REPORT_ID = 0x01
-const STUDIO_DISPLAY_BRIGHTNESS_MIN = 400
-const STUDIO_DISPLAY_BRIGHTNESS_MAX = 60000
+let lastAppleWinUsbMissingJson = "[]"
+const {
+    APPLE_VENDOR_ID,
+    PRO_DISPLAY_XDR_PRODUCT_ID,
+    isWinUsbDriverMissingError,
+    getFallbackAppleDisplays,
+    getAppleDisplayAliasKey
+} = require("./apple-display-utils")
 
-function percentToStudioDisplayNits(percent) {
-    return STUDIO_DISPLAY_BRIGHTNESS_MIN + ((STUDIO_DISPLAY_BRIGHTNESS_MAX - STUDIO_DISPLAY_BRIGHTNESS_MIN) * (percent / 100))
-}
-
-function studioDisplayNitsToPercent(nits) {
-    return ((nits - STUDIO_DISPLAY_BRIGHTNESS_MIN) / (STUDIO_DISPLAY_BRIGHTNESS_MAX - STUDIO_DISPLAY_BRIGHTNESS_MIN)) * 100
-}
-
-function makeStudioDisplayRequestData(percent) {
-    const bytes = Buffer.alloc(7)
-    bytes[0] = STUDIO_DISPLAY_REPORT_ID
-    bytes.writeUInt16LE(Math.round(percentToStudioDisplayNits(percent)), 1)
-    return bytes
-}
-
-function getFallbackStudioDisplays(existingSerials = []) {
-    try {
-        const usb = require("usb")
-        const { promisify } = require("util")
-        const controlTransfer = promisify(usb.Device.prototype.controlTransfer)
-        const getStringDescriptor = promisify(usb.Device.prototype.getStringDescriptor)
-        const releaseInterface = promisify(usb.Interface.prototype.release)
-        const requestType = 0x20 | 0x01
-        const reportValue = 0x0300 | STUDIO_DISPLAY_REPORT_ID
-
-        return usb.getDeviceList()
-            .filter(dev => {
-                const desc = dev.deviceDescriptor
-                return desc.idVendor === STUDIO_DISPLAY_VENDOR_ID && STUDIO_DISPLAY_PRODUCT_IDS.indexOf(desc.idProduct) >= 0
-            })
-            .map(dev => ({
-                async withBrightnessInterface(callback) {
-                    let iface
-                    try {
-                        dev.open()
-                        iface = dev.interface(STUDIO_DISPLAY_BRIGHTNESS_INTERFACE)
-                        iface.claim()
-                        return await callback(dev)
-                    } finally {
-                        try {
-                            if (iface) await releaseInterface.call(iface)
-                        } catch (e) {
-                            console.log("Fallback Studio Display release failed", e)
-                        }
-                        try {
-                            dev.close()
-                        } catch (e) {}
-                    }
-                },
-                async getSerialNumber() {
-                    const serial = await this.withBrightnessInterface(display => {
-                        return getStringDescriptor.call(display, display.deviceDescriptor.iSerialNumber)
-                    })
-                    return existingSerials.indexOf(serial) >= 0 ? undefined : serial
-                },
-                async getBrightness() {
-                    const response = await this.withBrightnessInterface(display => {
-                        return controlTransfer.call(display, 0x80 | requestType, 1, reportValue, STUDIO_DISPLAY_BRIGHTNESS_INTERFACE, 7)
-                    })
-                    return studioDisplayNitsToPercent(response.readUInt16LE(1))
-                },
-                async setBrightness(percent) {
-                    await this.withBrightnessInterface(display => {
-                        return controlTransfer.call(display, requestType, 9, reportValue, STUDIO_DISPLAY_BRIGHTNESS_INTERFACE, makeStudioDisplayRequestData(percent))
-                    })
-                }
-            }))
-    } catch(e) {
-        console.log("Fallback Studio Display detection failed", e)
+function reportAppleWinUsbMissing(missingDevices) {
+    const normalized = Array.isArray(missingDevices) ? missingDevices : []
+    const serialized = JSON.stringify(normalized)
+    if (serialized === lastAppleWinUsbMissingJson) return
+    lastAppleWinUsbMissingJson = serialized
+    if (typeof process.send === "function") {
+        process.send({
+            type: "appleDisplayWinUsbStatus",
+            missing: normalized
+        })
     }
-    return []
-}
-
-function isStudioDisplayAlias(monitor) {
-    return monitor?.hwid?.[1]?.startsWith("APPAE") || monitor?.name?.replace(/\s/g, "").toLowerCase().includes("studiodisplay")
-}
-
-function getStudioDisplayAliasKey(monitors, usedKeys = [], serial = "") {
-    const existingStudioKey = Object.keys(monitors).find(key => {
-        const monitor = monitors[key]
-        return usedKeys.indexOf(key) === -1 && monitor.type === "studio-display" && monitor.serial === serial
-    })
-    if (existingStudioKey) return existingStudioKey
-
-    return Object.keys(monitors).find(key => {
-        const monitor = monitors[key]
-        return usedKeys.indexOf(key) === -1 && isStudioDisplayAlias(monitor) && monitor.type !== "studio-display"
-    })
 }
 
 getStudioDisplay = async (monitors) => {
+    const displays = {}
+    let count = 0
+    const usedKeys = []
+    const studioDisplays = []
+    const existingSerials = []
+    const missingWinUsbDevices = []
+
     try {
         const sdctl = require("studio-display-control")
-        const displays = {}
-        let count = 0
-        const usedKeys = []
-        const studioDisplays = sdctl.getDisplays()
-        const existingSerials = []
-        for (const display of studioDisplays) {
-            existingSerials.push(await display.getSerialNumber())
+        for (const display of sdctl.getDisplays()) {
+            try {
+                const serial = await display.getSerialNumber()
+                if (serial) {
+                    existingSerials.push(serial)
+                    studioDisplays.push({ display, serial })
+                }
+            } catch (e) {
+                console.log("\x1b[41m" + "getStudioDisplay(): failed to read Studio Display serial" + "\x1b[0m", e)
+            }
         }
-        studioDisplays.push(...getFallbackStudioDisplays(existingSerials))
+    } catch (e) {
+        console.log("\x1b[41m" + "getStudioDisplay(): failed to enumerate studio-display-control displays" + "\x1b[0m", e)
+    }
 
-        for (const display of studioDisplays) {
-            const serial = await display.getSerialNumber();
-            if (!serial) continue;
+    for (const display of getFallbackAppleDisplays(existingSerials)) {
+        studioDisplays.push({ display, serial: null })
+    }
+
+    for (const entry of studioDisplays) {
+        try {
+            const display = entry.display
+            const serial = entry.serial || await display.getSerialNumber()
+            if (!serial) continue
             const brightness = await display.getBrightness()
+            const modelName = typeof display.getModelName === "function" ? display.getModelName() : "Apple Studio Display"
+            const productId = typeof display.getProductId === "function" ? display.getProductId() : null
+            const defaultPnpId = typeof display.getDefaultPnpId === "function"
+                ? display.getDefaultPnpId()
+                : (productId === PRO_DISPLAY_XDR_PRODUCT_ID ? "APPAE2D" : "APPAE3A")
             const hwid = [
                 "\\\\?\\DISPLAY",
-                "APPAE3A",
+                defaultPnpId,
                 `APLSTD-${serial}-NUM${count}`
             ]
-            const existingKey = getStudioDisplayAliasKey(monitors, usedKeys, serial)
+            const existingKey = getAppleDisplayAliasKey(monitors, usedKeys, serial, { productId, modelName })
             const monitorKey = existingKey || hwid[2]
             const existingMonitor = monitors[monitorKey] || {}
             const monitorHwid = existingMonitor.hwid?.length ? existingMonitor.hwid : hwid
-            const modelName = display.getModelName()
             usedKeys.push(monitorKey)
             updateDisplay(monitors, monitorKey, {
                 name: existingMonitor.name || modelName || "Apple Studio Display",
@@ -1165,43 +1112,77 @@ getStudioDisplay = async (monitors) => {
                 brightnessValues: [brightness, 100],
                 min: 0,
                 max: 100
-            });
+            })
             displays[monitorKey] = display
             count++
+        } catch (e) {
+            const productId = typeof entry?.display?.getProductId === "function" ? entry.display.getProductId() : null
+            if (productId === PRO_DISPLAY_XDR_PRODUCT_ID && isWinUsbDriverMissingError(e)) {
+                const vidHex = APPLE_VENDOR_ID.toString(16).toUpperCase().padStart(4, "0")
+                const pidHex = productId.toString(16).toUpperCase().padStart(4, "0")
+                const deviceId = `USB\\VID_${vidHex}&PID_${pidHex}`
+                if (!missingWinUsbDevices.some(d => d.deviceId === deviceId)) {
+                    missingWinUsbDevices.push({
+                        productId,
+                        modelName: typeof entry.display.getModelName === "function" ? entry.display.getModelName() : "Apple Pro Display XDR",
+                        deviceId
+                    })
+                }
+            }
+            console.log("\x1b[41m" + "getStudioDisplay(): failed to access Apple display" + "\x1b[0m", e)
         }
-        return displays
-    } catch (e) {
-        console.log("\x1b[41m" + "getStudioDisplay(): failed to access Studio Display" + "\x1b[0m", e)
     }
-    return {}
+
+    reportAppleWinUsbMissing(missingWinUsbDevices)
+    return displays
 }
 
 setStudioDisplayBrightness = async (serial, brightness) => {
-    try {
-        const monitorKey = Object.keys(monitors).find(key => monitors[key]?.serial === serial)
-        if (monitorKey && monitorsAppleStudio[monitorKey]) {
+    const monitorKey = monitors && Object.keys(monitors).find(key => monitors[key]?.serial === serial)
+    if (monitorKey && monitorsAppleStudio[monitorKey]) {
+        try {
             await monitorsAppleStudio[monitorKey].setBrightness(brightness)
             return true
+        } catch (e) {
+            console.log("\x1b[41m" + "setStudioDisplayBrightness(): cached Apple display failed, retrying discovery" + "\x1b[0m", e)
         }
+    }
 
+    const existingSerials = []
+    try {
         const sdctl = require("studio-display-control")
-        const studioDisplays = sdctl.getDisplays()
-        const existingSerials = []
-        for (const display of studioDisplays) {
-            existingSerials.push(await display.getSerialNumber())
-        }
-        studioDisplays.push(...getFallbackStudioDisplays(existingSerials))
-
-        for (const monitor of studioDisplays) {
-            const s = await monitor.getSerialNumber();
-            if (s === serial) {
-                await monitor.setBrightness(brightness);
-                return true
+        for (const monitor of sdctl.getDisplays()) {
+            try {
+                const s = await monitor.getSerialNumber()
+                if (s) {
+                    existingSerials.push(s)
+                    if (s === serial) {
+                        await monitor.setBrightness(brightness)
+                        if (monitorKey) monitorsAppleStudio[monitorKey] = monitor
+                        return true
+                    }
+                }
+            } catch (e) {
+                console.log("\x1b[41m" + "setStudioDisplayBrightness(): failed to access Studio Display" + "\x1b[0m", e)
             }
         }
     } catch (e) {
-        console.log("\x1b[41m" + "setStudioDisplayBrightness(): failed to set brightness" + "\x1b[0m", e)
+        console.log("\x1b[41m" + "setStudioDisplayBrightness(): failed to enumerate studio-display-control displays" + "\x1b[0m", e)
     }
+
+    for (const monitor of getFallbackAppleDisplays(existingSerials)) {
+        try {
+            const s = await monitor.getSerialNumber()
+            if (s === serial) {
+                await monitor.setBrightness(brightness)
+                if (monitorKey) monitorsAppleStudio[monitorKey] = monitor
+                return true
+            }
+        } catch (e) {
+            console.log("\x1b[41m" + "setStudioDisplayBrightness(): failed to set fallback Apple display brightness" + "\x1b[0m", e)
+        }
+    }
+
     return false
 }
 

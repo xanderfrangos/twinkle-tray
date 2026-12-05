@@ -68,6 +68,8 @@ const uuid = require('crypto').randomUUID
 // Expose GC
 app.commandLine.appendSwitch('js-flags', '--expose_gc --max-old-space-size=128')
 app.commandLine.appendSwitch('disable-http-cache')
+app.commandLine.appendSwitch('disable-features', 'SkiaGraphite')
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache')
 require("v8").setFlagsFromString('--expose_gc'); global.gc = require("vm").runInNewContext('gc');
 
 // Remove window animations
@@ -85,10 +87,20 @@ const refreshCtx = new VerticalRefreshRateContext();
 const {WindowUtils, BrightnessKeys, MediaStatus, PowerEvents, AppStartup, DisplayBrightness} = require("tt-windows-utils")
 const setWindowPos = () => { }
 const AccentColors = require("windows-accent-colors")
-const Acrylic = require("acrylic")
+let acrylicModule = null
+function getAcrylic() {
+  if (!acrylicModule) acrylicModule = require("acrylic")
+  return acrylicModule
+}
 
-const ActiveWindow = require('@paymoapp/active-window').default;
-ActiveWindow.initialize()
+let activeWindowModule = null
+function getActiveWindow() {
+  if (!activeWindowModule) {
+    activeWindowModule = require('@paymoapp/active-window').default
+    activeWindowModule.initialize()
+  }
+  return activeWindowModule
+}
 
 const reg = require('native-reg');
 const Color = require('color')
@@ -2536,11 +2548,13 @@ function tryVibrancy(window, value = null) {
   try {
     if (!settings.useAcrylic || settings.isWin11 || value === false) {
       window.setBackgroundColor("#00000000")
-      Acrylic.disableAcrylic(window.getNativeWindowHandle().readInt32LE(0))
+      if (acrylicModule) {
+        acrylicModule.disableAcrylic(window.getNativeWindowHandle().readInt32LE(0))
+      }
       return false
     }
     const color = Color((typeof value === "string" ? value : value.theme))
-    Acrylic.setAcrylic(window.getNativeWindowHandle().readInt32LE(0), 1, color.red(), color.green(), color.blue(), parseInt(color.alpha() * 255))
+    getAcrylic().setAcrylic(window.getNativeWindowHandle().readInt32LE(0), 1, color.red(), color.green(), color.blue(), parseInt(color.alpha() * 255))
   }
   catch (e) {
     console.log("Couldn't set vibrancy", e)
@@ -4358,7 +4372,7 @@ let focusTrackingID = 0
 function startFocusTracking() {
   if(focusTrackingID) return false; // Already tracking
 
-  focusTrackingID = ActiveWindow.subscribe(async window => {
+  focusTrackingID = getActiveWindow().subscribe(async window => {
     if (!window) return false;
     if (settings.profiles?.length == 0) return false;
 
@@ -4413,7 +4427,7 @@ function startFocusTracking() {
 function stopFocusTracking() {
   if (focusTrackingID) {
     console.log("Stopping focus tracking...")
-    ActiveWindow.unsubscribe(focusTrackingID)
+    if (activeWindowModule) activeWindowModule.unsubscribe(focusTrackingID)
     focusTrackingID = 0
   }
 }
@@ -5740,6 +5754,7 @@ function getIdleSettingValue() {
 
 function idleCheckLong() {
   if (tempSettings.pauseIdleDetection) return false;
+  if (!settings.detectIdleTimeEnabled && !(settings.adjustmentTimes?.length > 0)) return false;
   //if(powerMonitor.onBatteryPower) return false;
   const idleTime = powerMonitor.getSystemIdleTime()
   lastIdleTime = idleTime
@@ -6302,8 +6317,17 @@ const homeDir = require("os").homedir()
 const micaWallpaperPath = path.join(configFilesDir, `\\mica${(isDev ? "-dev" : "")}.jpg`)
 const windowWallpaperPath = path.join(homeDir, "AppData", "Roaming", "Microsoft", "Windows", "Themes", "TranscodedWallpaper");
 
+let micaWallpaperSent = false
 function checkMicaWallpaper() {
+  if (!settings.useAcrylic) {
+    if (micaWallpaperSent) {
+      micaWallpaperSent = false
+      sendToAllWindows("mica-wallpaper", false)
+    }
+    return false
+  }
   if (micaBusy) {
+    micaWallpaperSent = true
     sendToAllWindows("mica-wallpaper", { path: currentWallpaper, size: currentScreenSize })
     return false
   }
@@ -6322,10 +6346,12 @@ function checkMicaWallpaper() {
       // Send off wallpaper to be Mica'd in "panel" renderer
       sendToAllWindows("mica-wallpaper-create", { path: "file://" + windowWallpaperPath + "?" + newTime, size: currentScreenSize })
     }
+    micaWallpaperSent = true
     sendToAllWindows("mica-wallpaper", { path: currentWallpaper, size: currentScreenSize })
 
   } catch(e) {
     micaBusy = false
+    micaWallpaperSent = true
     sendToAllWindows("mica-wallpaper", { path: currentWallpaper, size: currentScreenSize })
   }
 }

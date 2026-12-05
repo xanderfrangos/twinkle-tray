@@ -45,6 +45,27 @@ const APPLE_DISPLAY_PROFILES = Object.freeze({
 const deviceMutexesByKey = new Map()
 const deviceMutexesByObject = new WeakMap()
 
+function getDeviceCacheKey(dev) {
+    const desc = dev?.deviceDescriptor
+    if (typeof dev?.busNumber === "number" && typeof dev?.deviceAddress === "number" && desc) {
+        return `${dev.busNumber}:${dev.deviceAddress}:${desc.idVendor}:${desc.idProduct}`
+    }
+    return null
+}
+
+function pruneStaleDeviceCaches(activeDevices = []) {
+    const activeKeys = new Set()
+    for (const dev of activeDevices) {
+        const key = getDeviceCacheKey(dev)
+        if (key) activeKeys.add(key)
+    }
+    for (const key of deviceMutexesByKey.keys()) {
+        if (!activeKeys.has(key)) {
+            deviceMutexesByKey.delete(key)
+        }
+    }
+}
+
 function createAsyncMutex() {
     let tail = Promise.resolve()
     return function runExclusive(task) {
@@ -55,9 +76,8 @@ function createAsyncMutex() {
 }
 
 function getDeviceMutex(dev) {
-    const desc = dev?.deviceDescriptor
-    if (typeof dev?.busNumber === "number" && typeof dev?.deviceAddress === "number" && desc) {
-        const key = `${dev.busNumber}:${dev.deviceAddress}:${desc.idVendor}:${desc.idProduct}`
+    const key = getDeviceCacheKey(dev)
+    if (key) {
         let mutex = deviceMutexesByKey.get(key)
         if (!mutex) {
             mutex = createAsyncMutex()
@@ -72,6 +92,13 @@ function getDeviceMutex(dev) {
         deviceMutexesByObject.set(dev, mutex)
     }
     return mutex
+}
+
+function isWinUsbDriverMissingError(err) {
+    if (!err) return false
+    if (err.errno === -12 || err.errno === -3) return true
+    const message = String(err.message || err)
+    return /LIBUSB_ERROR_NOT_SUPPORTED|LIBUSB_ERROR_ACCESS/i.test(message)
 }
 
 function getAppleDisplayProfile(productId) {
@@ -434,7 +461,9 @@ function getFallbackAppleDisplays(existingSerials = [], options = {}) {
     const log = options.log || console.log
     try {
         const usb = options.usb || require("usb")
-        return usb.getDeviceList()
+        const allDevices = usb.getDeviceList()
+        pruneStaleDeviceCaches(allDevices)
+        return allDevices
             .filter(dev => isSupportedFallbackAppleDisplay(dev?.deviceDescriptor))
             .map(dev => {
                 const profile = getAppleDisplayProfile(dev.deviceDescriptor.idProduct)
@@ -525,6 +554,9 @@ module.exports = {
     BRIGHTNESS_REPORT_LENGTH,
     APPLE_DISPLAY_PROFILES,
     createAsyncMutex,
+    getDeviceCacheKey,
+    pruneStaleDeviceCaches,
+    isWinUsbDriverMissingError,
     getAppleDisplayProfile,
     isSupportedFallbackAppleDisplay,
     percentToRawBrightness,

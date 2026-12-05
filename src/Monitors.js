@@ -1027,11 +1027,27 @@ function shouldEnrichCapabilities() {
 }
 
 let appleStudioUnavailable = false
+let lastAppleWinUsbMissingJson = "[]"
 const {
+    APPLE_VENDOR_ID,
     PRO_DISPLAY_XDR_PRODUCT_ID,
+    isWinUsbDriverMissingError,
     getFallbackAppleDisplays,
     getAppleDisplayAliasKey
 } = require("./apple-display-utils")
+
+function reportAppleWinUsbMissing(missingDevices) {
+    const normalized = Array.isArray(missingDevices) ? missingDevices : []
+    const serialized = JSON.stringify(normalized)
+    if (serialized === lastAppleWinUsbMissingJson) return
+    lastAppleWinUsbMissingJson = serialized
+    if (typeof process.send === "function") {
+        process.send({
+            type: "appleDisplayWinUsbStatus",
+            missing: normalized
+        })
+    }
+}
 
 getStudioDisplay = async (monitors) => {
     const displays = {}
@@ -1039,6 +1055,7 @@ getStudioDisplay = async (monitors) => {
     const usedKeys = []
     const studioDisplays = []
     const existingSerials = []
+    const missingWinUsbDevices = []
 
     try {
         const sdctl = require("studio-display-control")
@@ -1099,10 +1116,24 @@ getStudioDisplay = async (monitors) => {
             displays[monitorKey] = display
             count++
         } catch (e) {
+            const productId = typeof entry?.display?.getProductId === "function" ? entry.display.getProductId() : null
+            if (productId === PRO_DISPLAY_XDR_PRODUCT_ID && isWinUsbDriverMissingError(e)) {
+                const vidHex = APPLE_VENDOR_ID.toString(16).toUpperCase().padStart(4, "0")
+                const pidHex = productId.toString(16).toUpperCase().padStart(4, "0")
+                const deviceId = `USB\\VID_${vidHex}&PID_${pidHex}`
+                if (!missingWinUsbDevices.some(d => d.deviceId === deviceId)) {
+                    missingWinUsbDevices.push({
+                        productId,
+                        modelName: typeof entry.display.getModelName === "function" ? entry.display.getModelName() : "Apple Pro Display XDR",
+                        deviceId
+                    })
+                }
+            }
             console.log("\x1b[41m" + "getStudioDisplay(): failed to access Apple display" + "\x1b[0m", e)
         }
     }
 
+    reportAppleWinUsbMissing(missingWinUsbDevices)
     return displays
 }
 

@@ -62,7 +62,7 @@ process.on("unhandledRejection", (reason) => {
 
 const { Readable } = require("node:stream")
 //require("os").setPriority(0, require("os").constants.priority.PRIORITY_BELOW_NORMAL)
-const { BrowserWindow, nativeTheme, systemPreferences, Menu, ipcMain, screen, globalShortcut, powerMonitor } = require('electron')
+const { BrowserWindow, Notification, nativeTheme, systemPreferences, Menu, ipcMain, screen, globalShortcut, powerMonitor } = require('electron')
 const uuid = require('crypto').randomUUID
 
 // Expose GC
@@ -314,6 +314,42 @@ app.on('before-quit', () => {
   }
 })
 
+let appleDisplayWinUsbMissing = []
+let notifiedAppleWinUsbWarning = false
+
+function updateAppleWinUsbStatus(missing = []) {
+  appleDisplayWinUsbMissing = Array.isArray(missing) ? missing : []
+  sendToAllWindows("apple-winusb-status", appleDisplayWinUsbMissing)
+
+  if (
+    appleDisplayWinUsbMissing.length > 0 &&
+    !notifiedAppleWinUsbWarning &&
+    !settings?.dismissedAppleWinUsbWarning
+  ) {
+    notifiedAppleWinUsbWarning = true
+    try {
+      if (Notification?.isSupported?.()) {
+        const device = appleDisplayWinUsbMissing[0]
+        const title = localization?.SETTINGS_MONITORS_APPLE_WINUSB_TITLE || "Apple Pro Display XDR requires WinUSB driver"
+        const body = (localization?.SETTINGS_MONITORS_APPLE_WINUSB_DESC || "{{1}} ({{2}}) was detected, but Windows is not using the WinUSB driver for it. Install WinUSB (for example, with Zadig) and restart Twinkle Tray to enable brightness control.")
+          .replace("{{1}}", device.modelName || "Apple Pro Display XDR")
+          .replace("{{2}}", device.deviceId || "USB\\VID_05AC&PID_9243")
+        const notification = new Notification({
+          title,
+          body,
+          icon: getTrayIconPath()
+        })
+        notification.on("click", () => {
+          createSettings()
+        })
+        notification.show()
+      }
+    } catch (e) {
+      console.log("Couldn't show Apple WinUSB notification", e)
+    }
+  }
+}
+
 function getDDCSafetyStatus() {
   try {
     const unstableDDC = JSON.parse(fs.readFileSync(ddcUnstablePath, "utf8"))
@@ -408,6 +444,9 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
       if (data.type === "ddcciModeTestResult") {
         ddcciModeTestResult = data.value
         settings.lastDetectedDDCCIMethod = (data.value ? "fast" : "accurate")
+      }
+      if (data.type === "appleDisplayWinUsbStatus") {
+        updateAppleWinUsbStatus(data.missing)
       }
       monitorsEventEmitter.emit(data.type, data)
     }
@@ -969,6 +1008,7 @@ const defaultSettings = {
   overrideTaskbarPosition: false,
   overrideTaskbarGap: false,
   disableAppleStudio: false,
+  dismissedAppleWinUsbWarning: false,
   disableHighLevel: false,
   disableWMIC: false,
   disableWMI: false,
@@ -2407,6 +2447,17 @@ ipcMain.on('send-settings', (event, data) => {
 
 ipcMain.on('request-ddc-safety-status', event => {
   sendDDCSafetyStatus(event.sender)
+})
+
+ipcMain.on('request-apple-winusb-status', event => {
+  if (event?.sender && !event.sender.isDestroyed()) {
+    event.sender.send('apple-winusb-status', appleDisplayWinUsbMissing)
+  }
+})
+
+ipcMain.on('dismiss-apple-winusb-warning', () => {
+  writeSettings({ dismissedAppleWinUsbWarning: true })
+  sendToAllWindows('apple-winusb-status', appleDisplayWinUsbMissing)
 })
 
 ipcMain.on('retry-ddc-validation', () => {

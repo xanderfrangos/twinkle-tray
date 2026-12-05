@@ -22,6 +22,8 @@ const {
     getHidReportDescriptorLength,
     hidDescriptorHasBrightnessUsage,
     getFallbackAppleDisplays,
+    isWinUsbDriverMissingError,
+    pruneStaleDeviceCaches,
     isProDisplayXDRAlias,
     isStudioDisplayAlias,
     getAppleDisplayAliasKey
@@ -598,9 +600,12 @@ function loadMonitorsAppleFunctions({ sdctl, usb }) {
     assert.ok(startIdx > 0 && endIdx > startIdx, 'Could not locate Apple display section in src/Monitors.js')
     const snippet = source.slice(startIdx, endIdx)
 
+    const ipcMessages = []
     const context = {
         monitors: {},
         monitorsAppleStudio: {},
+        ipcMessages,
+        process: { send: (msg) => ipcMessages.push(msg) },
         console: { log() {} },
         updateDisplay(target, key, info) {
             if (!target[key]) target[key] = {}
@@ -704,4 +709,61 @@ test('Monitors.js isolates per-display USB errors and avoids duplicating APPAE2D
         workingXdrDev._getCurrentReport(),
         Buffer.from([0x01, 0x90, 0x01, 0x00, 0x00, 0x33, 0x44])
     )
+})
+
+test('WinUSB driver missing detection and Monitors.js warning IPC emit/clear cleanly', async () => {
+    assert.equal(isWinUsbDriverMissingError(new Error('LIBUSB_ERROR_NOT_SUPPORTED')), true)
+    assert.equal(isWinUsbDriverMissingError(new Error('LIBUSB_ERROR_ACCESS')), true)
+    assert.equal(isWinUsbDriverMissingError({ errno: -12 }), true)
+    assert.equal(isWinUsbDriverMissingError({ errno: -3 }), true)
+    assert.equal(isWinUsbDriverMissingError(new Error('LIBUSB_ERROR_TIMEOUT')), false)
+    assert.equal(isWinUsbDriverMissingError(null), false)
+
+    // Stale mutex cache pruning succeeds without throwing
+    pruneStaleDeviceCaches([])
+
+    const missingWinUsbDev = createMockUsbDevice({
+        productId: PRO_DISPLAY_XDR_PRODUCT_ID,
+        busNumber: 8,
+        deviceAddress: 1,
+        openError: Object.assign(new Error('LIBUSB_ERROR_NOT_SUPPORTED'), { errno: -12 })
+    })
+    const workingXdrDev = createMockUsbDevice({
+        productId: PRO_DISPLAY_XDR_PRODUCT_ID,
+        serial: 'C021343007CJLC0AW',
+        busNumber: 8,
+        deviceAddress: 2,
+        interfaces: [
+            {
+                interfaceNumber: 2,
+                bInterfaceClass: USB_CLASS_HID,
+                extra: buildHidClassExtra(PRO_DISPLAY_BRIGHTNESS_HID_DESCRIPTOR.length),
+                reportDescriptor: PRO_DISPLAY_BRIGHTNESS_HID_DESCRIPTOR
+            }
+        ]
+    })
+
+    let currentDevices = [missingWinUsbDev]
+    const ctx = loadMonitorsAppleFunctions({
+        sdctl: { getDisplays: () => [] },
+        usb: { getDeviceList: () => currentDevices }
+    })
+
+    // First scan with missing WinUSB emits warning status
+    await ctx.getStudioDisplay({})
+    assert.equal(ctx.ipcMessages.length, 1)
+    assert.equal(ctx.ipcMessages[0].type, 'appleDisplayWinUsbStatus')
+    assert.equal(ctx.ipcMessages[0].missing.length, 1)
+    assert.equal(ctx.ipcMessages[0].missing[0].deviceId, 'USB\\VID_05AC&PID_9243')
+
+    // Second scan with same missing state does NOT spam duplicate IPC messages
+    await ctx.getStudioDisplay({})
+    assert.equal(ctx.ipcMessages.length, 1)
+
+    // Once WinUSB is installed and device opens cleanly, warning clears back to []
+    currentDevices = [workingXdrDev]
+    await ctx.getStudioDisplay({})
+    assert.equal(ctx.ipcMessages.length, 2)
+    assert.equal(ctx.ipcMessages[1].type, 'appleDisplayWinUsbStatus')
+    assert.equal(ctx.ipcMessages[1].missing.length, 0)
 })

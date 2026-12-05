@@ -12,6 +12,7 @@ class AppleDisplayLightSensor {
     this.updateBrightnessThrottle = null;
     this.readSensorsFn = null;
     this.interval = null;
+    this.activePollingSeconds = null;
     this.isPolling = false;
     this.pollGeneration = 0;
     this.sensorsAvailable = [];
@@ -43,14 +44,35 @@ class AppleDisplayLightSensor {
   async changeSettings(settings) {
     this.settings = settings;
     this.lastAppliedByMonitor.clear();
-    await this.disconnect();
-    await this.connect();
+
+    const nextPollingSeconds = Math.max(1, Number(this.settings?.sensorPollingInterval) || 5);
+    if (!this.interval || this.activePollingSeconds !== nextPollingSeconds) {
+      await this.disconnect();
+      await this.connect();
+      return;
+    }
+
+    // Already connected at the same polling interval: avoid tearing down the timer
+    // or double-polling USB. Recompute immediately from the latest readings if present.
+    if (this.sensorsAvailable.length > 0) {
+      const lux = selectAmbientLightLux(this.sensorsAvailable, this.getSensorMode());
+      if (typeof lux === 'number' && Number.isFinite(lux) && lux >= 0) {
+        this.currentLux = lux;
+        this._applyBrightness();
+      } else {
+        this.currentLux = null;
+      }
+      this._sendStatus();
+    } else {
+      await this._pollSensors();
+    }
   }
 
   async connect() {
     console.log('Apple Display Ambient Light Sensor: Starting...');
     this.pollGeneration++;
     const pollingSeconds = Math.max(1, Number(this.settings?.sensorPollingInterval) || 5);
+    this.activePollingSeconds = pollingSeconds;
     this._pollSensors();
     this.interval = setInterval(() => {
       this._pollSensors();
@@ -63,6 +85,7 @@ class AppleDisplayLightSensor {
       clearInterval(this.interval);
       this.interval = null;
     }
+    this.activePollingSeconds = null;
     this.isPolling = false;
     this.sensorsAvailable = [];
     this.currentLux = null;

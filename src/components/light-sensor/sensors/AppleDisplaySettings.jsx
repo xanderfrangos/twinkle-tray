@@ -11,17 +11,24 @@ export function AppleDisplaySettings({ T, lightSensorSettings }) {
     currentLux: null,
     sensorMode,
   });
+  const [winUsbMissing, setWinUsbMissing] = useState([]);
 
   useEffect(() => {
     const handleAppleStatus = (e, status) => {
       setAppleStatus(status);
     };
+    const handleWinUsbStatus = (e, missing) => {
+      setWinUsbMissing(Array.isArray(missing) ? missing : []);
+    };
 
     window.ipc.on("light-sensor--apple", handleAppleStatus);
+    window.ipc.on("apple-winusb-status", handleWinUsbStatus);
     window.ipc.send("request-apple-light-sensor-status");
+    window.ipc.send("request-apple-winusb-status");
 
     return () => {
       window.ipc.removeListener("light-sensor--apple", handleAppleStatus);
+      window.ipc.removeListener("apple-winusb-status", handleWinUsbStatus);
     };
   }, []);
 
@@ -110,6 +117,15 @@ export function AppleDisplaySettings({ T, lightSensorSettings }) {
         <SettingsChild>
           <div>
             {sensorMessage}
+            {appleStatus.sensorCount === 0 && winUsbMissing.length > 0 ? (
+              <p>
+                {T.t(
+                  "SETTINGS_MONITORS_APPLE_WINUSB_DESC",
+                  winUsbMissing[0].modelName || "Apple Pro Display XDR",
+                  winUsbMissing[0].deviceId || "USB\\VID_05AC&PID_9243"
+                )}
+              </p>
+            ) : null}
             {appleStatus.currentLux !== null && appleStatus.sensorCount > 0 ? (
               <p>
                 <strong>{T.t("SETTINGS_LIGHT_SENSOR_APPLE_CURRENT")}</strong> {appleStatus.currentLux.toFixed(1)} {T.t("GENERIC_LUX")}

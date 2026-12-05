@@ -304,27 +304,41 @@ test('AppleDisplayLightSensor honors sensorMode overrides, custom minLux/maxLux,
         (channel, payload) => sentStatus.push({ channel, payload }),
         (id, brightness) => applied.push({ id, brightness })
     )
-    sensor.setReader(async () => mockSensors)
+    let readCount = 0
+    sensor.setReader(async () => {
+        readCount++
+        return mockSensors
+    })
 
     await sensor.connect()
     // Wait a tick for async _pollSensors to complete
     await new Promise(r => setTimeout(r, 15))
 
     // Default max mode: 250 lux on 0..500 range => 50%
+    assert.equal(readCount, 1)
     assert.equal(applied.length, 1)
     assert.equal(applied[0].brightness, 50)
     assert.equal(sentStatus.at(-1).channel, 'light-sensor--apple')
     assert.equal(sentStatus.at(-1).payload.currentLux, 250)
     assert.equal(sentStatus.at(-1).payload.sensorMode, 'max')
 
-    // Override to front sensor: 25 lux on 0..500 range => 5%
+    // Override to front sensor with same polling interval: updates immediately without redundant USB re-poll
     await sensor.changeSettings({
         ...baseSettings,
         sensors: { apple: { sensorMode: 'front' } }
     })
-    await new Promise(r => setTimeout(r, 15))
+    assert.equal(readCount, 1)
     assert.equal(applied.at(-1).brightness, 5)
     assert.equal(sentStatus.at(-1).payload.currentLux, 25)
+
+    // Changing polling interval cleanly restarts the timer and triggers a fresh poll
+    await sensor.changeSettings({
+        ...baseSettings,
+        sensorPollingInterval: 30,
+        sensors: { apple: { sensorMode: 'front' } }
+    })
+    await new Promise(r => setTimeout(r, 15))
+    assert.equal(readCount, 2)
 
     // Darkness (0 lux) drives brightness to 0%
     mockSensors = [

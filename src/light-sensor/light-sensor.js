@@ -1,6 +1,7 @@
 const { YoctoLightSensor } = require('./sensors/yocto-light-sensor');
 const { FakeLightSensor } = require('./sensors/fake-light-sensor');
 const { WindowsAmbientLightSensor } = require('./sensors/windows-ambient-light-sensor');
+const { AppleDisplayLightSensor, VALID_SENSOR_MODES } = require('./sensors/apple-display-light-sensor');
 
 const defaultSettings = {
     enabled: false,
@@ -13,7 +14,10 @@ const defaultSettings = {
         fake: {
             overriddenLux: 50
         },
-        windows: {}
+        windows: {},
+        apple: {
+            sensorMode: "max"
+        }
     },
     monitorSettings: {}
 };
@@ -33,6 +37,7 @@ class LightSensor {
             yocto: new YoctoLightSensor(),
             fake: new FakeLightSensor(),
             windows: new WindowsAmbientLightSensor(),
+            apple: new AppleDisplayLightSensor(),
         };
         this.active = null;
         this.enabled = null;
@@ -104,14 +109,31 @@ class LightSensor {
         }
     }
 
+    pause() {
+        if (!this.active || typeof this.active.pause !== 'function') {
+            return;
+        }
+        try {
+            this.active.pause();
+        } catch (e) {
+            console.error(`Error pausing ${this.active.name} sensor:`, e);
+        }
+    }
+
     async resume() {
-        if (!this.active || typeof this.active.reconnect !== 'function') {
+        if (!this.active) {
             return;
         }
 
         try {
-            console.log(`Light Sensor: reconnecting ${this.active.name} after resume`);
-            await this.active.reconnect();
+            if (typeof this.active.resume === 'function') {
+                await this.active.resume();
+                return;
+            }
+            if (typeof this.active.reconnect === 'function') {
+                console.log(`Light Sensor: reconnecting ${this.active.name} after resume`);
+                await this.active.reconnect();
+            }
         } catch (e) {
             console.error(`Error reconnecting ${this.active.name} sensor after resume:`, e);
         }
@@ -120,6 +142,18 @@ class LightSensor {
     setMonitors(monitors) {
         for (const sensor of Object.values(this.sensors)) {
             sensor.monitors = monitors;
+        }
+    }
+
+    setAppleAmbientLightReader(readerFn) {
+        if (this.sensors.apple) {
+            this.sensors.apple.setReader(readerFn);
+        }
+    }
+
+    sendAppleStatus() {
+        if (this.sensors.apple) {
+            this.sensors.apple.sendStatus();
         }
     }
 
@@ -192,6 +226,14 @@ class LightSensor {
         if (settings.sensors.windows === undefined) {
             healed = true;
             settings.sensors.windows = clone(defaultSettings.sensors.windows);
+        }
+        if (settings.sensors.apple === undefined) {
+            healed = true;
+            settings.sensors.apple = clone(defaultSettings.sensors.apple);
+        }
+        if (!VALID_SENSOR_MODES.includes(settings.sensors.apple.sensorMode)) {
+            healed = true;
+            settings.sensors.apple.sensorMode = clone(defaultSettings.sensors.apple.sensorMode);
         }
         if (settings.monitorSettings === undefined) {
             healed = true;

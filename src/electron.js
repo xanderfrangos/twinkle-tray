@@ -62,7 +62,7 @@ process.on("unhandledRejection", (reason) => {
 
 const { Readable } = require("node:stream")
 //require("os").setPriority(0, require("os").constants.priority.PRIORITY_BELOW_NORMAL)
-const { BrowserWindow, nativeTheme, systemPreferences, Menu, ipcMain, screen, globalShortcut, powerMonitor } = require('electron')
+const { BrowserWindow, Notification, nativeTheme, systemPreferences, Menu, ipcMain, screen, globalShortcut, powerMonitor } = require('electron')
 const uuid = require('crypto').randomUUID
 
 // Expose GC
@@ -314,6 +314,42 @@ app.on('before-quit', () => {
   }
 })
 
+let appleDisplayWinUsbMissing = []
+let notifiedAppleWinUsbWarning = false
+
+function updateAppleWinUsbStatus(missing = []) {
+  appleDisplayWinUsbMissing = Array.isArray(missing) ? missing : []
+  sendToAllWindows("apple-winusb-status", appleDisplayWinUsbMissing)
+
+  if (
+    appleDisplayWinUsbMissing.length > 0 &&
+    !notifiedAppleWinUsbWarning &&
+    !settings?.dismissedAppleWinUsbWarning
+  ) {
+    notifiedAppleWinUsbWarning = true
+    try {
+      if (Notification?.isSupported?.()) {
+        const device = appleDisplayWinUsbMissing[0]
+        const title = localization?.SETTINGS_MONITORS_APPLE_WINUSB_TITLE || "Apple Pro Display XDR requires WinUSB driver"
+        const body = (localization?.SETTINGS_MONITORS_APPLE_WINUSB_DESC || "{{1}} ({{2}}) was detected, but Windows is not using the WinUSB driver for it. Install WinUSB (for example, with Zadig) and restart Twinkle Tray to enable brightness control.")
+          .replace("{{1}}", device.modelName || "Apple Pro Display XDR")
+          .replace("{{2}}", device.deviceId || "USB\\VID_05AC&PID_9243")
+        const notification = new Notification({
+          title,
+          body,
+          icon: getTrayIconPath()
+        })
+        notification.on("click", () => {
+          createSettings()
+        })
+        notification.show()
+      }
+    } catch (e) {
+      console.log("Couldn't show Apple WinUSB notification", e)
+    }
+  }
+}
+
 function getDDCSafetyStatus() {
   try {
     const unstableDDC = JSON.parse(fs.readFileSync(ddcUnstablePath, "utf8"))
@@ -408,6 +444,9 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
       if (data.type === "ddcciModeTestResult") {
         ddcciModeTestResult = data.value
         settings.lastDetectedDDCCIMethod = (data.value ? "fast" : "accurate")
+      }
+      if (data.type === "appleDisplayWinUsbStatus") {
+        updateAppleWinUsbStatus(data.missing)
       }
       monitorsEventEmitter.emit(data.type, data)
     }
@@ -969,6 +1008,7 @@ const defaultSettings = {
   overrideTaskbarPosition: false,
   overrideTaskbarGap: false,
   disableAppleStudio: false,
+  dismissedAppleWinUsbWarning: false,
   disableHighLevel: false,
   disableWMIC: false,
   disableWMI: false,
@@ -2409,6 +2449,17 @@ ipcMain.on('request-ddc-safety-status', event => {
   sendDDCSafetyStatus(event.sender)
 })
 
+ipcMain.on('request-apple-winusb-status', event => {
+  if (event?.sender && !event.sender.isDestroyed()) {
+    event.sender.send('apple-winusb-status', appleDisplayWinUsbMissing)
+  }
+})
+
+ipcMain.on('dismiss-apple-winusb-warning', () => {
+  writeSettings({ dismissedAppleWinUsbWarning: true })
+  sendToAllWindows('apple-winusb-status', appleDisplayWinUsbMissing)
+})
+
 ipcMain.on('retry-ddc-validation', () => {
   retryDDCCIValidation()
 })
@@ -2645,6 +2696,50 @@ readKnownBrightnessJob = async (requestId, options = {}) => {
         requestId,
         readDDC: (options.readDDC ?? true),
         includeFeatures: (options.includeFeatures ?? false)
+      })
+    } catch (e) {
+      cleanup()
+      reject(e)
+    }
+  })
+}
+
+let appleAmbientLightRequestId = 0
+readAppleAmbientLightJob = async () => {
+  const requestId = ++appleAmbientLightRequestId
+  return await new Promise((resolve, reject) => {
+    let cleanup = () => { }
+    try {
+      const worker = monitorsThreadReal
+      if (!(worker?.connected && worker?.exitCode === null)) {
+        resolve([])
+        return
+      }
+      const listener = data => {
+        if (data?.requestId !== requestId) return
+        cleanup()
+        resolve(Array.isArray(data?.sensors) ? data.sensors : [])
+      }
+      const workerStopped = () => {
+        cleanup()
+        reject(new Error("Monitor worker stopped during Apple ambient light read."))
+      }
+      const timeout = setTimeout(() => {
+        cleanup()
+        reject(new Error("Monitor worker timed out reading Apple ambient light sensor."))
+      }, 10000)
+      cleanup = () => {
+        clearTimeout(timeout)
+        monitorsEventEmitter.removeListener("appleAmbientLight", listener)
+        worker.removeListener("exit", workerStopped)
+        worker.removeListener("error", workerStopped)
+      }
+      monitorsEventEmitter.on("appleAmbientLight", listener)
+      worker.once("exit", workerStopped)
+      worker.once("error", workerStopped)
+      worker.send({
+        type: "readAppleAmbientLight",
+        requestId
       })
     } catch (e) {
       cleanup()
@@ -4096,11 +4191,13 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
           //if(!isUserIdle) startIdleCheckShort();
         }
         isWindowsUserIdle = true
+        lightSensor.pause()
       } else if(setting.data === 0) {
         // Active
         if(isWindowsUserIdle) {
           isWindowsUserIdle = false
           console.log("Displays have woken up.")
+          lightSensor.resume()
           if(monitorThreadStartDeferred) startMonitorThread();
           recentlyWokeUp = true
           handleMetricsChange("GUID_SESSION_USER_PRESENCE")
@@ -5460,6 +5557,10 @@ function addEventListeners() {
   // Disable mouse events at startup
   pauseMouseEvents(true)
 
+  lightSensor.setAppleAmbientLightReader(readAppleAmbientLightJob);
+  ipcMain.on('request-apple-light-sensor-status', () => {
+    lightSensor.sendAppleStatus();
+  });
   lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings);
 }
 

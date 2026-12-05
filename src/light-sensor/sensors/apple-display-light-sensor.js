@@ -13,6 +13,7 @@ class AppleDisplayLightSensor {
     this.readSensorsFn = null;
     this.interval = null;
     this.activePollingSeconds = null;
+    this.paused = false;
     this.isPolling = false;
     this.pollGeneration = 0;
     this.sensorsAvailable = [];
@@ -37,8 +38,28 @@ class AppleDisplayLightSensor {
   }
 
   async reconnect() {
+    this.paused = false;
     await this.disconnect();
     await this.connect();
+  }
+
+  pause() {
+    if (this.paused) return;
+    this.paused = true;
+    this.pollGeneration++;
+    if (this.interval) {
+      clearInterval(this.interval);
+      this.interval = null;
+    }
+    this.isPolling = false;
+  }
+
+  async resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    if (this.settings?.enabled) {
+      await this.connect();
+    }
   }
 
   async changeSettings(settings) {
@@ -69,6 +90,7 @@ class AppleDisplayLightSensor {
   }
 
   async connect() {
+    if (this.paused) return;
     console.log('Apple Display Ambient Light Sensor: Starting...');
     this.pollGeneration++;
     const pollingSeconds = Math.max(1, Number(this.settings?.sensorPollingInterval) || 5);
@@ -80,6 +102,7 @@ class AppleDisplayLightSensor {
   }
 
   async disconnect() {
+    this.paused = false;
     this.pollGeneration++;
     if (this.interval) {
       clearInterval(this.interval);

@@ -4191,11 +4191,13 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
           //if(!isUserIdle) startIdleCheckShort();
         }
         isWindowsUserIdle = true
+        lightSensor.pause()
       } else if(setting.data === 0) {
         // Active
         if(isWindowsUserIdle) {
           isWindowsUserIdle = false
           console.log("Displays have woken up.")
+          lightSensor.resume()
           if(monitorThreadStartDeferred) startMonitorThread();
           recentlyWokeUp = true
           handleMetricsChange("GUID_SESSION_USER_PRESENCE")

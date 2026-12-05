@@ -349,6 +349,14 @@ test('AppleDisplayLightSensor honors sensorMode overrides, custom minLux/maxLux,
     assert.equal(applied.at(-1).brightness, 0)
     assert.equal(sentStatus.at(-1).payload.currentLux, 0)
 
+    // Pausing stops background polling while displays sleep; resuming polls immediately
+    const countBeforePause = readCount
+    sensor.pause()
+    assert.equal(sensor.interval, null)
+    await sensor.resume()
+    await new Promise(r => setTimeout(r, 15))
+    assert.equal(readCount, countBeforePause + 1)
+
     await sensor.disconnect()
 })
 

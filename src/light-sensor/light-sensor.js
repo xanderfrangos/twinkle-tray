@@ -109,14 +109,31 @@ class LightSensor {
         }
     }
 
+    pause() {
+        if (!this.active || typeof this.active.pause !== 'function') {
+            return;
+        }
+        try {
+            this.active.pause();
+        } catch (e) {
+            console.error(`Error pausing ${this.active.name} sensor:`, e);
+        }
+    }
+
     async resume() {
-        if (!this.active || typeof this.active.reconnect !== 'function') {
+        if (!this.active) {
             return;
         }
 
         try {
-            console.log(`Light Sensor: reconnecting ${this.active.name} after resume`);
-            await this.active.reconnect();
+            if (typeof this.active.resume === 'function') {
+                await this.active.resume();
+                return;
+            }
+            if (typeof this.active.reconnect === 'function') {
+                console.log(`Light Sensor: reconnecting ${this.active.name} after resume`);
+                await this.active.reconnect();
+            }
         } catch (e) {
             console.error(`Error reconnecting ${this.active.name} sensor after resume:`, e);
         }

@@ -1,5 +1,12 @@
 const { applyMonitorBrightnessFromLux, getBrightnessFromLux } = require('../light-sensor.utilts');
-const { getAmbientLightSensors, getLuxValue } = require("windows-ambient-sensor");
+
+let windowsAmbientSensorApi = null;
+function getWindowsAmbientSensorApi() {
+  if (!windowsAmbientSensorApi) {
+    windowsAmbientSensorApi = require("windows-ambient-sensor");
+  }
+  return windowsAmbientSensorApi;
+}
 
 class WindowsAmbientLightSensor {
   constructor() {
@@ -64,6 +71,7 @@ class WindowsAmbientLightSensor {
 
   _pollSensors() {
     try {
+      const { getAmbientLightSensors, getLuxValue } = getWindowsAmbientSensorApi();
       const sensors = getAmbientLightSensors();
       this.sensorsAvailable = sensors;
 

@@ -200,9 +200,12 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   const handleUpdateProgress = (e) => setState(prev => ({ ...prev, updateProgress: e.detail.progress }))
 
   useEffect(() => {
+    if (!levelsChanged && !doBackgroundEvent) {
+      return undefined
+    }
     resetBrightnessInterval()
     return () => {
-      clearInterval(updateInterval)
+      if (updateInterval) clearInterval(updateInterval)
     }
   }, [state.monitors, state.updateInterval, numMonitors, doBackgroundEvent, levelsChanged, init])
 

@@ -336,9 +336,10 @@ ipc.on('set-acrylic-show', () => {
     window.document.body.dataset["acrylicShow"] = true
 })
 
+const EMPTY_MICA_SRC = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs%3D"
 window.micaState = {
     visibility: "hidden",
-    src: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs%3D"
+    src: EMPTY_MICA_SRC
 }
 ipc.on('mica-wallpaper', (event, wallpaper) => {
     const mica = document.querySelector("#mica .displays")
@@ -347,6 +348,10 @@ ipc.on('mica-wallpaper', (event, wallpaper) => {
     if(!wallpaper) {
         mica.style.visibility = "hidden"
         window.micaState.visibility = "hidden"
+        if (window.micaState.src !== EMPTY_MICA_SRC) {
+            window.micaState.src = EMPTY_MICA_SRC
+            micaIMG.src = EMPTY_MICA_SRC
+        }
         return false
     } 
     

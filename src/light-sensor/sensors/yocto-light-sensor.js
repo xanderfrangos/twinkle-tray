@@ -1,6 +1,13 @@
-require('yoctolib-es2017/yocto_api.js');
-require('yoctolib-es2017/yocto_lightsensor.js');
 const { applyMonitorBrightnessFromLux, getBrightnessFromLux } = require('../light-sensor.utilts');
+
+let yoctoLoaded = false;
+function ensureYoctoLoaded() {
+  if (!yoctoLoaded) {
+    require('yoctolib-es2017/yocto_api.js');
+    require('yoctolib-es2017/yocto_lightsensor.js');
+    yoctoLoaded = true;
+  }
+}
 
 class YoctoLightSensor {
   constructor() {
@@ -42,6 +49,7 @@ class YoctoLightSensor {
 
   async connect() {
     try {
+      ensureYoctoLoaded();
       await YAPI.LogUnhandledPromiseRejections();
       await YAPI.DisableExceptions();
 
@@ -86,6 +94,13 @@ class YoctoLightSensor {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
     } 
+    if (!yoctoLoaded) {
+      this.hubConnected = false;
+      this.sensorConnected = false;
+      this.sensor = null;
+      this.currentLux = null;
+      return;
+    }
     try {
       await YAPI.FreeAPI();
     } catch (e) {

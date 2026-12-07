@@ -4970,6 +4970,11 @@ function quitApp() {
 }
 
 const toggleTray = async (doRefresh = true, isOverlay = false) => {
+  if (!isOverlay && isWindowsUserIdle) {
+    console.log("Clearing stale Windows idle state on tray interaction.")
+    isWindowsUserIdle = false
+    if (monitorThreadStartDeferred) startMonitorThread()
+  }
 
   if (mainWindow == null) {
     createPanel(true)
@@ -5556,6 +5561,7 @@ function clearRecentlyWokeUpLater() {
 // Handle resume from sleep/hibernation
 powerMonitor.on("resume", async () => {
   console.log("Resuming......")
+  isWindowsUserIdle = false
   recentlyWokeUp = true
   resumeRecoveryInProgress = true
   resumeRecoveryHandled = false
@@ -5691,6 +5697,10 @@ powerMonitor.on("lock-screen", () => {
 })
 powerMonitor.on("unlock-screen", () => {
   console.log("Event: unlock-screen");
+  if (isWindowsUserIdle) {
+    isWindowsUserIdle = false
+    if (monitorThreadStartDeferred) startMonitorThread()
+  }
   if (recentlyWokeUp) {
     if(resumeRecoveryInProgress) {
       console.log("Resume recovery is already handling unlock-screen.")

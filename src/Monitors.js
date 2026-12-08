@@ -6,6 +6,7 @@ const w32disp = require("win32-displayconfig");
 const wmibridge = require("wmi-bridge");
 const hdr = require("windows-hdr");
 const { exec } = require('child_process');
+const { createDDCHandleRecovery } = require('./ddc-recovery');
 require("os").setPriority(0, require("os").constants.priority.PRIORITY_BELOW_NORMAL)
 
 let lastDDCCIList = []
@@ -211,7 +212,7 @@ async function handleMonitorMessage(data) {
                 failed: !results
             })
         } else if (data.type === "brightness") {
-            setBrightness(data.brightness, data.id)
+            await setBrightness(data.brightness, data.id)
         }  else if (data.type === "sdr") {
             setSDRBrightness(data.brightness, data.id)
         } else if (data.type === "gamma") {
@@ -266,13 +267,14 @@ async function handleMonitorMessage(data) {
         } else if (data.type === "localization") {
             localization = data.localization
         } else if (data.type === "vcp") {
-            setVCP(data.monitor, data.code, data.value)
+            await setVCP(data.monitor, data.code, data.value)
         } else if (data.type === "flushvcp") {
             vcpCache = {}
             monitorReports = {}
             monitorReportsRaw = {}
             monitorFeatureSnapshots = {}
             invalidatedFeatureSnapshotMonitorIds.clear()
+            ddcHandleRecovery.resetCooldown()
             ddcci._clearDisplayCache()
         } else if (data.type === "wmi-bridge-ok") {
             canUseWmiBridge = data.value
@@ -1765,7 +1767,7 @@ function setSDRBrightness(brightness, id) {
     }
 }
 
-function setBrightness(brightness, id) {
+async function setBrightness(brightness, id) {
     try {
         if (id) {
             let monitor = Object.values(monitors).find(mon => mon.id?.indexOf(id) >= 0)
@@ -1773,16 +1775,16 @@ function setBrightness(brightness, id) {
                 // Check if user has set a custom brightness VCP code for this monitor
                 const hasCustomBrightnessVCP = monitor.hwid && ddcBrightnessVCPs[monitor.hwid[1]]
                 if (monitor.type == "studio-display") {
-                    setStudioDisplayBrightness(monitor.serial, brightness)
+                    await setStudioDisplayBrightness(monitor.serial, brightness)
                 } else if (monitor.type === "software") {
                     if (setSoftwareBrightness(monitor, brightness) === false) {
                         console.log(`Couldn't set software brightness for monitor ${monitor.id}`)
                         return false
                     }
                 } else if(!settings.disableHighLevel && monitor.highLevelSupported?.brightness && !hasCustomBrightnessVCP) {
-                    setHighLevelBrightness(monitor.hwid.join("#"), brightness)
+                    await setHighLevelBrightness(monitor.hwid.join("#"), brightness)
                 } else {
-                    setVCP(monitor.hwid.join("#"), monitor.brightnessType, brightness)
+                    await setVCP(monitor.hwid.join("#"), monitor.brightnessType, brightness)
                 }
                 // Update tracked brightness values
                 const brightnessRaw = monitor.type === "software"
@@ -1864,12 +1866,34 @@ async function checkIfVCPSupported(monitor, code) {
     }
 }
 
+const ddcHandleRecovery = createDDCHandleRecovery({
+    canRefresh: () => busyLevel === 0,
+    onRecover: (error, context) => {
+        console.log(`DDC/CI handle appears stale while ${context} (${classifyDDCError(error)}). Refreshing handles and retrying once.`)
+    },
+    refreshHandles: () => {
+        getDDCCI()
+        const refreshMethod = (shouldEnrichCapabilities() ? "fast" : determineDDCCIMethod())
+        withDDCSentinel("refresh", false, () =>
+            ddcci._refresh(
+                refreshMethod,
+                false,
+                !settings.disableHighLevel,
+                getDDCBlockedKeys()
+            )
+        )
+    }
+})
+
 async function checkVCP(monitor, code, skipCacheWrite = false, useCachedOnError = true) {
     const vcpString = vcpStr(code)
     if(!code || code == "0x0") return false;
     if(isDDCBlocked(monitor)) return false;
     try {
-        let result = ddcci._getVCP(monitor, parseInt(vcpString))
+        let result = ddcHandleRecovery.run(
+            () => ddcci._getVCP(monitor, parseInt(vcpString)),
+            `reading VCP code ${vcpString} for ${monitor}`
+        )
         if (code === 96) return getMonitorInputs(monitor, result[0])
         if (!skipCacheWrite) {
             if (!vcpCache[monitor]) vcpCache[monitor] = {};
@@ -1916,7 +1940,10 @@ async function setVCP(monitor, code, value) {
     if(busyLevel > 0) while(busyLevel > 0) { await wait(100) } // Wait until no longer busy
     try {
         const vcpString = vcpStr(code)
-        let result = ddcci._setVCP(monitor, code, (value * 1))
+        let result = ddcHandleRecovery.run(
+            () => ddcci._setVCP(monitor, code, (value * 1)),
+            `setting VCP code ${vcpString} for ${monitor}`
+        )
         if (vcpCache[monitor]?.["vcp_" + vcpString]) {
             vcpCache[monitor]["vcp_" + vcpString][0] = (value * 1)
         }
@@ -1937,10 +1964,13 @@ async function setVCP(monitor, code, value) {
 async function getHighLevelBrightness(monitor) {
     if(isDDCBlocked(monitor)) return false;
     try {
-        let result = ddcci._getHighLevelBrightness(monitor)
+        let result = ddcHandleRecovery.run(
+            () => ddcci._getHighLevelBrightness(monitor),
+            `reading high-level brightness for ${monitor}`
+        )
         return result
     } catch (e) {
-        console.log(e)
+        console.log(`Error reading high-level brightness for ${monitor}. Reason: ${classifyDDCError(e)}`)
         return false
     }
 }
@@ -1949,10 +1979,13 @@ async function setHighLevelBrightness(monitor, value) {
     if(isDDCBlocked(monitor)) return false;
     if(busyLevel > 0) while(busyLevel > 0) { await wait(100) } // Wait until no longer busy
     try {
-        let result = ddcci._setHighLevelBrightness(monitor, value)
+        let result = ddcHandleRecovery.run(
+            () => ddcci._setHighLevelBrightness(monitor, value),
+            `setting high-level brightness for ${monitor}`
+        )
         return result
     } catch (e) {
-        console.log(e)
+        console.log(`Error setting high-level brightness for ${monitor}. Reason: ${classifyDDCError(e)}`)
         return false
     }
 }

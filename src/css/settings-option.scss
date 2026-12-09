@@ -204,7 +204,7 @@ body[data-is-win11="true"], body[data-is-win11="false"] {
                         opacity: 0.75;
                     }
                 }
-    
+
                 .inputToggle-generic {
                     input {
                         order: 2;
@@ -362,4 +362,37 @@ body[data-is-win11="false"] {
         }
     }
 
+}
+
+.xdr-high-nits-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 1.4;
+    background: rgba(217, 130, 0, 0.14);
+    border: 1px solid rgba(217, 130, 0, 0.35);
+    color: #9a5300;
+
+    .icon {
+        font-family: "Segoe MDL2 Assets";
+        font-size: 14px;
+        line-height: 1.3;
+        flex-shrink: 0;
+    }
+
+    @media screen and (prefers-color-scheme: dark) {
+        background: rgba(255, 184, 48, 0.14);
+        border-color: rgba(255, 184, 48, 0.35);
+        color: #ffd070;
+    }
+}
+
+body[data-theme="dark"] .xdr-high-nits-warning {
+    background: rgba(255, 184, 48, 0.14);
+    border-color: rgba(255, 184, 48, 0.35);
+    color: #ffd070;
 }

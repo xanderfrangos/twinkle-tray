@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react"
 import Slider from "./Slider"
 import TranslateReact from "../TranslateReact"
-import { displayLevel } from "./utilts/monitor.util"
+import { displayLevel, getHDRSummary } from "./utilts/monitor.util"
 const { scaleVolume, unscaleVolume } = require("../volume-utils")
 const { scaleFeature, unscaleFeature } = require("../feature-utils")
 
@@ -33,6 +33,11 @@ export default function MonitorInfo(props) {
         if (monitor.gammaBrightness >= 0) setGamma(monitor.gammaBrightness)
         return () => { }
     }, [monitor.gammaBrightness])
+
+    useEffect(() => {
+        if (monitor.sdrLevel >= 0) setSDR(monitor.sdrLevel)
+        return () => { }
+    }, [monitor.sdrLevel])
 
     if (props.debug === true) {
         extraHTML.push(
@@ -126,7 +131,7 @@ export default function MonitorInfo(props) {
                 <br />{T.t("SETTINGS_MONITORS_DETAILS_BRIGHTNESS")}: <b>{(monitor.type == "none" ? T.t("GENERIC_NOT_SUPPORTED") : displayLevel(monitor.brightness))}</b>
                 <br />{T.t("SETTINGS_MONITORS_DETAILS_MAX_BRIGHTNESS")}: <b>{(monitor.type !== "ddcci" && monitor.type !== "software" ? T.t("GENERIC_NOT_SUPPORTED") : monitor.brightnessMax)}</b>
                 <br />{T.t("SETTINGS_MONITORS_DETAILS_BRIGHTNESS_NORMALIZATION")}: <b>{(monitor.type == "none" ? T.t("GENERIC_NOT_SUPPORTED") : monitor.min + " - " + monitor.max)}</b>
-                <br />{T.t("SETTINGS_MONITORS_DETAILS_HDR")}: <b>{(monitor.hdr == "active" ? T.t("GENERIC_ACTIVE") : monitor.hdr == "supported" ? T.t("GENERIC_SUPPORTED") : T.t("GENERIC_UNSUPPORTED"))}</b>
+                <br />{T.t("SETTINGS_MONITORS_DETAILS_HDR")}: <b>{getHDRSummary(monitor, T)}</b>
             </p>
             {extraHTML}
         </div>

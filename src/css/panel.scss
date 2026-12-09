@@ -331,7 +331,8 @@ body[data-is-win11="false"] #root {
 
         }
 
-        .monitor-item .name-row .title {
+        .monitor-item .name-row .title,
+        .monitor-item .name-row .xdr-badge {
             display: none;
             position: absolute;
             top: 108px;
@@ -626,6 +627,23 @@ body[data-is-win11="true"] {
                     }
                 }
             }
+
+            &.hdr-only-sdr .feature-row.feature-sdr {
+                display: flex;
+                height: 28px;
+                margin: 0;
+                padding: 0;
+
+                .feature-icon {
+                    padding: 0;
+                    width: 26px;
+                    justify-content: flex-start;
+                    .text {
+                        font-size: 10px;
+                        padding-right: 0;
+                    }
+                }
+            }
         }
 
         .monitor-item {
@@ -644,7 +662,7 @@ body[data-is-win11="true"] {
 
             .name-row {
                 width: 26px;
-                .title, .feature-power-icon {
+                .title, .feature-power-icon, .xdr-badge {
                     display: none;
                 }
             }

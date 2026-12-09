@@ -8,6 +8,7 @@ class WindowsAmbientLightSensor {
     this.monitors = null;
     this.sendToAllWindows = null;
     this.updateBrightnessThrottle = null;
+    this.getAppSettings = null;
     this.interval = null;
     this.sensorsAvailable = [];
     this.currentLux = null;
@@ -19,6 +20,10 @@ class WindowsAmbientLightSensor {
     this.monitors = monitors;
     this.sendToAllWindows = sendToAllWindows;
     this.updateBrightnessThrottle = updateBrightnessThrottle;
+  }
+
+  setAppSettingsGetter(getterFn) {
+    this.getAppSettings = typeof getterFn === 'function' ? getterFn : null;
   }
 
   async reconnect() {
@@ -106,7 +111,8 @@ class WindowsAmbientLightSensor {
       this.currentLux,
       this.monitors,
       this.settings.monitorSettings,
-      this.updateBrightnessThrottle
+      this.updateBrightnessThrottle,
+      this.getAppSettings ? this.getAppSettings() : null
     );
   }
 }

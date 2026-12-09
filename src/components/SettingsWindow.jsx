@@ -18,8 +18,15 @@ import MonitorInfo from "./MonitorInfo"
 import MonitorFeatures from "./MonitorFeatures"
 import { SettingsOption, SettingsChild } from "./SettingsOption";
 import SafeRender from "./SafeRender";
-import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
+import { getMonitorName, isAdjustableDisplay, displayLevel, getHDRSummary } from './utilts/monitor.util';
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
+const {
+    XDR_CONFIG_MIN_NITS,
+    XDR_CONFIG_MAX_NITS,
+    XDR_RECOMMENDED_MAX_NITS,
+    XDR_DEFAULT_MAX_NITS,
+    clampXdrMaxNits
+} = require("../xdr-utils");
 
 import DefaultIcon from "../assets/tray-icons/dark/icon@4x.png"
 import MDL2Icon from "../assets/tray-icons/dark/mdl2@4x.png"
@@ -124,6 +131,7 @@ export default class SettingsWindow extends PureComponent {
         this.state = {
             rawSettings: {},
             breakpointDrafts: {},
+            xdrMaxNitsDrafts: {},
             activePage: "general",
             theme: 'default',
             openAtLogin: false,
@@ -878,7 +886,7 @@ export default class SettingsWindow extends PureComponent {
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_BRIGHTNESS")}: <b>{(monitor.type == "none" ? T.t("GENERIC_NOT_SUPPORTED") : brightness)}</b>
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_MAX_BRIGHTNESS")}: <b>{(monitor.type !== "ddcci" && monitor.type !== "software" ? T.t("GENERIC_NOT_SUPPORTED") : brightnessMax)}</b>
                             <br />{T.t("SETTINGS_MONITORS_DETAILS_BRIGHTNESS_NORMALIZATION")}: <b>{(monitor.type == "none" ? T.t("GENERIC_NOT_SUPPORTED") : monitor.min + " - " + monitor.max)}</b>
-                            <br />{T.t("SETTINGS_MONITORS_DETAILS_HDR")}: <b>{(monitor.hdr == "active" ? T.t("GENERIC_ACTIVE") : monitor.hdr == "supported" ? T.t("GENERIC_SUPPORTED") : T.t("GENERIC_UNSUPPORTED"))}</b>
+                            <br />{T.t("SETTINGS_MONITORS_DETAILS_HDR")}: <b>{getHDRSummary(monitor, T)}</b>
                         </p>
                     </div>
                 )
@@ -1011,16 +1019,21 @@ export default class SettingsWindow extends PureComponent {
     }
 
     getSDRMonitorsSettings = () => {
-                try {
+        try {
             if (this.state.monitors == undefined || Object.keys(this.state.monitors).length == 0) {
                 return (<SettingsChild title={T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")} />)
             } else {
                 return Object.values(this.state.monitors).map((monitor, index) => {
+                    const enabled = (this.state.rawSettings?.sdrAsMainSliderDisplays?.[monitor.key] ? true : false)
+                    const isAppleProXDR = monitor.type === "studio-display" || String(monitor?.hwid?.[1] || "").toUpperCase() === "APPAE2D"
+                    const recommendHint = (isAppleProXDR && monitor.hdr === "active" && !enabled)
+                        ? T.t("SETTINGS_MONITORS_SDR_RECOMMEND_XDR")
+                        : undefined
 
                     return (
-                        <SettingsChild key={monitor.key} icon="E7F4" title={getMonitorName(monitor, this.state.names)} input={
+                        <SettingsChild key={monitor.key} icon="E7F4" title={getMonitorName(monitor, this.state.names)} description={recommendHint} input={
                             <div className="inputToggle-generic">
-                                <input onChange={(e) => { this.setSDRMonitor(e.target.checked, monitor) }} checked={(this.state.rawSettings?.sdrAsMainSliderDisplays?.[monitor.key] ? true : false)} data-checked={(this.state.rawSettings?.sdrAsMainSliderDisplays?.[monitor.key] ? true : false)} type="checkbox" />
+                                <input onChange={(e) => { this.setSDRMonitor(e.target.checked, monitor) }} checked={enabled} data-checked={enabled} type="checkbox" />
                             </div>
                         } />
                     )
@@ -1030,6 +1043,94 @@ export default class SettingsWindow extends PureComponent {
         } catch (e) {
             console.log(e)
         }
+    }
+
+    getXDRMonitorNotice = (monitor) => {
+        if (monitor?.xdrBoostSupported === false) {
+            return T.t("SETTINGS_MONITORS_XDR_UNSUPPORTED")
+        }
+        if (monitor?.hdr !== "active") {
+            return T.t("SETTINGS_MONITORS_XDR_HDR_REQUIRED")
+        }
+        if (monitor?.hdrMaxLuminance > 0) {
+            return T.t("SETTINGS_MONITORS_XDR_PEAK_HINT", Math.round(monitor.hdrMaxLuminance))
+        }
+        return undefined
+    }
+
+    getXDRMaxNits = (monitor) => {
+        const val = this.state.rawSettings?.xdrBrightnessMaxNits?.[monitor.key]
+        return (val === undefined ? XDR_DEFAULT_MAX_NITS : clampXdrMaxNits(val))
+    }
+
+    getXDRMonitorsSettings = () => {
+        try {
+            if (this.state.monitors == undefined || Object.keys(this.state.monitors).length == 0) {
+                return (<SettingsChild title={T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")} />)
+            } else {
+                return Object.values(this.state.monitors).map((monitor) => {
+                    const enabled = (this.state.rawSettings?.xdrBrightnessDisplays?.[monitor.key] ? true : false)
+                    const draftRaw = this.state.xdrMaxNitsDrafts[monitor.key]
+                    const savedMaxNits = this.getXDRMaxNits(monitor)
+                    const draftParsed = draftRaw !== undefined ? parseInt(draftRaw, 10) : NaN
+                    const effectiveMaxNits = Number.isFinite(draftParsed) ? draftParsed : savedMaxNits
+                    const showHighNitsWarning = enabled && effectiveMaxNits > XDR_RECOMMENDED_MAX_NITS
+
+                    return (
+                        <SettingsChild
+                            key={monitor.key}
+                            className="breakpoint-child"
+                            icon="E7F4"
+                            title={getMonitorName(monitor, this.state.names)}
+                            description={this.getXDRMonitorNotice(monitor)}
+                            content={showHighNitsWarning ? (
+                                <div className="xdr-high-nits-warning" role="alert">
+                                    <span className="icon">&#xE7BA;</span>
+                                    <span>{T.t("SETTINGS_MONITORS_XDR_HIGH_NITS_WARNING", XDR_RECOMMENDED_MAX_NITS)}</span>
+                                </div>
+                            ) : null}
+                            input={
+                                <>
+                                    <div className="breakpoint-field" data-enabled={enabled} title={T.t("SETTINGS_MONITORS_XDR_MAX_NITS")}>
+                                        <input type="number" min={XDR_CONFIG_MIN_NITS} max={XDR_CONFIG_MAX_NITS} step={10} disabled={!enabled} value={draftRaw ?? savedMaxNits} onChange={(e) => { this.setXDRMaxNitsDraft(e.target.value, monitor) }} onBlur={(e) => { this.setXDRMaxNits(e.target.value, monitor) }} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur() }} />
+                                        <div className="suffix">nits</div>
+                                    </div>
+                                    <div className="inputToggle-generic">
+                                        <input onChange={(e) => { this.setXDRMonitor(e.target.checked, monitor) }} checked={enabled} data-checked={enabled} type="checkbox" />
+                                    </div>
+                                </>
+                            }
+                        />
+                    )
+                })
+            }
+        } catch (e) {
+            console.log(e)
+        }
+    }
+
+    setXDRMonitor = (value, monitor) => {
+        const xdrBrightnessDisplays = Object.assign({}, this.state.rawSettings?.xdrBrightnessDisplays)
+        xdrBrightnessDisplays[monitor.key] = value
+        this.setSetting("xdrBrightnessDisplays", xdrBrightnessDisplays)
+    }
+
+    setXDRMaxNitsDraft = (value, monitor) => {
+        this.setState({ xdrMaxNitsDrafts: { ...this.state.xdrMaxNitsDrafts, [monitor.key]: value } })
+    }
+
+    setXDRMaxNits = (value, monitor) => {
+        const xdrMaxNitsDrafts = { ...this.state.xdrMaxNitsDrafts }
+        delete xdrMaxNitsDrafts[monitor.key]
+        this.setState({ xdrMaxNitsDrafts })
+
+        const parsed = parseInt(value)
+        const maxNits = clampXdrMaxNits(parsed > 0 ? parsed : XDR_DEFAULT_MAX_NITS)
+        if (maxNits === this.getXDRMaxNits(monitor)) return
+
+        const xdrBrightnessMaxNits = Object.assign({}, this.state.rawSettings?.xdrBrightnessMaxNits)
+        xdrBrightnessMaxNits[monitor.key] = maxNits
+        this.setSetting("xdrBrightnessMaxNits", xdrBrightnessMaxNits)
     }
 
     setHDRMonitor = (value, monitor) => {
@@ -1565,6 +1666,9 @@ export default class SettingsWindow extends PureComponent {
                                     </SettingsOption>
                                     <SettingsOption title={T.t("SETTINGS_MONITORS_SDR_SLIDER_TITLE")} description={T.t("SETTINGS_MONITORS_SDR_SLIDER_DESCRIPTION")} expandable={true}>
                                         {this.getSDRMonitorsSettings()}
+                                    </SettingsOption>
+                                    <SettingsOption title={T.t("SETTINGS_MONITORS_XDR_TITLE")} description={T.t("SETTINGS_MONITORS_XDR_DESCRIPTION")} expandable={true}>
+                                        {this.getXDRMonitorsSettings()}
                                     </SettingsOption>
                                 </div>
 

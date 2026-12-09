@@ -22,8 +22,23 @@ export function usesGammaSlider(monitor) {
     return (monitor?.gammaBrightness >= 0)
 }
 
+// Per-display opt-in: the primary slider drives Windows HDR SDR/XDR brightness
+// instead of the hardware brightness control.
+export function usesSdrAsMainSlider(monitor) {
+    return Boolean(monitor?.hdr === "active" && window.settings?.sdrAsMainSliderDisplays?.[monitor?.key])
+}
+
 // Displays without a detected brightness control are typed "none", but the
-// gamma slider still gives them a primary slider.
+// gamma slider or HDR SDR-as-primary slider still gives them a primary slider.
 export function isAdjustableDisplay(monitor) {
-    return (monitor?.type !== "none" || usesGammaSlider(monitor))
+    return (monitor?.type !== "none" || usesGammaSlider(monitor) || usesSdrAsMainSlider(monitor))
+}
+
+export function getHDRSummary(monitor, T) {
+    const base = (monitor?.hdr == "active" ? T.t("GENERIC_ACTIVE") : monitor?.hdr == "supported" ? T.t("GENERIC_SUPPORTED") : T.t("GENERIC_UNSUPPORTED"))
+    if (monitor?.hdr !== "active") return base
+    const details = []
+    if (monitor.hdrMaxLuminance > 0) details.push(`${Math.round(monitor.hdrMaxLuminance)} nits peak`)
+    if (monitor.sdrNits > 0) details.push(`${Math.round(monitor.sdrNits)} nits current`)
+    return details.length > 0 ? `${base} (${details.join(" · ")})` : base
 }

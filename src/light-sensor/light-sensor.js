@@ -123,6 +123,13 @@ class LightSensor {
         }
     }
 
+    setAppSettingsGetter(getterFn) {
+        for (const sensor of Object.values(this.sensors)) {
+            if (typeof sensor.setAppSettingsGetter === 'function') {
+                sensor.setAppSettingsGetter(getterFn);
+            }
+        }
+    }
     /**
      * @param {{ enabled?: boolean; active: 'fake' | 'yocto' | 'windows'; sensors?: { yocto: { hubUrl: string; }; fake: { overriddenLux: number; }; windows: {}; }; monitorSettings?: {}; } | undefined} settings
      * @param {{}} monitors
@@ -130,8 +137,11 @@ class LightSensor {
      * @param {(id: any, level: any, useCap?: boolean, sendUpdate?: boolean, vcp?: string) => boolean} updateBrightnessThrottle
      * @param {(newSettings?: {}, processAfter?: boolean, sendUpdate?: boolean) => void} writeSettings
      */
-    async start(settings, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings) {
+    async start(settings, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings, getAppSettings = null) {
         settings = this._healSettings(settings, writeSettings);
+        if (typeof getAppSettings === 'function') {
+            this.setAppSettingsGetter(getAppSettings);
+        }
         for (const sensor of Object.values(this.sensors)) {
             sensor.initialize(settings, monitors, sendToAllWindows, updateBrightnessThrottle);
         }

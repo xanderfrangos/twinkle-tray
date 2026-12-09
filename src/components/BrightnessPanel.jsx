@@ -5,6 +5,13 @@ import HDRSliders from "./HDRSliders";
 import TranslateReact from "../TranslateReact"
 import getMonitorName from "../utils/BrightnessPanel/getMonitorName";
 import { usesGammaSlider, isAdjustableDisplay } from "./utilts/monitor.util";
+const {
+  XDR_SDR_MAX_NITS,
+  XDR_SDR_BREAKPOINT_PERCENT,
+  getXdrMaxNitsForMonitor,
+  isXdrEnabledForMonitor,
+  sdrLevelToNits
+} = require("../xdr-utils");
 
 const BrightnessPanel = memo(function BrightnessPanel() {
 
@@ -353,35 +360,61 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
               // Check if it's an HDR display and only supports SDR brightness adjustment.
               const isHDROnlySDR = (monitor.hdr === "active" || monitor.hdr === "supported") && monitor.type === "none" && !usesGammaSlider(monitor);
+              const xdrEnabled = isXdrEnabledForMonitor(monitor, window.settings)
+              const xdrOnMainSlider = xdrEnabled && Boolean(window.settings?.sdrAsMainSliderDisplays?.[monitor.key])
+              const xdrMaxNits = getXdrMaxNitsForMonitor(monitor, window.settings)
+              const liveSdrLevel = (xdrOnMainSlider ? monitor.brightness : monitor.sdrLevel)
+              const liveNits = Math.round(sdrLevelToNits(liveSdrLevel, xdrEnabled, xdrMaxNits))
+              const xdrActive = xdrEnabled && liveNits > XDR_SDR_MAX_NITS
+              const showXdrBadge = () => {
+                if (!xdrEnabled) return null
+                return (
+                  <span className="xdr-badge" data-active={xdrActive ? "true" : "false"}>
+                    {xdrActive ? `XDR · ${liveNits} nits` : `${liveNits} nits`}
+                  </span>
+                )
+              }
               
+              const handleSDRChange = (monitorKey, val) => {
+                setState(prev => {
+                  const nextMonitors = { ...prev.monitors }
+                  if (nextMonitors[monitorKey]) {
+                    nextMonitors[monitorKey] = { ...nextMonitors[monitorKey], sdrLevel: val }
+                  }
+                  return { ...prev, monitors: nextMonitors }
+                })
+              }
+
               if (!useFeatures || !hasFeatures) {
                 // For HDR displays that only support SDR, the HDR slider is displayed directly instead of the regular brightness slider.
                 if (isHDROnlySDR) {
                   return (
-                    <div className="monitor-sliders extended" key={monitor.key}>
+                    <div className="monitor-sliders extended hdr-only-sdr" key={monitor.key}>
                       <div className="monitor-item" style={{ height: "auto", paddingBottom: "18px" }}>
                         <div className="name-row">
                           <div className="icon"><span>&#xE7F4;</span></div>
                           <div className="title">{getMonitorName(monitor, state.names)}</div>
+                          {showXdrBadge()}
                           { showPowerButton() }
                         </div>
                       </div>
-                      <HDRSliders monitor={monitor} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                      <HDRSliders monitor={monitor} onSDRChange={handleSDRChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
                     </div>
                   )
                 }
                 return (
                   <div className="monitor-sliders" key={monitor.key}>
-                    <Slider name={getMonitorName(monitor, state.names)} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} afterName={showPowerButton()} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                    <Slider name={getMonitorName(monitor, state.names)} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} xdrEnabled={xdrOnMainSlider} xdrActive={xdrOnMainSlider && xdrActive} xdrBreakpoint={XDR_SDR_BREAKPOINT_PERCENT} afterName={<>{showXdrBadge()}{showPowerButton()}</>} scrollAmount={window.settings?.scrollFlyoutAmount} />
                   </div>
                 )
               } else {
                 return (
-                  <div className="monitor-sliders extended" key={monitor.key}>
+                  <div className={`monitor-sliders extended${isHDROnlySDR ? " hdr-only-sdr" : ""}`} key={monitor.key}>
                     <div className="monitor-item" style={{ height: "auto", paddingBottom: "18px" }}>
                       <div className="name-row">
                         <div className="icon">{(monitor.type == "wmi" ? <span>&#xE770;</span> : <span>&#xE7F4;</span>)}</div>
                         <div className="title">{getMonitorName(monitor, state.names)}</div>
+                        {showXdrBadge()}
                         {showPowerButton()}
                       </div>
                     </div>
@@ -389,11 +422,11 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                     { !isHDROnlySDR && (
                       <div className="feature-row feature-brightness">
                         <div className="feature-icon"><span className="icon vfix">&#xE706;</span></div>
-                        <Slider id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                        <Slider id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} xdrEnabled={xdrOnMainSlider} xdrActive={xdrOnMainSlider && xdrActive} xdrBreakpoint={XDR_SDR_BREAKPOINT_PERCENT} scrollAmount={window.settings?.scrollFlyoutAmount} />
                       </div>
                     )}
                     <DDCCISliders monitor={monitor} monitorFeatures={monitorFeatures} scrollAmount={window.settings?.scrollFlyoutAmount} />
-                    {showHDRSliders ? <HDRSliders monitor={monitor} scrollAmount={window.settings?.scrollFlyoutAmount} /> : null}
+                    {(showHDRSliders || isHDROnlySDR) ? <HDRSliders monitor={monitor} onSDRChange={handleSDRChange} scrollAmount={window.settings?.scrollFlyoutAmount} /> : null}
                   </div>
                 )
               }

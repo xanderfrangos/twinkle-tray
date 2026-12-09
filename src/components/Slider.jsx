@@ -79,13 +79,18 @@ export default class Slider extends Component {
         const min = (this.props.min || 0) * 1
         const max = (this.props.max || 100) * 1
         const level = this.cap(this.props.level)
+        const xdrEnabled = Boolean(this.props.xdrEnabled)
+        const xdrActive = Boolean(this.props.xdrActive)
+        const xdrBreakpoint = Number.isFinite(this.props.xdrBreakpoint) ? this.props.xdrBreakpoint : 60
+        const notchPercent = Math.min(100, Math.max(0, ((xdrBreakpoint - min) / (max - min)) * 100))
         return (
             <div className="monitor-item" onWheel={this.handleWheel}>
                 {this.getName()}
-                <div className="input--range" data-height={this.props.height}>
+                <div className="input--range" data-height={this.props.height} data-xdr-enabled={xdrEnabled ? "true" : undefined} data-xdr-active={xdrActive ? "true" : undefined}>
                     <div className="rangeGroup">
                         <input type="range" min={min} max={max} value={level} data-percent={displayLevel(level) + "%"} onChange={this.handleChange} className="range" />
                         <div className="progress" style={this.progressStyle()}></div>
+                        {xdrEnabled ? <div className="xdr-notch" style={{ left: notchPercent + "%" }} title="480 nits (Standard HDR / XDR Boost boundary)"></div> : null}
                     </div>
                     <input type="number" min={min} max={max} value={displayLevel(level)} onChange={this.handleChange} className="val" />
                 </div>

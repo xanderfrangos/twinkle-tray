@@ -77,6 +77,15 @@ let updateKnownDisplaysTimeout
 
 const monitorRules = require('./monitor-rules.json')
 const knownDDCBrightnessVCPs = monitorRules?.ddcBrightnessCodes
+const {
+  XDR_SDR_MAX_NITS,
+  XDR_SDR_BREAKPOINT_PERCENT,
+  XDR_RECOMMENDED_MAX_NITS,
+  getXdrMaxNitsForMonitor,
+  isXdrEnabledForMonitor,
+  sdrLevelToNits,
+  nitsToSdrLevel
+} = require('./xdr-utils')
 
 const { fork, exec } = require('child_process');
 const { VerticalRefreshRateContext, addDisplayChangeListener } = require("win32-displayconfig");
@@ -304,9 +313,63 @@ let monitorsThreadFailedResetTimer = false
 let monitorThreadRecoveryPromise = false
 let monitorInventoryRecoveryTimer = false
 let isAppQuitting = false
+let xdrQuitResetInProgress = false
+let xdrQuitResetDone = false
 let ddcSafetyRetryPromise = false
 
-app.on('before-quit', () => {
+function hasActiveXdrBoost() {
+  if (!monitors) return false
+  for (const key in monitors) {
+    const mon = monitors[key]
+    if (mon?.hdr === "active" && Number(mon?.sdrNits) > XDR_SDR_MAX_NITS) {
+      return true
+    }
+  }
+  return false
+}
+
+function requestSafeXdrReset(timeoutMs = 7500) {
+  if (!monitorsThreadReal?.connected || !hasActiveXdrBoost()) {
+    return Promise.resolve()
+  }
+  const requestId = uuid()
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      monitorsEventEmitter.off("xdrResetDone", onDone)
+      resolve()
+    }
+    const onDone = (data) => {
+      if (data?.requestId === requestId) finish()
+    }
+    const timer = setTimeout(finish, timeoutMs)
+    monitorsEventEmitter.on("xdrResetDone", onDone)
+    try {
+      monitorsThread.send({ type: "resetXdrSafe", requestId })
+    } catch (e) {
+      finish()
+    }
+  })
+}
+
+app.on('before-quit', (event) => {
+  if (!xdrQuitResetDone && hasActiveXdrBoost() && monitorsThreadReal?.connected) {
+    event.preventDefault()
+    if (!xdrQuitResetInProgress) {
+      xdrQuitResetInProgress = true
+      console.log("XDR boost active on quit — slewing down safely to 480 nits before exit...")
+      requestSafeXdrReset(7500).then(() => {
+        xdrQuitResetDone = true
+        xdrQuitResetInProgress = false
+        app.quit()
+      })
+    }
+    return
+  }
+
   isAppQuitting = true
   if (monitorInventoryRecoveryTimer) {
     clearTimeout(monitorInventoryRecoveryTimer)
@@ -938,6 +1001,8 @@ const defaultSettings = {
   extendMinimumBreakpoints: {},
   sdrAsMainSliderDisplays: {},
   sdrAsMainSlider: false,
+  xdrBrightnessDisplays: {},
+  xdrBrightnessMaxNits: {},
   checkForUpdates: !isDev,
   dismissedUpdate: '',
   language: "system",
@@ -1440,6 +1505,23 @@ function processSettings(newSettings = {}, sendUpdate = true) {
     }
     lastGammaOptIns = getGammaOptIns()
 
+    if (newSettings.xdrBrightnessDisplays !== undefined
+      || newSettings.xdrBrightnessMaxNits !== undefined) {
+      for (const key in monitors) {
+        const monitor = monitors[key]
+        if (!monitor || monitor.hdr !== "active" || !Number.isFinite(monitor.sdrNits)) continue
+        const xdrEnabled = isXdrEnabledForMonitor(monitor, settings)
+        const maxNits = getXdrMaxNitsForMonitor(monitor, settings)
+        const cappedNits = Math.min(xdrEnabled ? maxNits : XDR_SDR_MAX_NITS, monitor.sdrNits)
+        monitor.sdrNits = cappedNits
+        monitor.sdrLevel = nitsToSdrLevel(cappedNits, xdrEnabled, maxNits)
+        if (settings.sdrAsMainSliderDisplays?.[monitor.key]) {
+          monitor.brightness = monitor.sdrLevel
+        }
+      }
+      sendToAllWindows('monitors-updated', monitors)
+    }
+
     if (settings.profiles) {
       rebuildTray = true
       if(settings.profiles?.length > 0) {
@@ -1508,6 +1590,11 @@ function usesGammaSlider(monitor) {
   if (!settings.gammaAsMainSliderDisplays?.[monitor?.key]) return false
   if (!canUseGammaRamp(monitor)) return false
   return (monitor?.gammaBrightness >= 0)
+}
+
+// Per-display opt-in: the primary slider drives Windows HDR SDR/XDR brightness.
+function usesSdrAsMainSlider(monitor) {
+  return Boolean(monitor?.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor?.key])
 }
 
 // The gamma slider spans the ramp's usable range. It's mapped here, after the
@@ -1779,19 +1866,20 @@ function getKnownDisplays(useCurrentMonitors) {
 }
 
 // Look up all known displays and re-apply last brightness
-function setKnownBrightness(useCurrentMonitors = false, useTransition = false, transitionSpeed = 1) {
+// capXdrMode: false (no cap), true/"sdr" (cap to 480 nits), "recommended" (cap to 750 nits)
+function setKnownBrightness(useCurrentMonitors = false, useTransition = false, transitionSpeed = 1, capXdrMode = false) {
 
   console.log(`\x1b[36mSetting brightness for known displays\x1b[0m`, useCurrentMonitors, useTransition, transitionSpeed)
 
   const known = getKnownDisplays(useCurrentMonitors)
-  applyProfile(known, useTransition, transitionSpeed)
+  applyProfile(known, useTransition, transitionSpeed, false, capXdrMode)
 
   // Brightness alone won't restore a ramp that an event cleared, since the
   // tracked level still matches what we last set.
   reapplyGammaRamps()
 }
 
-function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, skipBadDisplays = false) {
+function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, skipBadDisplays = false, capXdrMode = false) {
 
   applyOrder(profile)
   applyRemaps(profile)
@@ -1815,10 +1903,20 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
         if(shouldSkipDisplay(monitor)) continue;
 
         // Apply brightness to valid display types
-        if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)) {
+        if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor) || usesSdrAsMainSlider(monitor)) {
           // Replace DDC/CI brightness with SDR
           if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
-            monitor.brightness = monitor.sdrLevel
+            let targetSdrLevel = monitor.sdrLevel
+            if (capXdrMode && isXdrEnabledForMonitor(monitor, settings) && Number.isFinite(targetSdrLevel)) {
+              if (capXdrMode === "recommended") {
+                const maxNits = getXdrMaxNitsForMonitor(monitor, settings)
+                const safeLevel = nitsToSdrLevel(Math.min(maxNits, XDR_RECOMMENDED_MAX_NITS), true, maxNits)
+                targetSdrLevel = Math.min(targetSdrLevel, safeLevel)
+              } else {
+                targetSdrLevel = Math.min(targetSdrLevel, XDR_SDR_BREAKPOINT_PERCENT)
+              }
+            }
+            monitor.brightness = targetSdrLevel
           }
           updateBrightness(monitor.id, monitor.brightness)
         }
@@ -2070,7 +2168,7 @@ async function hotkeyOverlayShow() {
   panelState = "overlay"
   let monitorCount = 0
   Object.values(monitors).forEach((monitor) => {
-    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
+    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor) || monitor.hdr === "active") && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
   })
 
   if (monitorCount && settings.linkedLevelsActive) {
@@ -2906,7 +3004,7 @@ function settleBrightnessReading(monitor, current, readStartedAt) {
   }
 
   if (keepCurrent) {
-    for (const field of ["brightness", "brightnessRaw", "gammaBrightness", "sdrLevel"]) {
+    for (const field of ["brightness", "brightnessRaw", "gammaBrightness", "sdrLevel", "sdrNits"]) {
       if (current[field] !== undefined) monitor[field] = current[field]
     }
   }
@@ -2934,7 +3032,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
     if (!known) continue
     const reading = Object.assign({}, monitor, known)
     settleBrightnessReading(reading, monitor, readStartedAt)
-    for (const field of ["brightness", "brightnessRaw", "brightnessMax", "gammaBrightness", "sdrLevel", "hdr"]) {
+    for (const field of ["brightness", "brightnessRaw", "brightnessMax", "gammaBrightness", "sdrLevel", "sdrNits", "hdr", "hdrMaxLuminance", "hdrMaxFullFrameLuminance", "xdrBoostSupported"]) {
       if (reading[field] !== undefined) monitor[field] = reading[field]
     }
     // Feature values, when the read included them
@@ -3357,8 +3455,8 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
 
     // Feature VCPs need the enriched monitor map. A Fast-only result can be
     // used for brightness, but queue feature work until it is safe to run.
-    if ((monitor.featuresPending || monitor.featuresRefreshing) && vcp !== "gamma"
-      && ((vcp !== "brightness" && vcp !== "sdr") || monitor.type === "none")) {
+    if ((monitor.featuresPending || monitor.featuresRefreshing) && vcp !== "gamma" && vcp !== "sdr"
+      && (vcp !== "brightness" || monitor.type === "none")) {
       deferFeatureUpdate(monitor, newLevel, useCap, vcpValue, clearTransition, raw)
       return true
     }
@@ -3407,6 +3505,9 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
         id: monitor.id
       })
       monitor.sdrLevel = level
+      const xdrEnabled = isXdrEnabledForMonitor(monitor, settings)
+      const xdrMaxNits = getXdrMaxNitsForMonitor(monitor, settings)
+      monitor.sdrNits = Math.round(sdrLevelToNits(level, xdrEnabled, xdrMaxNits))
       if(settings.sdrAsMainSliderDisplays?.[monitor.key]) {
         monitor.brightness = level
         monitor.brightnessRaw = normalized
@@ -3529,7 +3630,7 @@ function updateAllBrightness(brightness, mode = "offset") {
   // Update internal brightness values
   for (let key in monitors) {
     const monitor = monitors[key]
-    if (monitor.type !== "none" || usesGammaSlider(monitor)) {
+    if (monitor.type !== "none" || usesGammaSlider(monitor) || usesSdrAsMainSlider(monitor)) {
 
       // Replace DDC/CI brightness with SDR
       if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
@@ -4714,7 +4815,7 @@ app.on("ready", async () => {
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
 
-    if (settings.brightnessAtStartup) setKnownBrightness();
+    if (settings.brightnessAtStartup) setKnownBrightness(false, false, 1, "sdr");
     if (settings.checkTimeAtStartup) {
       lastTimeEvent = false;
       setTimeout(() => handleBackgroundUpdate(true), 3500)
@@ -5460,7 +5561,7 @@ function addEventListeners() {
   // Disable mouse events at startup
   pauseMouseEvents(true)
 
-  lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings);
+  lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings, () => settings);
 }
 
 let handleAccentChangeTimeout = false
@@ -5501,6 +5602,10 @@ function handleMonitorChange(t, e, d) {
 
   console.log("Hardware change detected.")
 
+  // Clear stale XDR slew tracking immediately so a reconnecting display
+  // never jumps from a pre-disconnect boosted nit level.
+  monitorsThread.sendNow({ type: "clearXdrState" })
+
   const block = blockBadDisplays("handleMonitorChange")
 
   // Defer actions for a moment just in case of repeat events
@@ -5517,9 +5622,9 @@ function handleMonitorChange(t, e, d) {
     // This prevents overwriting brightness that was manually set before shutdown
     if (!settings.disableAutoApply) {
       if (isStartupGracePeriod) {
-        setKnownBrightness(true); // useCurrentMonitors = true to preserve current brightness
+        setKnownBrightness(true, false, 1, true); // useCurrentMonitors = true, cap XDR to safe 480 nits
       } else {
-        setKnownBrightness();
+        setKnownBrightness(false, false, 1, true); // cap XDR to safe 480 nits on hardware reconnect
       }
     }
     handleBackgroundUpdate(true) // Apply Time Of Day Adjustments
@@ -5605,7 +5710,7 @@ powerMonitor.on("resume", async () => {
     await refreshMonitors(true, true, true, hasEnabledLinkedFeatures())
 
     if (!settings.disableAutoRefresh) {
-      if (!settings.disableAutoApply && !hasRecentlyInteracted) setKnownBrightness();
+      if (!settings.disableAutoApply && !hasRecentlyInteracted) setKnownBrightness(false, false, 1, "sdr");
       if(settings.recreateTray) recreateTray();
       if(settings.recreateFlyout && !panelSize.visible) restartPanel();
 
@@ -5657,9 +5762,9 @@ function handleMetricsChange(type) {
     // This prevents overwriting brightness that was manually set before shutdown
     if (!settings.disableAutoApply && !hasRecentlyInteracted) {
       if (isStartupGracePeriod) {
-        setKnownBrightness(true); // useCurrentMonitors = true to preserve current brightness
+        setKnownBrightness(true, false, 1, "recommended"); // useCurrentMonitors = true, never auto-push > 750 nits
       } else {
-        setKnownBrightness();
+        setKnownBrightness(false, false, 1, "recommended"); // preserve <= 750 nits, never auto-re-push > 750 nits
       }
     }
     handleBackgroundUpdate(true) // Apply Time Of Day Adjustments
@@ -5675,6 +5780,9 @@ function handleMetricsChange(type) {
 
 powerMonitor.on("suspend", () => {
   console.log("Event: suspend")
+  if (hasActiveXdrBoost()) {
+    requestSafeXdrReset(3000)
+  }
   recentlyWokeUp = true
   resumeRecoveryHandled = false
   if(recentlyWokeUpTimeout) {
@@ -5684,6 +5792,22 @@ powerMonitor.on("suspend", () => {
 })
 powerMonitor.on("lock-screen", () => {
   console.log("Event: lock-screen");
+  if (hasActiveXdrBoost()) {
+    requestSafeXdrReset(7500)
+    for (const key in monitors) {
+      const mon = monitors[key]
+      if (mon?.hdr === "active" && Number(mon?.sdrNits) > XDR_SDR_MAX_NITS) {
+        const xdrEnabled = isXdrEnabledForMonitor(mon, settings)
+        const maxNits = getXdrMaxNitsForMonitor(mon, settings)
+        mon.sdrNits = XDR_SDR_MAX_NITS
+        mon.sdrLevel = nitsToSdrLevel(XDR_SDR_MAX_NITS, xdrEnabled, maxNits)
+        if (settings.sdrAsMainSliderDisplays?.[mon.key]) {
+          mon.brightness = mon.sdrLevel
+        }
+      }
+    }
+    sendToAllWindows('monitors-updated', monitors)
+  }
   if (settings.disableOnLockScreen) {
     recentlyWokeUp = true
     resumeRecoveryHandled = false

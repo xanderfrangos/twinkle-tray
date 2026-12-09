@@ -2,9 +2,12 @@
 
 #include <napi.h>
 #include <windows.h>
+#include <dxgi1_6.h>
 #include <stdio.h>
 #include <math.h>
+#include <cmath>
 #include <map>
+#include <string>
 #include <vector>
 
 enum DISPLAYCONFIG_DEVICE_INFO_TYPE_INTERNAL {
@@ -54,6 +57,110 @@ typedef struct _DISPLAYCONFIG_SET_SDR_WHITE_LEVEL {
     unsigned char finalValue;
 } _DISPLAYCONFIG_SET_SDR_WHITE_LEVEL;
 
+// Undocumented DWM export (dwmapi.dll ordinal #171) used to adjust the
+// per-monitor SDR-to-HDR boost multiplier beyond Windows' 480-nit kernel
+// clamp on DISPLAYCONFIG_DEVICE_INFO_SET_SDR_WHITE_LEVEL.
+typedef HRESULT (WINAPI *PFN_DwmpSDRToHDRBoost)(HMONITOR hMonitor, double brightness);
+typedef HRESULT (WINAPI *PFN_CreateDXGIFactory1)(REFIID riid, void** ppFactory);
+
+static PFN_DwmpSDRToHDRBoost getDwmpSDRToHDRBoost() {
+    static bool initialized = false;
+    static PFN_DwmpSDRToHDRBoost fn = nullptr;
+    if (!initialized) {
+        initialized = true;
+        HMODULE hDwm = LoadLibraryW(L"dwmapi.dll");
+        if (hDwm) {
+            fn = reinterpret_cast<PFN_DwmpSDRToHDRBoost>(
+                GetProcAddress(hDwm, MAKEINTRESOURCEA(171))
+            );
+        }
+    }
+    return fn;
+}
+
+struct DxgiLuminanceInfo {
+    float minLuminance = 0.0f;
+    float maxLuminance = 0.0f;
+    float maxFullFrameLuminance = 0.0f;
+};
+
+static std::map<std::wstring, HMONITOR> enumerateMonitorHandles() {
+    std::map<std::wstring, HMONITOR> handles;
+    EnumDisplayMonitors(
+        nullptr,
+        nullptr,
+        [](HMONITOR hMon, HDC, LPRECT, LPARAM lParam) -> BOOL {
+            auto* mapPtr = reinterpret_cast<std::map<std::wstring, HMONITOR>*>(lParam);
+            MONITORINFOEXW mi = {};
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(hMon, reinterpret_cast<LPMONITORINFO>(&mi))) {
+                (*mapPtr)[std::wstring(mi.szDevice)] = hMon;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&handles)
+    );
+    return handles;
+}
+
+static std::map<std::wstring, DxgiLuminanceInfo> queryDxgiLuminanceMap() {
+    std::map<std::wstring, DxgiLuminanceInfo> out;
+
+    static bool dxgiChecked = false;
+    static PFN_CreateDXGIFactory1 createFactory1 = nullptr;
+    if (!dxgiChecked) {
+        dxgiChecked = true;
+        HMODULE hDxgi = LoadLibraryW(L"dxgi.dll");
+        if (hDxgi) {
+            createFactory1 = reinterpret_cast<PFN_CreateDXGIFactory1>(
+                GetProcAddress(hDxgi, "CreateDXGIFactory1")
+            );
+        }
+    }
+    if (!createFactory1) {
+        return out;
+    }
+
+    IDXGIFactory1* factory = nullptr;
+    if (FAILED(createFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory))) || !factory) {
+        return out;
+    }
+
+    for (UINT adapterIdx = 0; ; adapterIdx++) {
+        IDXGIAdapter1* adapter = nullptr;
+        if (factory->EnumAdapters1(adapterIdx, &adapter) == DXGI_ERROR_NOT_FOUND || !adapter) {
+            break;
+        }
+
+        for (UINT outputIdx = 0; ; outputIdx++) {
+            IDXGIOutput* output = nullptr;
+            if (adapter->EnumOutputs(outputIdx, &output) == DXGI_ERROR_NOT_FOUND || !output) {
+                break;
+            }
+
+            IDXGIOutput6* output6 = nullptr;
+            if (SUCCEEDED(output->QueryInterface(__uuidof(IDXGIOutput6), reinterpret_cast<void**>(&output6))) && output6) {
+                DXGI_OUTPUT_DESC1 desc = {};
+                if (SUCCEEDED(output6->GetDesc1(&desc))) {
+                    DxgiLuminanceInfo info;
+                    info.minLuminance = desc.MinLuminance;
+                    info.maxLuminance = desc.MaxLuminance;
+                    info.maxFullFrameLuminance = desc.MaxFullFrameLuminance;
+                    out[std::wstring(desc.DeviceName)] = info;
+                }
+                output6->Release();
+            }
+
+            output->Release();
+        }
+
+        adapter->Release();
+    }
+
+    factory->Release();
+    return out;
+}
+
 LONG pathSetSdrWhite(DISPLAYCONFIG_PATH_INFO path, int nits) {
     _DISPLAYCONFIG_SET_SDR_WHITE_LEVEL sdrWhiteParams = {};
     sdrWhiteParams.header.type = (DISPLAYCONFIG_DEVICE_INFO_TYPE) DISPLAYCONFIG_DEVICE_INFO_SET_SDR_WHITE_LEVEL;
@@ -70,13 +177,19 @@ LONG pathSetSdrWhite(DISPLAYCONFIG_PATH_INFO path, int nits) {
 struct Display {
     std::string name;
     std::string path;
-    int nits;
-    boolean hdrSupported;
-    boolean hdrEnabled;
-    boolean hdrActive;
-    DISPLAYCONFIG_PATH_INFO target;
-    int bits;
+    int nits = 80;
+    boolean hdrSupported = false;
+    boolean hdrEnabled = false;
+    boolean hdrActive = false;
+    DISPLAYCONFIG_PATH_INFO target = {};
+    HMONITOR hMonitor = nullptr;
+    int bits = 0;
+    float minLuminance = 0.0f;
+    float maxLuminance = 0.0f;
+    float maxFullFrameLuminance = 0.0f;
 };
+
+static std::map<std::string, HMONITOR> g_monitorHandleCache;
 
 std::string wcharToString(const wchar_t* wstr) {
     try {
@@ -124,7 +237,7 @@ boolean setSDRBrightness(DISPLAYCONFIG_PATH_INFO target, int desiredNits, bool s
     return true;
 }
 
-std::map<std::string, Display> getDisplays() {
+std::map<std::string, Display> getDisplays(bool includeDxgi = true) {
     std::map<std::string, Display> newDisplays;
 
     std::vector<DISPLAYCONFIG_PATH_INFO> paths;
@@ -153,6 +266,14 @@ std::map<std::string, Display> getDisplays() {
         }
       } while (result == ERROR_INSUFFICIENT_BUFFER);
     }
+
+    std::map<std::wstring, HMONITOR> monitorHandles = enumerateMonitorHandles();
+    std::map<std::wstring, DxgiLuminanceInfo> dxgiLuminance;
+    if (includeDxgi) {
+        dxgiLuminance = queryDxgiLuminanceMap();
+    }
+
+    g_monitorHandleCache.clear();
 
     for (UINT32 i = 0; i < pathCount; i++) {
       DISPLAYCONFIG_PATH_INFO path = paths[i];
@@ -196,6 +317,29 @@ std::map<std::string, Display> getDisplays() {
           monitorDevicePath.substr(0, monitorDevicePath.find("#{"));
       newDisplay.nits = nits;
       newDisplay.target = path;
+
+      // Map source GDI device name (e.g., \\.\DISPLAY1) to HMONITOR and DXGI metadata
+      DISPLAYCONFIG_SOURCE_DEVICE_NAME sourceName = {};
+      sourceName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+      sourceName.header.size = sizeof(sourceName);
+      sourceName.header.adapterId = path.sourceInfo.adapterId;
+      sourceName.header.id = path.sourceInfo.id;
+      if (DisplayConfigGetDeviceInfo(&sourceName.header) == ERROR_SUCCESS) {
+          std::wstring gdiName(sourceName.viewGdiDeviceName);
+          auto monIt = monitorHandles.find(gdiName);
+          if (monIt != monitorHandles.end()) {
+              newDisplay.hMonitor = monIt->second;
+              g_monitorHandleCache[newDisplay.path] = monIt->second;
+          }
+          if (includeDxgi) {
+              auto dxgiIt = dxgiLuminance.find(gdiName);
+              if (dxgiIt != dxgiLuminance.end()) {
+                  newDisplay.minLuminance = dxgiIt->second.minLuminance;
+                  newDisplay.maxLuminance = dxgiIt->second.maxLuminance;
+                  newDisplay.maxFullFrameLuminance = dxgiIt->second.maxFullFrameLuminance;
+              }
+          }
+      }
 
       // Prefer the newer advanced color info, which reports the active
       // color mode directly.
@@ -249,16 +393,36 @@ std::map<std::string, Display> getDisplays() {
     return newDisplays;
 }
 
+static HMONITOR resolveMonitorHandle(const std::string& path) {
+    auto it = g_monitorHandleCache.find(path);
+    if (it != g_monitorHandleCache.end() && it->second != nullptr) {
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(it->second, &mi)) {
+            return it->second;
+        }
+    }
+
+    // Cache miss or stale handle (e.g., after display reconnect/sleep): refresh
+    auto displays = getDisplays(false);
+    auto dispIt = displays.find(path);
+    if (dispIt != displays.end()) {
+        return dispIt->second.hMonitor;
+    }
+    return nullptr;
+}
 
 Napi::Array nodeGetDisplays(const Napi::CallbackInfo& info) {
 
     std::map<std::string, Display> displays;
 
     try {
-        displays = getDisplays();
+        displays = getDisplays(true);
     } catch (...) {
         fprintf(stderr, "Error on nodeGetDisplays\n");
     }
+
+    bool xdrSupported = (getDwmpSDRToHDRBoost() != nullptr);
 
     Napi::Env env = info.Env();
     Napi::Array out = Napi::Array::New(env);
@@ -273,6 +437,10 @@ Napi::Array nodeGetDisplays(const Napi::CallbackInfo& info) {
         displayObj.Set(Napi::String::New(env, "hdrEnabled"), Napi::Boolean::New(env, display.second.hdrEnabled));
         displayObj.Set(Napi::String::New(env, "hdrActive"), Napi::Boolean::New(env, display.second.hdrActive));
         displayObj.Set(Napi::String::New(env, "bits"), Napi::Number::New(env, display.second.bits));
+        displayObj.Set(Napi::String::New(env, "minLuminance"), Napi::Number::New(env, display.second.minLuminance));
+        displayObj.Set(Napi::String::New(env, "maxLuminance"), Napi::Number::New(env, display.second.maxLuminance));
+        displayObj.Set(Napi::String::New(env, "maxFullFrameLuminance"), Napi::Number::New(env, display.second.maxFullFrameLuminance));
+        displayObj.Set(Napi::String::New(env, "xdrBoostSupported"), Napi::Boolean::New(env, xdrSupported && display.second.hMonitor != nullptr));
         out.Set(i++, displayObj);
     }
 
@@ -287,7 +455,7 @@ Napi::Boolean nodeSetSDRBrightness(const Napi::CallbackInfo& info) {
     Napi::String path = info[0].As<Napi::String>();
     Napi::Number nits = info[1].As<Napi::Number>();
 
-    std::map<std::string, Display> displays = getDisplays();
+    std::map<std::string, Display> displays = getDisplays(false);
 
     boolean result = false;
     for (auto& display : displays) {
@@ -300,9 +468,45 @@ Napi::Boolean nodeSetSDRBrightness(const Napi::CallbackInfo& info) {
     return Napi::Boolean::New(info.Env(), result);
 }
 
+Napi::Boolean nodeSetSDRBoost(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    if (info.Length() != 2 || !info[0].IsString() || !info[1].IsNumber()) {
+        fprintf(stderr, "Invalid parameters for setSDRBoost.\n");
+        return Napi::Boolean::New(env, false);
+    }
+
+    PFN_DwmpSDRToHDRBoost boostFn = getDwmpSDRToHDRBoost();
+    if (!boostFn) {
+        return Napi::Boolean::New(env, false);
+    }
+
+    std::string path = info[0].As<Napi::String>().Utf8Value();
+    double nits = info[1].As<Napi::Number>().DoubleValue();
+    if (!std::isfinite(nits)) {
+        return Napi::Boolean::New(env, false);
+    }
+    if (nits < 80.0) nits = 80.0;
+    if (nits > 1600.0) nits = 1600.0;
+
+    HMONITOR hMon = resolveMonitorHandle(path);
+    if (!hMon) {
+        return Napi::Boolean::New(env, false);
+    }
+
+    double multiplier = nits / 80.0;
+    HRESULT hr = boostFn(hMon, multiplier);
+    return Napi::Boolean::New(env, SUCCEEDED(hr));
+}
+
+Napi::Boolean nodeIsXDRBoostSupported(const Napi::CallbackInfo& info) {
+    return Napi::Boolean::New(info.Env(), getDwmpSDRToHDRBoost() != nullptr);
+}
+
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set(Napi::String::New(env, "getDisplays"), Napi::Function::New(env, nodeGetDisplays));
     exports.Set(Napi::String::New(env, "setSDRBrightness"), Napi::Function::New(env, nodeSetSDRBrightness));
+    exports.Set(Napi::String::New(env, "setSDRBoost"), Napi::Function::New(env, nodeSetSDRBoost));
+    exports.Set(Napi::String::New(env, "isXDRBoostSupported"), Napi::Function::New(env, nodeIsXDRBoostSupported));
     return exports;
 }
 

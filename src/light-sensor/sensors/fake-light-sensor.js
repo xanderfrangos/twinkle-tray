@@ -7,6 +7,11 @@ class FakeLightSensor {
     this.monitors = null;
     this.sendToAllWindows = null;
     this.updateBrightnessThrottle = null;
+    this.getAppSettings = null;
+  }
+
+  setAppSettingsGetter(getterFn) {
+    this.getAppSettings = typeof getterFn === 'function' ? getterFn : null;
   }
 
   initialize(settings, monitors, sendToAllWindows, updateBrightnessThrottle) {
@@ -24,7 +29,7 @@ class FakeLightSensor {
       return;
     }
 
-    applyMonitorBrightnessFromLux(settings.sensors.fake.overriddenLux, this.monitors, settings.monitorSettings, this.updateBrightnessThrottle);
+    applyMonitorBrightnessFromLux(settings.sensors.fake.overriddenLux, this.monitors, settings.monitorSettings, this.updateBrightnessThrottle, this.getAppSettings ? this.getAppSettings() : null);
   }
 
   async connect() { }

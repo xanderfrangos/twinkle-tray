@@ -191,6 +191,27 @@ function closeLogger() {
   try { stream?.end() } catch (e) { }
 }
 
+// ── Verbose gate ────────────────────────────────────────────────────
+// Per-tick and per-poll logging (background refreshes, DDC timings, window
+// events) goes through vlog() so it stays silent unless the user enables
+// "Verbose logging" in settings. Errors and state changes keep using
+// console.log / console.error and are never gated.
+
+let verboseEnabled = false
+
+function setVerbose(enabled) {
+  verboseEnabled = !!enabled
+}
+
+function isVerbose() {
+  return verboseEnabled
+}
+
+function vlog(...args) {
+  if (!verboseEnabled) return
+  console.log(...args)
+}
+
 module.exports = {
   initMainLogger,
   writeLog,
@@ -201,5 +222,8 @@ module.exports = {
   getSessionLogPath,
   isLoggingEnabled,
   setLoggingEnabled,
-  closeLogger
+  closeLogger,
+  setVerbose,
+  isVerbose,
+  vlog
 }

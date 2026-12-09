@@ -802,12 +802,12 @@ function pauseMouseEvents(paused) {
 
   if (paused) {
     if (mouseEvents && !mouseEvents.getPaused()) {
-      console.log("Pausing mouse events...")
+      logger.vlog("Pausing mouse events...")
       mouseEvents.pauseMouseEvents()
     }
   } else {
     if (mouseEvents && mouseEvents.getPaused()) {
-      console.log("Resuming mouse events...")
+      logger.vlog("Resuming mouse events...")
       mouseEvents.resumeMouseEvents()
     }
   }
@@ -936,6 +936,7 @@ const defaultSettings = {
   theme: "default",
   icon: "icon",
   updateInterval: 500,
+  verboseLog: false,
   openAtLogin: true,
   brightnessAtStartup: true,
   killWhenIdle: false,
@@ -1075,6 +1076,7 @@ function readSettings(doProcessSettings = true) {
     if (fs.existsSync(settingsPath)) {
       loadedSettings = JSON.parse(fs.readFileSync(settingsPath))
       settings = Object.assign(settings, loadedSettings)
+  logger.setVerbose(settings.verboseLog || process.env.TWINKLE_VERBOSE === "1")
     } else {
       fs.writeFileSync(settingsPath, JSON.stringify({}))
     }
@@ -1270,6 +1272,7 @@ if (settings.forceLowPowerGPU) {
 let writeSettingsTimeout = false
 function writeSettings(newSettings = {}, processAfter = true, sendUpdate = true) {
   settings = Object.assign(settings, newSettings)
+  logger.setVerbose(settings.verboseLog)
 
   if (!writeSettingsTimeout) {
     writeSettingsTimeout = setTimeout(() => {
@@ -2433,7 +2436,7 @@ function sendToAllWindows(eventName, data) {
 }
 
 ipcMain.on('send-settings', (event, data) => {
-  console.log("Recieved new settings", data.newSettings)
+  logger.vlog("Recieved new settings", data.newSettings)
   if (data.newSettings?.preferredDDCCIMethod === "accurate" && getDDCSafetyStatus()) {
     retryDDCCIValidation(data.newSettings)
     return
@@ -2464,12 +2467,12 @@ ipcMain.on('reset-settings', () => {
 
 ipcMain.on('open-settings-file', () => {
   console.log("Opening settings file in default editor")
-  exec(`notepad.exe "${settingsPath}"`)
+  require('child_process').spawn('notepad.exe', [settingsPath], { detached: true, stdio: 'ignore' }).unref()
 })
 
 // Get the user's Windows Personalization settings
 async function getThemeRegistry() {
-  console.log("Function: getThemeRegistry");
+  logger.vlog("Function: getThemeRegistry");
 
   if (lastTheme) sendToAllWindows('theme-settings', lastTheme)
 
@@ -3605,7 +3608,6 @@ function sleepDisplays(mode = "ps", delayMS = 333) {
   try {
     if(sleepTimeout) clearTimeout(sleepTimeout);
     sleepTimeout = setTimeout(async () => {
-      //startIdleCheckShort()
       if (mode === "ddcci" || mode === "ps_ddcci") {
         for (let monitorID in monitors) {
           const monitor = monitors[monitorID]
@@ -3985,7 +3987,6 @@ function createPanel(toggleOnLoad = false, isRefreshing = false, showOnLoad = tr
           // If we were about to do a hardware event, stop.
           if (handleChangeTimeout1) clearTimeout(handleChangeTimeout1);
           if (handleChangeTimeout2) clearTimeout(handleChangeTimeout2);
-          //if(!isUserIdle) startIdleCheckShort();
         }
         isWindowsUserIdle = true
       } else if(setting.data === 0) {
@@ -4035,7 +4036,6 @@ function createPanel(toggleOnLoad = false, isRefreshing = false, showOnLoad = tr
       if(lParam.readUInt32LE() === 2) {
         // 2 = Display is being shut off
         console.log("Event: SC_MONITORPOWER")
-        //if(!isUserIdle) startIdleCheckShort();
       }
     }
   })
@@ -4050,7 +4050,7 @@ function currentOverlayType() {
   if(!overlayType || overlayType == "normal") {
     overlayType = settings.defaultOverlayType
   }
-  console.log(`overlayType: ${overlayType}`)
+  logger.vlog(`overlayType: ${overlayType}`)
   return overlayType
 }
 
@@ -5212,7 +5212,7 @@ let handleAccentChangeTimeout = false
 function handleAccentChange() {
   if (handleAccentChangeTimeout) clearTimeout(handleAccentChangeTimeout);
   handleAccentChangeTimeout = setTimeout(async () => {
-    console.log("Event: handleAccentChange");
+    logger.vlog("Event: handleAccentChange");
     sendToAllWindows('update-colors', getAccentColors())
     await getThemeRegistry()
     setTimeout(sendMicaWallpaper, 100)
@@ -5231,7 +5231,7 @@ let handleChangeTimeout0
 let handleChangeTimeout1
 let handleChangeTimeout2
 function handleMonitorChange(t, e, d) {
-  console.log(`Event: handleMonitorChange (${t})`);
+  logger.vlog(`Event: handleMonitorChange (${t})`);
 
   // Skip event that happens at startup
   if (!skipFirstMonChange) {
@@ -5433,10 +5433,15 @@ powerMonitor.on("lock-screen", () => {
   if (settings.disableOnLockScreen) {
     recentlyWokeUp = true
     resumeRecoveryHandled = false
+    // Stop the DAC hotplug/volume polling while locked. It touches the HID
+    // stack every few seconds, which keeps the session input idle timer alive
+    // and prevents the display from blanking on the lock screen timeout.
+    if (macchiato) macchiato.suspendPolling()
   }
 })
 powerMonitor.on("unlock-screen", () => {
   console.log("Event: unlock-screen");
+  if (settings.disableOnLockScreen && macchiato) macchiato.resumePolling()
   if (recentlyWokeUp) {
     if(resumeRecoveryInProgress) {
       console.log("Resume recovery is already handling unlock-screen.")
@@ -5486,7 +5491,6 @@ function getIdleSettingValue() {
 
 function idleCheckLong() {
   if (tempSettings.pauseIdleDetection) return false;
-  //if(powerMonitor.onBatteryPower) return false;
   const idleTime = powerMonitor.getSystemIdleTime()
   lastIdleTime = idleTime
   if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !notIdleMonitor) {
@@ -5816,7 +5820,7 @@ let lastTimeEvent = {
   day: new Date().getDate()
 }
 function handleBackgroundUpdate(force = false) {
-  console.log("Event: handleBackgroundUpdate");
+  logger.vlog("Event: handleBackgroundUpdate");
 
   try {
     // Wallpaper updates

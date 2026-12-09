@@ -2,6 +2,7 @@ import React, { useEffect } from "react"
 const { scaleVolume, unscaleVolume } = require("../volume-utils")
 import { useObject } from "../hooks/useObject"
 import Slider from "./Slider"
+import { iconGlyph } from "../utils/iconGlyph"
 
 export default function DDCCISliders(props) {
     const { monitor, monitorFeatures } = props
@@ -93,7 +94,7 @@ export default function DDCCISliders(props) {
                     const settings = featureSettings?.[vcp] ?? {}
                     let icon
                     if (settings?.iconType === "windows" && settings?.icon) {
-                        icon = (<span className="icon vfix" dangerouslySetInnerHTML={{ __html: `&#x${settings.icon};` }}></span>)
+                        icon = (<span className="icon vfix">{iconGlyph(settings.icon, "\uE897")}</span>)
                     } else if (settings?.iconType === "text" && settings?.iconText) {
                         icon = (<span className="icon icon-text vfix">{settings.iconText}</span>)
                     } else {

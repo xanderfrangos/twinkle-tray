@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react"
 import SafeRender from "./SafeRender"
+import { iconGlyph } from "../utils/iconGlyph"
 
 export function SettingsOption(props) {
     const [expanded, setExpanded] = useState((props.startExpanded ?? false))
 
     const title = (props.title ? <div className="option-title">{props.title}</div> : null)
-    const icon = (props.icon ? <div className="option-icon icon" dangerouslySetInnerHTML={{ __html: `&#x${props.icon};` }}></div> : null)
+    const icon = (props.icon ? <div className="option-icon icon">{iconGlyph(props.icon)}</div> : null)
     const description = (props.description ? <div className="option-description">{props.description}</div> : null)
     const elem = (props.content ? <div className="option-elem">{props.content}</div> : null)
     const input = (props.input ? <div className="input-area">{props.input}</div> : null)
@@ -36,7 +37,7 @@ export function SettingsOption(props) {
 
 export function SettingsChild(props) {
     const title = (props.title ? <div className="child-option-title">{props.title}</div> : null)
-    const icon = (props.icon ? <div className="option-icon icon" dangerouslySetInnerHTML={{ __html: `&#x${props.icon};` }}></div> : null)
+    const icon = (props.icon ? <div className="option-icon icon">{iconGlyph(props.icon)}</div> : null)
     const description = (props.description ? <div className="child-option-description">{props.description}</div> : null)
     const elem = (props.content ? <div className="option-elem">{props.content}</div> : null)
     const children = (props.children ? <div className="option-elem">{props.children}</div> : null)

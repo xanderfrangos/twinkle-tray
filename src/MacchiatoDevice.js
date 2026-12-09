@@ -311,6 +311,25 @@ class MacchiatoDevice extends EventEmitter {
     }
   }
 
+  // ── Lock-screen suspension ───────────────────────────────────────
+  // The hotplug watcher enumerates every HID device and the refresh timer
+  // reads the DAC every few seconds. Both touch the HID stack, which keeps the
+  // session's input idle timer from ever expiring, so the display never blanks
+  // on lock. Stop both while the session is locked.
+
+  suspendPolling() {
+    this._pollSuspended = true;
+    this.stopWatcher();
+    this._stopRefreshTimer();
+  }
+
+  resumePolling() {
+    if (!this._pollSuspended) return;
+    this._pollSuspended = false;
+    this.startWatcher();
+    if (this.connected) this._startRefreshTimer();
+  }
+
   _handleReport(buffer) {
     const volume = parseVolumeReport(buffer);
     if (volume === null) return;

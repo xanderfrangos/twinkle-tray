@@ -13,6 +13,7 @@ import Titlebar from './Titlebar'
 import Slider from "./Slider";
 import { DragDropContext, Droppable, Draggable } from "react-beautiful-dnd";
 import Markdown from 'markdown-to-jsx';
+import { iconGlyph } from "../utils/iconGlyph";
 import TranslateReact from "../TranslateReact"
 import MonitorInfo from "./MonitorInfo"
 import MonitorFeatures from "./MonitorFeatures"
@@ -51,7 +52,7 @@ const monitorSort = (a, b) => {
     return aSort - bSort
 }
 
-const deleteIcon = (<span className="icon" dangerouslySetInnerHTML={{ __html: "&#xE74D;" }}></span>)
+const deleteIcon = (<span className="icon">{"\uE74D"}</span>)
 
 const cleanUpKeyboardKeys = (inKey, inCode = false) => {
     let key = inKey
@@ -412,7 +413,7 @@ export default class SettingsWindow extends PureComponent {
         ]
         return items.map((item, index) => {
             return (<div key={item.id} className="item" data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); }}>
-                <div className="icon" dangerouslySetInnerHTML={{ __html: (item.icon || "&#xE770;") }}></div><div className="label">{item.label || `Item ${index}`}</div>
+                <div className="icon">{iconGlyph(item.icon, "\uE770")}</div><div className="label">{item.label || `Item ${index}`}</div>
             </div>)
         })
     }

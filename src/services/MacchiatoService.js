@@ -13,6 +13,7 @@ const EMPTY_AUDIO_OUTPUT = { id: "", available: false, isDefault: false, display
 const EMPTY_CURRENT_OUTPUT = { id: "", displayName: "", isDac: false }
 const EMPTY_SYSTEM_VOLUME = { deviceId: "", volume: null, muted: false }
 const SYSTEM_VOLUME_COALESCE_MS = 25
+const SYSTEM_VOLUME_POLL_MS = 1000
 
 // Same fields the tray icon matches on, so the button and the icon cannot
 // disagree about which endpoint belongs to the DAC.
@@ -292,6 +293,25 @@ class MacchiatoService extends EventEmitter {
     ipcMain.on('macchiato-toggle-mute', () => this.toggleMute())
   }
 
+  // ── Lock-screen suspension ───────────────────────────────────────
+  // Gated by the settings toggles "Disable on Lock Screen"; electron.js calls
+  // these on powerMonitor lock/unlock so the DAC polling stops while the
+  // session is locked.
+
+  suspendPolling() {
+    if (this._pollingSuspended) return
+    this._pollingSuspended = true
+    try { this.device?.suspendPolling?.() } catch (e) { /* device may be gone */ }
+    this.stopAudioWatch()
+  }
+
+  resumePolling() {
+    if (!this._pollingSuspended) return
+    this._pollingSuspended = false
+    try { this.device?.resumePolling?.() } catch (e) { /* device may be gone */ }
+    this.startAudioWatch()
+  }
+
   // ── Default output device ────────────────────────────────────────
 
   startAudioWatch() {
@@ -489,7 +509,7 @@ class MacchiatoService extends EventEmitter {
       // Do not keep the id: a later reconcile should retry registration. Until
       // then, 1s polling covers volume keys without a noticeable cost.
       this._volumeWatchId = null
-      this._volumePollTimer = setInterval(() => this._refreshSystemVolume(), 1000)
+      this._volumePollTimer = setInterval(() => this._refreshSystemVolume(), SYSTEM_VOLUME_POLL_MS)
     }
   }
 

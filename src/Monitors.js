@@ -6,6 +6,7 @@ const w32disp = require("win32-displayconfig");
 const wmibridge = require("wmi-bridge");
 const hdr = require("windows-hdr");
 const { exec } = require('child_process');
+const logger = require("./Logger")
 require("os").setPriority(0, require("os").constants.priority.PRIORITY_BELOW_NORMAL)
 
 let lastDDCCIList = []
@@ -216,6 +217,7 @@ async function handleMonitorMessage(data) {
             const changedMonitors = changedFeatureMonitorIds(settings, data.settings || {})
             const hadSoftwareBrightness = (settings?.useSoftwareBrightnessFallback ? true : false)
             settings = data.settings
+            logger.setVerbose(settings.verboseLog)
             invalidateFeatureSnapshots(changedMonitors)
 
             if (hadSoftwareBrightness && !settings?.useSoftwareBrightnessFallback) restoreSoftwareBrightness();
@@ -585,7 +587,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
                 try {
                     startTime = process.hrtime.bigint()
                     const wmiBrightness = await getBrightnessInternal()
-                    console.log(`getBrightnessInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+                    logger.vlog(`getBrightnessInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
 
                     if (wmiBrightness) {
                         updateDisplay(monitors, wmiBrightness.hwid[2], wmiBrightness)
@@ -605,7 +607,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
                 try {
                     startTime = process.hrtime.bigint()
                     monitorsAppleStudio = await getStudioDisplay(monitors);
-                    console.log(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+                    logger.vlog(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
                 } catch (e) {
                     console.log("\x1b[41m" + "getStudioDisplay() failed!" + "\x1b[0m", e)
                 }
@@ -616,7 +618,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
                 try {
                     startTime = process.hrtime.bigint()
                     monitorsHDR = await getHDRDisplays(monitors);
-                    console.log(`getHDRDisplays() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+                    logger.vlog(`getHDRDisplays() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
                 } catch (e) {
                     console.log("\x1b[41m" + "getHDRDisplays() failed!" + "\x1b[0m", e)
                 }
@@ -811,7 +813,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
         try {
             startTime = process.hrtime.bigint()
             monitorsAppleStudio = await getStudioDisplay(foundMonitors);
-            console.log(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+            logger.vlog(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
             console.log("\x1b[41m" + "getStudioDisplay() failed!" + "\x1b[0m", e)
         }
@@ -888,7 +890,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
             ddcciInfo.brightness = normalizeBrightness(ddcciInfo.brightnessRaw, true, ddcciInfo.min, ddcciInfo.max)
             updateDisplay(foundMonitors, hwid2, ddcciInfo)
         }
-        console.log(`getFeaturesDDC() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+        logger.vlog(`getFeaturesDDC() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
     } catch (e) {
         console.log("\x1b[41m" + "getFeaturesDDC() failed!" + "\x1b[0m", e)
     }
@@ -898,7 +900,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
         try {
             startTime = process.hrtime.bigint()
             monitorsAppleStudio = await getStudioDisplay(foundMonitors);
-            console.log(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+            logger.vlog(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
             console.log("\x1b[41m" + "getStudioDisplay() failed!" + "\x1b[0m", e)
         }
@@ -909,7 +911,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
         try {
             startTime = process.hrtime.bigint()
             const wmiBrightness = await getBrightnessInternal()
-            console.log(`getBrightnessInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+            logger.vlog(`getBrightnessInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
 
             if (wmiBrightness) {
                 updateDisplay(foundMonitors, wmiBrightness.hwid[2], wmiBrightness)
@@ -931,7 +933,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
         try {
             startTime = process.hrtime.bigint()
             monitorsHDR = await getHDRDisplays(foundMonitors);
-            console.log(`getHDRDisplays() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+            logger.vlog(`getHDRDisplays() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
             console.log("\x1b[41m" + "getHDRDisplays() failed!" + "\x1b[0m", e)
         }
@@ -970,9 +972,9 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
         console.log("\x1b[41m" + "Fixing names failed!" + "\x1b[0m", e)
     }
 
-    console.log(`getAllMonitors() total: ${(fullStartTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
+    logger.vlog(`getAllMonitors() total: ${(fullStartTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
     try {
-        console.log(`Monitors found: ${Object.keys(foundMonitors)}`)
+        logger.vlog(`Monitors found: ${Object.keys(foundMonitors)}`)
     } catch (e) { }
     return foundMonitors
 }

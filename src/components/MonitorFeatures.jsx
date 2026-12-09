@@ -3,10 +3,11 @@ import { useObject } from "../hooks/useObject"
 import { SettingsOption, SettingsChild } from "./SettingsOption";
 import Slider from "./Slider"
 import VCP from "../vcp-codes"
+import { iconGlyph } from "../utils/iconGlyph"
 const { getVolumeMaximum } = require("../volume-utils")
 const ignoreCodes = ["0x10", "0x12", "0x13", "0x62", "0xD6", "0x60"]
 
-const deleteIcon = (<span className="icon" dangerouslySetInnerHTML={{ __html: "&#xE74D;" }}></span>)
+const deleteIcon = (<span className="icon">{"\uE74D"}</span>)
 
 export default function MonitorFeatures(props) {
     const { monitor, name, monitorFeatures, T, onChange } = props
@@ -455,7 +456,7 @@ const windowsIcons = [
 
 function WindowsIconsOptions(props) {
     return windowsIcons.map(icon => {
-        return (<option style={{ fontFamily: `"Segoe Fluent Icons", "Segoe MDL2 Assets"`, fontSize: "18px" }} key={icon} value={icon} dangerouslySetInnerHTML={{ __html: `&#x${icon};` }}></option>)
+        return (<option style={{ fontFamily: `"Segoe Fluent Icons", "Segoe MDL2 Assets"`, fontSize: "18px" }} key={icon} value={icon}>{iconGlyph(icon)}</option>)
     })
 }
 

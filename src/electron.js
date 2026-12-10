@@ -2008,6 +2008,7 @@ let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
 let lgtvPowerIsOff = false
+let prePowerOffLGTVBacklight = null
 
 function runLGTVCommand(args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -2065,14 +2066,33 @@ async function doHotkey(hotkey, options = {}) {
         if (action.type === "off") {
           showOverlay = false
           if (action.includeLGTV) {
-            lgtvPowerIsOff = !lgtvPowerIsOff
-            if (lgtvPowerIsOff) {
+            if (!lgtvPowerIsOff) {
+              if (hasConnectedLGTV()) {
+                try {
+                  const result = await readLGTVBacklight({ timeout: 5000 })
+                  prePowerOffLGTVBacklight = result.hasValues ? result.brightness : null
+                } catch {
+                  prePowerOffLGTVBacklight = null
+                }
+              } else {
+                prePowerOffLGTVBacklight = null
+              }
+              lgtvPowerIsOff = true
               sleepDisplays(settings.sleepAction, 500, { skipLGTV: true })
               await sendLGTVCommand("-poweroff")
             } else {
+              lgtvPowerIsOff = false
+              const savedBacklight = prePowerOffLGTVBacklight
+              prePowerOffLGTVBacklight = null
               await wakeSoftDisplaySleep()
               await sendLGTVCommand("-screenon")
-              await sendLGTVCommand("-backlight", "100")
+              if (savedBacklight && Object.keys(savedBacklight).length > 0) {
+                for (const [device, level] of Object.entries(savedBacklight)) {
+                  await runLGTVCommand(["-backlight", String(minMax(level)), device])
+                }
+              } else {
+                await sendLGTVCommand("-backlight", "100")
+              }
             }
           } else if (softDisplaySleepActive) {
             await wakeSoftDisplaySleep()
@@ -6179,35 +6199,39 @@ let notIdleMonitor
 let lastIdleTime = 0
 
 let preIdleMonitors = {}
-let preIdleLGTVDevices = false
+let preIdleLGTVBacklight = null
+let lgtvIdleSessionId = 0
 
-async function dimLGTVForIdle() {
-  const output = await runLGTVCommand(["-get_system_settings", "picture", JSON.stringify(["backlight"])])
-  let response
-  try {
-    response = JSON.parse(output)
-  } catch (error) {
-    console.error("Couldn't parse LGTVcli backlight response:", error, output)
-    return false
-  }
+async function dimLGTVForIdle(sessionId) {
+  if (!hasConnectedLGTV()) return false
 
-  const deviceIds = []
-  for (const [device, result] of Object.entries(response || {})) {
-    const value = Number(result?.payload?.settings?.backlight)
-    if (Number.isFinite(value)) deviceIds.push(device)
-  }
-  if (!deviceIds.length) {
+  const { brightness, hasValues } = await readLGTVBacklight()
+  if (sessionId !== lgtvIdleSessionId) return false
+  if (!hasValues) {
     console.error("LGTVcli returned no configured TV backlight values.")
     return false
   }
-  preIdleLGTVDevices = deviceIds
 
   let succeeded = true
-  for (const device of deviceIds) {
+  for (const [device, savedLevel] of Object.entries(brightness)) {
+    if (sessionId !== lgtvIdleSessionId) break
+    const levelToSave = minMax(savedLevel)
+    if (!preIdleLGTVBacklight) preIdleLGTVBacklight = {}
+    preIdleLGTVBacklight[device] = levelToSave
+
     try {
       await runLGTVCommand(["-backlight", "0", device])
     } catch {
       succeeded = false
+    }
+
+    if (sessionId !== lgtvIdleSessionId) {
+      runLGTVCommand(["-backlight", String(levelToSave), device]).catch(() => {})
+      if (preIdleLGTVBacklight) {
+        delete preIdleLGTVBacklight[device]
+        if (Object.keys(preIdleLGTVBacklight).length === 0) preIdleLGTVBacklight = null
+      }
+      break
     }
   }
   if (!succeeded) console.error("Couldn't dim every configured LG TV for idle.")
@@ -6215,19 +6239,23 @@ async function dimLGTVForIdle() {
 }
 
 async function restoreLGTVAfterIdle() {
-  if (!preIdleLGTVDevices) return true
+  if (!preIdleLGTVBacklight || Object.keys(preIdleLGTVBacklight).length === 0) return true
 
+  const savedDevices = { ...preIdleLGTVBacklight }
+  const failedDevices = {}
   let succeeded = true
-  for (const device of preIdleLGTVDevices) {
+
+  for (const [device, savedLevel] of Object.entries(savedDevices)) {
     try {
-      await runLGTVCommand(["-backlight", "100", device])
+      await runLGTVCommand(["-backlight", String(minMax(savedLevel)), device])
     } catch {
       succeeded = false
+      failedDevices[device] = savedLevel
     }
   }
-  if (succeeded) {
-    preIdleLGTVDevices = false
-  } else {
+
+  preIdleLGTVBacklight = Object.keys(failedDevices).length > 0 ? failedDevices : null
+  if (!succeeded) {
     console.error("Couldn't restore every LG TV's brightness after idle.")
   }
   return succeeded
@@ -6307,7 +6335,8 @@ async function idleCheckShort() {
         console.log(`Error dimming displays`, e)
       }
       try {
-        await dimLGTVForIdle()
+        const idleSessionId = ++lgtvIdleSessionId
+        await dimLGTVForIdle(idleSessionId)
       } catch (e) {
         console.error("Couldn't dim LG TV for idle.", e)
       }
@@ -6318,6 +6347,7 @@ async function idleCheckShort() {
       console.log(`\x1b[36mUser no longer idle after ${lastIdleTime} seconds.\x1b[0m`)
       clearInterval(notIdleMonitor)
       notIdleMonitor = false
+      lgtvIdleSessionId++
 
       // Different behavior depending on if idle dimming is on
       if (settings.detectIdleTimeEnabled) {

@@ -21,6 +21,7 @@ const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
 const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse } = require("./lgtv-utils")
+const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -381,6 +382,7 @@ function stopSystemSleepPrevention() {
 
 app.on('before-quit', () => {
   isAppQuitting = true
+  idleMonitorController?.stop?.()
   stopSystemSleepPrevention()
   if (softDisplaySleepActive || sleepTimeout) {
     wakeSoftDisplaySleep({ skipLGTV: true }).catch(() => {})
@@ -6198,19 +6200,14 @@ let userIdleDimmed = false
 let idleMonitorBlock
 let isWindowsUserIdle = false // Idle detection as defined by Windows
 
-let idleMonitor = setInterval(idleCheckLong, 5000)
-let notIdleMonitor
-let lastIdleTime = 0
-
 let preIdleMonitors = {}
 let preIdleLGTVBacklight = null
-let lgtvIdleSessionId = 0
 
-async function dimLGTVForIdle(sessionId) {
+async function dimLGTVForIdle(isSessionActive = () => true) {
   if (!hasConnectedLGTV()) return false
 
   const { brightness, hasValues } = await readLGTVBacklight()
-  if (sessionId !== lgtvIdleSessionId) return false
+  if (!isSessionActive()) return false
   if (!hasValues) {
     console.error("LGTVcli returned no configured TV backlight values.")
     return false
@@ -6218,7 +6215,7 @@ async function dimLGTVForIdle(sessionId) {
 
   let succeeded = true
   for (const [device, savedLevel] of Object.entries(brightness)) {
-    if (sessionId !== lgtvIdleSessionId) break
+    if (!isSessionActive()) break
     const levelToSave = minMax(savedLevel)
     if (!preIdleLGTVBacklight) preIdleLGTVBacklight = {}
     preIdleLGTVBacklight[device] = levelToSave
@@ -6229,7 +6226,7 @@ async function dimLGTVForIdle(sessionId) {
       succeeded = false
     }
 
-    if (sessionId !== lgtvIdleSessionId) {
+    if (!isSessionActive()) {
       runLGTVCommand(["-backlight", String(levelToSave), device]).catch(() => {})
       if (preIdleLGTVBacklight) {
         delete preIdleLGTVBacklight[device]
@@ -6265,30 +6262,6 @@ async function restoreLGTVAfterIdle() {
   return succeeded
 }
 
-function getIdleSettingValue() {
-  const detectIdleTime = (parseInt(settings.detectIdleTimeSeconds) + (settings.detectIdleTimeMinutes * 60))
-  return detectIdleTime
-}
-
-function idleCheckLong() {
-  if (tempSettings.pauseIdleDetection) return false;
-  //if(powerMonitor.onBatteryPower) return false;
-  const idleTime = powerMonitor.getSystemIdleTime()
-  lastIdleTime = idleTime
-  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !notIdleMonitor) {
-    startIdleCheckShort()
-  }
-}
-
-async function startIdleCheckShort() {
-  isUserIdle = true
-  await updateKnownDisplays(true, true)
-  preIdleMonitors = Object.assign({}, lastKnownDisplays)
-  console.log(`\x1b[36mStarted short idle monitor.\x1b[0m`)
-  if (notIdleMonitor) clearInterval(notIdleMonitor);
-  notIdleMonitor = setInterval(idleCheckShort, 1000)
-}
-
 function isFocusedWindowFullscreen() {
   try {
     if(!settings.detectIdleCheckFullscreen) return false;
@@ -6312,95 +6285,79 @@ function isMediaPlaying() {
   }
 }
 
-async function idleCheckShort() {
-  try {
-    const idleTime = powerMonitor.getSystemIdleTime()
-
-    if (!userIdleDimmed && !softDisplaySleepActive && settings.detectIdleTimeEnabled && !settings.disableAutoApply && idleTime >= getIdleSettingValue() && !isFocusedWindowFullscreen() && !isMediaPlaying()) {
-      console.log(`\x1b[36mUser idle. Dimming displays.\x1b[0m`)
-      userIdleDimmed = true
-      idleMonitorBlock?.release?.()
-      idleMonitorBlock = blockBadDisplays("idle:start")
-      try {
-        const transitionMonitors = {}
-        Object.values(monitors)?.forEach((monitor) => {
-          if(!shouldSkipDisplay(monitor, true)) {
-            if(settings.idleTransitionSpeed) {
-              transitionMonitors[monitor.id] = 0
-            } else {
-              updateBrightness(monitor.id, 0, true, "brightness")
-            }
-          }
-        })
-        if(Object.keys(transitionMonitors).length) {
-          transitionBrightness(0, transitionMonitors, settings.idleTransitionSpeed)
-        }
-      } catch (e) {
-        console.log(`Error dimming displays`, e)
-      }
-      try {
-        const idleSessionId = ++lgtvIdleSessionId
-        await dimLGTVForIdle(idleSessionId)
-      } catch (e) {
-        console.error("Couldn't dim LG TV for idle.", e)
-      }
-    }
-
-    if (isUserIdle && (idleTime < lastIdleTime || idleTime < getIdleSettingValue())) {
-      // Wake up
-      console.log(`\x1b[36mUser no longer idle after ${lastIdleTime} seconds.\x1b[0m`)
-      clearInterval(notIdleMonitor)
-      notIdleMonitor = false
-      lgtvIdleSessionId++
-
-      // Different behavior depending on if idle dimming is on
-      if (settings.detectIdleTimeEnabled) {
-        // Always restore when dimmed
-        const block = blockBadDisplays("idle:restore")
-        setKnownBrightness(false)
-        try {
-          await restoreLGTVAfterIdle()
-        } catch (e) {
-          console.error("Couldn't restore LG TV brightness after idle.", e)
-        }
-        block.release()
-      } else {
-        // Not dimmed, try checking ToD first. sKB as backup.
-        const foundEvent = applyCurrentAdjustmentEvent(true, true)
-        if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false);
-      }
-
-      idleMonitorBlock?.release?.()
-
-      // Wait a little longer, re-apply known brightness in case monitors take a moment, and finish up
-      setTimeout(() => {
-        isUserIdle = false
-        userIdleDimmed = false
-        lastIdleTime = 1
-
-        const block = blockBadDisplays("idle:end")
-
-        // Similar logic to above
-        if (settings.detectIdleTimeEnabled) {
-          // Always restore when dimmed, then check ToD
-          setKnownBrightness(false)
-          applyCurrentAdjustmentEvent(true, false)
+const idleMonitorController = createIdleMonitor({
+  getSystemIdleTime: () => powerMonitor.getSystemIdleTime(),
+  getSettings: () => settings,
+  isPaused: () => !app.isReady() || tempSettings.pauseIdleDetection,
+  isSoftDisplaySleepActive: () => softDisplaySleepActive,
+  isFullscreen: isFocusedWindowFullscreen,
+  isMediaPlaying,
+  beforeShortStart: async () => {
+    await updateKnownDisplays(true, true)
+    preIdleMonitors = Object.assign({}, lastKnownDisplays)
+  },
+  dimDisplays: () => {
+    idleMonitorBlock?.release?.()
+    idleMonitorBlock = blockBadDisplays("idle:start")
+    const transitionMonitors = {}
+    Object.values(monitors)?.forEach((monitor) => {
+      if(!shouldSkipDisplay(monitor, true)) {
+        if(settings.idleTransitionSpeed) {
+          transitionMonitors[monitor.id] = 0
         } else {
-          // Not dimmed, try checking ToD first. sKB as backup.
-          const foundEvent = applyCurrentAdjustmentEvent(true, true)
-          if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false)
+          updateBrightness(monitor.id, 0, true, "brightness")
         }
-
-        block.release()
-
-      }, parseInt(settings.idleRestoreSeconds || 4) * 1000)
-
+      }
+    })
+    if(Object.keys(transitionMonitors).length) {
+      transitionBrightness(0, transitionMonitors, settings.idleTransitionSpeed)
     }
-    lastIdleTime = idleTime
-  } catch (e) {
-    console.log('Error in idleCheckShort', e)
-  }
-}
+  },
+  dimLGTV: (isSessionActive) => dimLGTVForIdle(isSessionActive),
+  onWakeStart: async () => {
+    // Different behavior depending on if idle dimming is on
+    if (settings.detectIdleTimeEnabled) {
+      // Always restore when dimmed
+      const block = blockBadDisplays("idle:restore")
+      setKnownBrightness(false)
+      try {
+        await restoreLGTVAfterIdle()
+      } catch (e) {
+        console.error("Couldn't restore LG TV brightness after idle.", e)
+      }
+      block.release()
+    } else {
+      // Not dimmed, try checking ToD first. sKB as backup.
+      const foundEvent = applyCurrentAdjustmentEvent(true, true)
+      if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false);
+    }
+
+    idleMonitorBlock?.release?.()
+  },
+  onWakeEnd: () => {
+    const block = blockBadDisplays("idle:end")
+
+    // Similar logic to above
+    if (settings.detectIdleTimeEnabled) {
+      // Always restore when dimmed, then check ToD
+      setKnownBrightness(false)
+      applyCurrentAdjustmentEvent(true, false)
+    } else {
+      // Not dimmed, try checking ToD first. sKB as backup.
+      const foundEvent = applyCurrentAdjustmentEvent(true, true)
+      if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false)
+    }
+
+    block.release()
+  },
+  onStateChange: (state) => {
+    isUserIdle = state.isUserIdle
+    userIdleDimmed = state.userIdleDimmed
+  },
+  onLog: (message) => console.log(message),
+  onError: (message, error) => console.error(message, error)
+})
+idleMonitorController.start()
 
 
 // Get the currently applicable Time of Day Adjustment

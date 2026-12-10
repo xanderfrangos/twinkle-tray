@@ -79,6 +79,7 @@
       "src/volume-utils.js",
       "src/feature-utils.js",
       "src/lgtv-utils.js",
+      "src/idle-monitor.js",
       "src/assets/tray-icons/dark/*.ico",
       "src/assets/tray-icons/light/*.ico",
       "src/light-sensor/*",

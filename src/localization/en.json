@@ -241,6 +241,7 @@
     "SETTINGS_HOTKEYS_BREAK_TITLE": "Hotkeys break linked levels",
     "SETTINGS_HOTKEYS_BREAK_DESC": "When using a hotkey for a single display and \"linked levels\" is active, it will be deactivated.",
     "SETTINGS_HOTKEY_OFF_WARN": "This action will use the option selected under \"Turn Off Displays action\". If you wish to turn off specific displays instead, use the \"Set\" or \"Cycle\" Hotkey Action instead.",
+    "SETTINGS_HOTKEY_INCLUDE_LGTV": "Include LG TV",
     "SETTINGS_HOTKEY_TARGET": "Action Target",
     "SETTINGS_HOTKEY_VALUE": "Value",
     "SETTINGS_HOTKEY_VALUE_PLACEHOLDER": "Enter a number",

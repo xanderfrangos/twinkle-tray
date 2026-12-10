@@ -428,7 +428,7 @@ export default class SettingsWindow extends PureComponent {
             }
         ]
         return items.map((item, index) => {
-            return (<div key={item.id} className="item" data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); if (item.id === "monitors") this.requestLGTVBrightness(); }}>
+            return (<div key={item.id} className="item" data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); if (item.id === "monitors" || item.id === "debug") this.requestLGTVBrightness(); }}>
                 <div className="icon" dangerouslySetInnerHTML={{ __html: (item.icon || "&#xE770;") }}></div><div className="label">{item.label || `Item ${index}`}</div>
             </div>)
         })
@@ -930,10 +930,21 @@ export default class SettingsWindow extends PureComponent {
         if (this.state.monitors == undefined || Object.keys(this.state.monitors).length == 0) {
             return (<div className="no-displays-message">{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}<br /><br /></div>)
         } else {
+            const lgtvMonitors = Object.values(this.state.monitors).filter(isLGTVDisplay)
             return Object.values(this.state.monitors).map((monitor, index) => {
+                const lgtvDevice = isLGTVDisplay(monitor) ? `Device${lgtvMonitors.indexOf(monitor) + 1}` : null
+                const lgtvBrightness = lgtvDevice ? this.state.lgtvBrightness[lgtvDevice] : undefined
 
                 return (
-                    <MonitorInfo key={monitor.key} name={getMonitorName(monitor, this.state.names)} monitor={monitor} debug={true} />
+                    <MonitorInfo
+                        key={monitor.key}
+                        name={getMonitorName(monitor, this.state.names)}
+                        monitor={monitor}
+                        debug={true}
+                        lgtvBrightness={lgtvBrightness}
+                        lgtvBrightnessLoading={this.state.lgtvBrightnessLoading}
+                        lgtvBrightnessError={this.state.lgtvBrightnessError}
+                    />
                 )
 
             })
@@ -1270,6 +1281,12 @@ export default class SettingsWindow extends PureComponent {
         this.numMonitors = numMonitors
         this.setState({
             monitors: newMonitors
+        }, () => {
+            if ((this.state.activePage === "monitors" || this.state.activePage === "debug")
+                && !this.state.lgtvBrightnessLoading
+                && Object.values(newMonitors).some(isLGTVDisplay)) {
+                this.requestLGTVBrightness()
+            }
         })
     }
 
@@ -2162,6 +2179,17 @@ function ActionItem(props) {
                         </div>
                     </div>
                     {getHotkeyInput()}
+                    {(action.type === "off" || (action.type === "set" && action.target === "brightness")) ? (
+                        <div className="input-row">
+                            <div className="feature-toggle-row">
+                                <input onChange={e => {
+                                    action.includeLGTV = e.target.checked
+                                    props.onChange?.(action)
+                                }} checked={!!action.includeLGTV} data-checked={!!action.includeLGTV} type="checkbox" />
+                                <div className="feature-toggle-label">{T.t("SETTINGS_HOTKEY_INCLUDE_LGTV")}</div>
+                            </div>
+                        </div>
+                    ) : null}
                 </div>
             </div>
         </div>

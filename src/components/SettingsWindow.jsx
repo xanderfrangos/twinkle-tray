@@ -1272,7 +1272,7 @@ export default class SettingsWindow extends PureComponent {
 
     // Update monitor info
     recievedMonitors = (e) => {
-        let newMonitors = Object.assign(e.detail, {})
+        let newMonitors = Object.assign({}, e.detail)
         this.lastLevels = []
         let numMonitors = 0
         for (let key in newMonitors) {
@@ -1284,6 +1284,8 @@ export default class SettingsWindow extends PureComponent {
         }, () => {
             if ((this.state.activePage === "monitors" || this.state.activePage === "debug")
                 && !this.state.lgtvBrightnessLoading
+                && Object.keys(this.state.lgtvBrightness).length === 0
+                && !this.state.lgtvBrightnessError
                 && Object.values(newMonitors).some(isLGTVDisplay)) {
                 this.requestLGTVBrightness()
             }

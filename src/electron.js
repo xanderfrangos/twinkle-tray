@@ -20,7 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
-const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse } = require("./lgtv-utils")
+const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap } = require("./lgtv-utils")
 const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
@@ -380,10 +380,16 @@ function stopSystemSleepPrevention() {
   batteryDisplaySleepBlockerId = null
 }
 
+let settingsMonitorsUpdateTimer = null
+
 app.on('before-quit', () => {
   isAppQuitting = true
   idleMonitorController?.stop?.()
   stopSystemSleepPrevention()
+  if (settingsMonitorsUpdateTimer) {
+    clearTimeout(settingsMonitorsUpdateTimer)
+    settingsMonitorsUpdateTimer = null
+  }
   if (softDisplaySleepActive || sleepTimeout) {
     wakeSoftDisplaySleep({ skipLGTV: true }).catch(() => {})
   }
@@ -2014,8 +2020,35 @@ let doingHotkey = false
 const hotkeyCycleIndexes = []
 let lgtvPowerIsOff = false
 let prePowerOffLGTVBacklight = null
+let lastKnownLGTVBrightness = {}
+
+function getConnectedLGTVCount() {
+  return Object.values(monitors || {}).filter((monitor) => /\bLG TV\b/i.test(monitor?.name || "")).length
+}
+
+function sendLGTVBrightnessUpdate() {
+  try {
+    if (settingsWindow && !settingsWindow.isDestroyed() && Object.keys(lastKnownLGTVBrightness).length > 0) {
+      settingsWindow.webContents.send('lgtv-brightness', {
+        brightness: { ...lastKnownLGTVBrightness },
+        error: false
+      })
+    }
+  } catch (e) {
+    console.error("Couldn't send LG TV brightness update to Settings:", e)
+  }
+}
 
 function runLGTVCommand(args, options = {}) {
+  if (Array.isArray(args) && String(args[0] || "").toLowerCase() === "-backlight" && !options.skipStateBroadcast) {
+    lastKnownLGTVBrightness = updateLGTVBrightnessMap(
+      lastKnownLGTVBrightness,
+      args[1],
+      args[2],
+      getConnectedLGTVCount()
+    )
+    sendLGTVBrightnessUpdate()
+  }
   return new Promise((resolve, reject) => {
     const cliPath = settings.lgtvCliPath || DEFAULT_LGTV_CLI_PATH
     const timeout = options.timeout ?? getLGTVCommandTimeout(args)
@@ -2041,6 +2074,8 @@ async function readLGTVBacklight(options = {}) {
   const parsed = parseLGTVBacklightResponse(stdout)
   if (parsed.parseError) {
     console.error("Couldn't parse LGTVcli backlight response:", parsed.parseError, stdout)
+  } else if (parsed.hasValues) {
+    lastKnownLGTVBrightness = { ...lastKnownLGTVBrightness, ...parsed.brightness }
   }
   return parsed
 }
@@ -3770,9 +3805,23 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
 
     setTrayPercent()
     updateKnownDisplays()
+    if (typeof notifySettingsMonitorsUpdated === "function") notifySettingsMonitorsUpdated()
   } catch (e) {
     debug.error("Could not update brightness", e)
   }
+}
+
+function notifySettingsMonitorsUpdated() {
+  if (!settingsWindow || settingsWindow.isDestroyed()) return
+  if (settingsMonitorsUpdateTimer) clearTimeout(settingsMonitorsUpdateTimer)
+  settingsMonitorsUpdateTimer = setTimeout(() => {
+    settingsMonitorsUpdateTimer = null
+    try {
+      if (settingsWindow && !settingsWindow.isDestroyed()) {
+        settingsWindow.webContents.send('monitors-updated', monitors)
+      }
+    } catch {}
+  }, 50)
 }
 
 

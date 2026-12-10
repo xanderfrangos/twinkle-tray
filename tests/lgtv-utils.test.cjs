@@ -7,7 +7,8 @@ const {
   LGTV_POWER_ON_TIMEOUT_MS,
   getLGTVBacklightQueryArgs,
   getLGTVCommandTimeout,
-  parseLGTVBacklightResponse
+  parseLGTVBacklightResponse,
+  updateLGTVBrightnessMap
 } = require(path.join(root, 'src/lgtv-utils'))
 
 test('getLGTVBacklightQueryArgs produces a valid JSON array argument', () => {
@@ -53,4 +54,12 @@ test('parseLGTVBacklightResponse handles empty objects and malformed JSON withou
   assert.ok(malformed.parseError instanceof Error)
   assert.equal(malformed.hasValues, false)
   assert.deepEqual(malformed.brightness, {})
+})
+
+test('updateLGTVBrightnessMap handles broadcast, single-device, rounding, clamping, and NaN', () => {
+  assert.deepEqual(updateLGTVBrightnessMap({}, 0, undefined, 1), { Device1: 0 })
+  assert.deepEqual(updateLGTVBrightnessMap({}, 65.6, undefined, 2), { Device1: 66, Device2: 66 })
+  assert.deepEqual(updateLGTVBrightnessMap({ Device1: 80, Device2: 40 }, 120), { Device1: 100, Device2: 100 })
+  assert.deepEqual(updateLGTVBrightnessMap({ Device1: 80, Device2: 40 }, -10, 'Device2'), { Device1: 80, Device2: 0 })
+  assert.deepEqual(updateLGTVBrightnessMap({ Device1: 80 }, 'not-a-number'), { Device1: 80 })
 })

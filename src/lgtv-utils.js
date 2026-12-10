@@ -45,10 +45,31 @@ function parseLGTVBacklightResponse(stdout) {
   }
 }
 
+function updateLGTVBrightnessMap(currentMap = {}, level, device = undefined, connectedCount = 1) {
+  const num = Number(level)
+  if (!Number.isFinite(num)) return { ...(currentMap || {}) }
+  const clamped = Math.max(0, Math.min(100, Math.round(num)))
+  const next = { ...(currentMap || {}) }
+
+  if (typeof device === "string" && device.trim()) {
+    next[device.trim()] = clamped
+  } else {
+    for (const key of Object.keys(next)) {
+      next[key] = clamped
+    }
+    const count = Math.max(1, parseInt(connectedCount, 10) || 1)
+    for (let i = 1; i <= count; i++) {
+      next[`Device${i}`] = clamped
+    }
+  }
+  return next
+}
+
 module.exports = {
   DEFAULT_LGTV_CLI_TIMEOUT_MS,
   LGTV_POWER_ON_TIMEOUT_MS,
   getLGTVBacklightQueryArgs,
   getLGTVCommandTimeout,
-  parseLGTVBacklightResponse
+  parseLGTVBacklightResponse,
+  updateLGTVBrightnessMap
 }

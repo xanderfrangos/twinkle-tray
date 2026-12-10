@@ -65,11 +65,50 @@ function updateLGTVBrightnessMap(currentMap = {}, level, device = undefined, con
   return next
 }
 
+function computeNextLGTVBrightnessMap({
+  currentMap = {},
+  brightness,
+  mode = "offset",
+  linkedLevelVal = undefined,
+  connectedCount = 1,
+  fallbackBase = 100
+} = {}) {
+  const deltaOrTarget = Number(brightness)
+  if (!Number.isFinite(deltaOrTarget)) return { ...(currentMap || {}) }
+
+  const keys = new Set(Object.keys(currentMap || {}))
+  const count = Math.max(1, parseInt(connectedCount, 10) || 1)
+  for (let i = 1; i <= count; i++) {
+    keys.add(`Device${i}`)
+  }
+
+  const parsedFallback = Number(fallbackBase)
+  const baseFallback = Number.isFinite(parsedFallback)
+    ? Math.max(0, Math.min(100, Math.round(parsedFallback)))
+    : 100
+  const hasLinkedLevel = linkedLevelVal !== undefined && linkedLevelVal !== null && Number.isFinite(Number(linkedLevelVal))
+
+  const next = {}
+  for (const key of keys) {
+    const currentRaw = currentMap?.[key]
+    const current = (currentRaw !== undefined && currentRaw !== null && Number.isFinite(Number(currentRaw)))
+      ? Number(currentRaw)
+      : baseFallback
+    let nextVal = mode === "set" ? deltaOrTarget : current + deltaOrTarget
+    if (hasLinkedLevel) {
+      nextVal = Number(linkedLevelVal)
+    }
+    next[key] = Math.max(0, Math.min(100, Math.round(nextVal)))
+  }
+  return next
+}
+
 module.exports = {
   DEFAULT_LGTV_CLI_TIMEOUT_MS,
   LGTV_POWER_ON_TIMEOUT_MS,
   getLGTVBacklightQueryArgs,
   getLGTVCommandTimeout,
   parseLGTVBacklightResponse,
-  updateLGTVBrightnessMap
+  updateLGTVBrightnessMap,
+  computeNextLGTVBrightnessMap
 }

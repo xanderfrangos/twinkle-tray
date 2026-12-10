@@ -20,7 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
-const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap } = require("./lgtv-utils")
+const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap } = require("./lgtv-utils")
 const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
@@ -390,6 +390,11 @@ app.on('before-quit', () => {
     clearTimeout(settingsMonitorsUpdateTimer)
     settingsMonitorsUpdateTimer = null
   }
+  if (lgtvBacklightDebounceTimer) {
+    clearTimeout(lgtvBacklightDebounceTimer)
+    lgtvBacklightDebounceTimer = null
+  }
+  pendingLGTVBacklight = {}
   if (softDisplaySleepActive || sleepTimeout) {
     wakeSoftDisplaySleep({ skipLGTV: true }).catch(() => {})
   }
@@ -2021,6 +2026,9 @@ const hotkeyCycleIndexes = []
 let lgtvPowerIsOff = false
 let prePowerOffLGTVBacklight = null
 let lastKnownLGTVBrightness = {}
+let pendingLGTVBacklight = {}
+let lgtvBacklightDebounceTimer = null
+let lgtvBacklightWriteInFlight = false
 
 function getConnectedLGTVCount() {
   return Object.values(monitors || {}).filter((monitor) => /\bLG TV\b/i.test(monitor?.name || "")).length
@@ -2039,8 +2047,40 @@ function sendLGTVBrightnessUpdate() {
   }
 }
 
+async function flushPendingLGTVBacklight() {
+  if (lgtvBacklightWriteInFlight) return
+  lgtvBacklightWriteInFlight = true
+  try {
+    while (Object.keys(pendingLGTVBacklight).length > 0) {
+      const batch = pendingLGTVBacklight
+      pendingLGTVBacklight = {}
+      for (const [device, level] of Object.entries(batch)) {
+        try {
+          await runLGTVCommand(["-backlight", String(minMax(level)), device], { skipStateBroadcast: true })
+        } catch {}
+      }
+    }
+  } finally {
+    lgtvBacklightWriteInFlight = false
+  }
+}
+
+function scheduleLGTVBacklightWrite(targetMap = {}) {
+  Object.assign(pendingLGTVBacklight, targetMap)
+  if (lgtvBacklightDebounceTimer) clearTimeout(lgtvBacklightDebounceTimer)
+  lgtvBacklightDebounceTimer = setTimeout(() => {
+    lgtvBacklightDebounceTimer = null
+    flushPendingLGTVBacklight()
+  }, 120)
+}
+
 function runLGTVCommand(args, options = {}) {
   if (Array.isArray(args) && String(args[0] || "").toLowerCase() === "-backlight" && !options.skipStateBroadcast) {
+    if (lgtvBacklightDebounceTimer) {
+      clearTimeout(lgtvBacklightDebounceTimer)
+      lgtvBacklightDebounceTimer = null
+    }
+    pendingLGTVBacklight = {}
     lastKnownLGTVBrightness = updateLGTVBrightnessMap(
       lastKnownLGTVBrightness,
       args[1],
@@ -3828,6 +3868,8 @@ function notifySettingsMonitorsUpdated() {
 function updateAllBrightness(brightness, mode = "offset") {
 
   let linkedLevelVal
+  let fallbackBase = 100
+  let capturedFallback = false
 
   // Update internal brightness values
   for (let key in monitors) {
@@ -3837,6 +3879,11 @@ function updateAllBrightness(brightness, mode = "offset") {
       // Replace DDC/CI brightness with SDR
       if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
         monitor.brightness = monitor.sdrLevel
+      }
+
+      if (!capturedFallback && Number.isFinite(Number(monitor.brightness))) {
+        fallbackBase = Number(monitor.brightness)
+        capturedFallback = true
       }
 
       let normalizedAdjust = minMax(mode == "set" ? brightness : brightness + monitor.brightness)
@@ -3862,6 +3909,20 @@ function updateAllBrightness(brightness, mode = "offset") {
   // Send brightness updates
   for (let key in monitors) {
     updateBrightnessThrottle(monitors[key].id, monitors[key].brightness, true, false)
+  }
+
+  if (hasConnectedLGTV()) {
+    const nextLGTV = computeNextLGTVBrightnessMap({
+      currentMap: lastKnownLGTVBrightness,
+      brightness,
+      mode,
+      linkedLevelVal: settings.linkedLevelsActive ? linkedLevelVal : undefined,
+      connectedCount: getConnectedLGTVCount(),
+      fallbackBase
+    })
+    lastKnownLGTVBrightness = nextLGTV
+    sendLGTVBrightnessUpdate()
+    scheduleLGTVBacklightWrite(nextLGTV)
   }
 }
 
@@ -5235,6 +5296,9 @@ app.on("ready", async () => {
 
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
+    if (hasConnectedLGTV()) {
+      readLGTVBacklight().then(() => sendLGTVBrightnessUpdate()).catch(() => {})
+    }
 
     if (settings.brightnessAtStartup) setKnownBrightness();
     if (settings.checkTimeAtStartup) {

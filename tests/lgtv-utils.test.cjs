@@ -8,7 +8,8 @@ const {
   getLGTVBacklightQueryArgs,
   getLGTVCommandTimeout,
   parseLGTVBacklightResponse,
-  updateLGTVBrightnessMap
+  updateLGTVBrightnessMap,
+  computeNextLGTVBrightnessMap
 } = require(path.join(root, 'src/lgtv-utils'))
 
 test('getLGTVBacklightQueryArgs produces a valid JSON array argument', () => {
@@ -62,4 +63,30 @@ test('updateLGTVBrightnessMap handles broadcast, single-device, rounding, clampi
   assert.deepEqual(updateLGTVBrightnessMap({ Device1: 80, Device2: 40 }, 120), { Device1: 100, Device2: 100 })
   assert.deepEqual(updateLGTVBrightnessMap({ Device1: 80, Device2: 40 }, -10, 'Device2'), { Device1: 80, Device2: 0 })
   assert.deepEqual(updateLGTVBrightnessMap({ Device1: 80 }, 'not-a-number'), { Device1: 80 })
+})
+
+test('computeNextLGTVBrightnessMap handles rapid offset steps, clamping, set mode, linked levels, and fallback', () => {
+  let map = { Device1: 100 }
+  for (const expected of [80, 60, 40, 20, 0, 0, 20]) {
+    const delta = expected === 0 && map.Device1 === 0 ? -20 : (expected < map.Device1 ? -20 : 20)
+    map = computeNextLGTVBrightnessMap({ currentMap: map, brightness: delta, mode: 'offset' })
+    assert.deepEqual(map, { Device1: expected })
+  }
+
+  assert.deepEqual(
+    computeNextLGTVBrightnessMap({ currentMap: { Device1: 90 }, brightness: 20, mode: 'offset' }),
+    { Device1: 100 }
+  )
+  assert.deepEqual(
+    computeNextLGTVBrightnessMap({ currentMap: { Device1: 90 }, brightness: 35, mode: 'set' }),
+    { Device1: 35 }
+  )
+  assert.deepEqual(
+    computeNextLGTVBrightnessMap({ currentMap: { Device1: 90 }, brightness: -20, mode: 'offset', linkedLevelVal: 55 }),
+    { Device1: 55 }
+  )
+  assert.deepEqual(
+    computeNextLGTVBrightnessMap({ currentMap: {}, brightness: -20, mode: 'offset', connectedCount: 2, fallbackBase: 80 }),
+    { Device1: 60, Device2: 60 }
+  )
 })

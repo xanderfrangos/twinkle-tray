@@ -382,6 +382,9 @@ function stopSystemSleepPrevention() {
 app.on('before-quit', () => {
   isAppQuitting = true
   stopSystemSleepPrevention()
+  if (softDisplaySleepActive || sleepTimeout) {
+    wakeSoftDisplaySleep({ skipLGTV: true }).catch(() => {})
+  }
   if (monitorInventoryRecoveryTimer) {
     clearTimeout(monitorInventoryRecoveryTimer)
     monitorInventoryRecoveryTimer = false
@@ -4134,9 +4137,10 @@ async function wakeSoftDisplaySleep(options = {}) {
   softSleepWindows = []
   softSleepClosingWindows = false
 
-  if (softSleepTurnedOffLGTV || lgtvPowerIsOff) {
-    softSleepTurnedOffLGTV = false
-    lgtvPowerIsOff = false
+  const shouldWakeLGTV = !options.skipLGTV && (softSleepTurnedOffLGTV || lgtvPowerIsOff)
+  softSleepTurnedOffLGTV = false
+  lgtvPowerIsOff = false
+  if (shouldWakeLGTV) {
     sendLGTVCommand("-screenon").catch((e) => {
       console.error("Couldn't unblank LG TV after soft display sleep:", e)
     })

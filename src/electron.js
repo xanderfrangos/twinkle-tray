@@ -3595,7 +3595,9 @@ function normalizeBrightness(brightness, normalize = false, min = 0, max = 100, 
 }
 
 let currentTransition = null
-function transitionBrightness(level, eventMonitors = [], stepSpeed = 1) {
+// onCancel runs if the transition stops early (displays off, or the system just
+// resumed or locked), so the caller can try again later.
+function transitionBrightness(level, eventMonitors = [], stepSpeed = 1, onCancel = null) {
   if (currentTransition !== null) clearInterval(currentTransition);
 
   // Slow down transition
@@ -3616,8 +3618,18 @@ function transitionBrightness(level, eventMonitors = [], stepSpeed = 1) {
 
   const step = (stepSpeed * stepSpeedMult)
 
-  currentTransition = setInterval(() => {
-    if (recentlyWokeUp || isWindowsUserIdle) clearInterval(currentTransition);
+  const transition = setInterval(() => {
+    // Keep going right after the displays wake from idle. Each step writes an
+    // absolute level, so a step a waking monitor misses is corrected by the
+    // next one. Sleep/resume and lock still stop the transition.
+    if (isWindowsUserIdle || (recentlyWokeUp && !recentlyWokeUpFromDisplayIdle)) {
+      // Stop without taking another step
+      clearInterval(transition)
+      if (currentTransition === transition) currentTransition = null;
+      console.log("Brightness transition cancelled: displays are off, or the system just resumed or locked.")
+      if (typeof onCancel === "function") onCancel();
+      return
+    }
     let numDone = 0
     for (let key in monitors) {
       const monitor = monitors[key]
@@ -3646,11 +3658,12 @@ function transitionBrightness(level, eventMonitors = [], stepSpeed = 1) {
       }
       sendToAllWindows('monitors-updated', monitors)
       if (numDone === Object.keys(monitors).length) {
-        clearInterval(currentTransition);
-        currentTransition = null
+        clearInterval(transition);
+        if (currentTransition === transition) currentTransition = null;
       }
     }
   }, settings.updateInterval * transitionIntervalMult)
+  currentTransition = transition
 }
 
 function transitionlessBrightness(level, eventMonitors = []) {
@@ -4102,9 +4115,16 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
           isWindowsUserIdle = false
           console.log("Displays have woken up.")
           if(monitorThreadStartDeferred) startMonitorThread();
+          // Only a display wake if nothing else (sleep, lock) set the flag
+          recentlyWokeUpFromDisplayIdle = !recentlyWokeUp
           recentlyWokeUp = true
           handleMetricsChange("GUID_SESSION_USER_PRESENCE")
-          if(!resumeRecoveryInProgress) clearRecentlyWokeUpLater()
+          if(!resumeRecoveryInProgress) {
+            clearRecentlyWokeUpLater()
+            // Start a time adjustment that came due while the displays were
+            // off now, instead of waiting for the delayed refresh.
+            applyCurrentAdjustmentEvent(false, false)
+          }
         }
       }
     } else if(setting.name === "GUID_VIDEO_POWERDOWN_TIMEOUT") {
@@ -5541,6 +5561,9 @@ function handleMonitorChange(t, e, d) {
 // Monitor system power/lock state to avoid accidentally tripping the WMI
 // auto-disabler and to coalesce the events Windows emits during resume.
 let recentlyWokeUp = false
+// True when recentlyWokeUp was set only because the displays woke from idle
+// (not sleep/resume or lock), so brightness transitions may keep running.
+let recentlyWokeUpFromDisplayIdle = false
 let recentlyWokeUpTimeout = false
 let resumeRecoveryInProgress = false
 let resumeRecoveryHandled = false
@@ -5548,6 +5571,7 @@ function clearRecentlyWokeUpLater() {
   if(recentlyWokeUpTimeout) clearTimeout(recentlyWokeUpTimeout);
   recentlyWokeUpTimeout = setTimeout(() => {
     recentlyWokeUp = false
+    recentlyWokeUpFromDisplayIdle = false
     resumeRecoveryHandled = false
     recentlyWokeUpTimeout = false
   }, 15000)
@@ -5557,6 +5581,7 @@ function clearRecentlyWokeUpLater() {
 powerMonitor.on("resume", async () => {
   console.log("Resuming......")
   recentlyWokeUp = true
+  recentlyWokeUpFromDisplayIdle = false
   resumeRecoveryInProgress = true
   resumeRecoveryHandled = false
   if(recentlyWokeUpTimeout) {
@@ -5656,7 +5681,12 @@ function handleMetricsChange(type) {
     // During startup grace period, use current monitor brightness instead of saved profile
     // This prevents overwriting brightness that was manually set before shutdown
     if (!settings.disableAutoApply && !hasRecentlyInteracted) {
-      if (isStartupGracePeriod) {
+      if (currentTransition !== null) {
+        // A transition (e.g. a time adjustment started on wake) is already
+        // running. Don't restore saved levels over it; the forced update below
+        // continues it from the current level. Still restore gamma ramps.
+        reapplyGammaRamps()
+      } else if (isStartupGracePeriod) {
         setKnownBrightness(true); // useCurrentMonitors = true to preserve current brightness
       } else {
         setKnownBrightness();
@@ -5676,6 +5706,7 @@ function handleMetricsChange(type) {
 powerMonitor.on("suspend", () => {
   console.log("Event: suspend")
   recentlyWokeUp = true
+  recentlyWokeUpFromDisplayIdle = false
   resumeRecoveryHandled = false
   if(recentlyWokeUpTimeout) {
     clearTimeout(recentlyWokeUpTimeout)
@@ -5686,6 +5717,7 @@ powerMonitor.on("lock-screen", () => {
   console.log("Event: lock-screen");
   if (settings.disableOnLockScreen) {
     recentlyWokeUp = true
+    recentlyWokeUpFromDisplayIdle = false
     resumeRecoveryHandled = false
   }
 })
@@ -5998,6 +6030,13 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
       lastTimeEvent = false
     }
 
+    // Brightness can't be set while the displays are off. Don't mark the
+    // event as applied, so it runs when the displays wake up.
+    if (isWindowsUserIdle) {
+      console.log("Displays are off. Time adjustment will be applied when they wake up.")
+      return false
+    }
+
     // Find most recent event
     const foundEvent = getCurrentAdjustmentEvent()
     if (foundEvent) {
@@ -6015,8 +6054,18 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
         }
 
         console.log("Adjusting brightness automatically", foundEvent)
-        lastTimeEvent = Object.assign({}, foundEvent)
-        lastTimeEvent.day = new Date().getDate()
+        const appliedEvent = Object.assign({}, foundEvent)
+        appliedEvent.day = new Date().getDate()
+        lastTimeEvent = appliedEvent
+
+        // If the transition is cancelled before it finishes, forget that this
+        // event was applied so the next background update tries again.
+        const retryLater = () => {
+          if (lastTimeEvent === appliedEvent) {
+            console.log("Time adjustment was interrupted. Will retry on the next background update.")
+            lastTimeEvent = false
+          }
+        }
 
         const applyAdjustment = (readableMonitorIds = false) => {
           if (settings.adjustmentTimeAnimate) {
@@ -6024,7 +6073,7 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
           } else if (instant || settings.adjustmentTimeSpeed === "instant") {
             transitionlessBrightness(foundEvent.brightness, (foundEvent.monitors ? foundEvent.monitors : {}))
           } else {
-            transitionBrightness(foundEvent.brightness, (foundEvent.monitors ? foundEvent.monitors : {}))
+            transitionBrightness(foundEvent.brightness, (foundEvent.monitors ? foundEvent.monitors : {}), 1, retryLater)
           }
         }
 

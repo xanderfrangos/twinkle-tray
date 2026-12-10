@@ -2613,7 +2613,7 @@ ipcMain.on('retry-ddc-validation', () => {
 
 ipcMain.on('request-lgtv-brightness', async (event) => {
   const cliPath = settings.lgtvCliPath || DEFAULT_LGTV_CLI_PATH
-  execFile(cliPath, ["-get_system_settings", "picture", '[\\\"backlight\\\"]'], (error, stdout, stderr) => {
+  execFile(cliPath, ["-get_system_settings", "picture", JSON.stringify(["backlight"])], (error, stdout, stderr) => {
     if (error) {
       console.error(`Couldn't read LG TV backlight using "${cliPath}":`, error)
       event.sender.send('lgtv-brightness', { error: true })
@@ -6196,7 +6196,7 @@ function runLGTVCommand(args) {
 }
 
 async function dimLGTVForIdle() {
-  const output = await runLGTVCommand(["-get_system_settings", "picture", '[\\\"backlight\\\"]'])
+  const output = await runLGTVCommand(["-get_system_settings", "picture", JSON.stringify(["backlight"])])
   let response
   try {
     response = JSON.parse(output)

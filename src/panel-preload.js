@@ -248,10 +248,10 @@ ipc.on('request-height', () => {
     ipc.send('panel-height', window.document.getElementById("panel").offsetHeight)
 })
 
-// Taskbar position recieved
-ipc.on('isRefreshing', (event, newValue) => {
-    window.isRefreshing = newValue
-    window.dispatchEvent(new CustomEvent('isRefreshing', {
+// Whether sliders are locked while the list of displays may change
+ipc.on('sliders-locked', (event, newValue) => {
+    window.slidersLocked = newValue
+    window.dispatchEvent(new CustomEvent('slidersLocked', {
         detail: newValue
     }))
 })
@@ -421,8 +421,8 @@ const vcpMap = {
 }
 window.addEventListener("setVCP", e => {
     if(!window.showPanel) return false;
-    const { monitor, code, value } = e.detail
-    ipc.send("set-vcp", { monitor, code, value })
+    const { monitor, code, value, raw } = e.detail
+    ipc.send("set-vcp", { monitor, code, value, raw })
     if(vcpMap[vcp] && monitor.features[vcpMap[vcp]]) {
         monitor.features[vcpMap[vcp]][0] = level
       }
@@ -449,7 +449,7 @@ window.reactReady = false
 window.theme = "dark"
 window.settings = {}
 window.jsVars = getArgumentVars()
-window.isRefreshing = getArgumentVars().isRefreshing
+window.slidersLocked = getArgumentVars().slidersLocked
 window.isAppX = (getArgumentVars().appName == "twinkle-tray-appx" ? true : false)
 
 window.addEventListener("set-volume", e => {

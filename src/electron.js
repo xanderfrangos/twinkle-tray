@@ -20,6 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
+const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse } = require("./lgtv-utils")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -2008,20 +2009,34 @@ let doingHotkey = false
 const hotkeyCycleIndexes = []
 let lgtvPowerIsOff = false
 
-function sendLGTVCommand(...args) {
+function runLGTVCommand(args, options = {}) {
   return new Promise((resolve, reject) => {
     const cliPath = settings.lgtvCliPath || DEFAULT_LGTV_CLI_PATH
-    execFile(cliPath, args, (error, stdout, stderr) => {
+    const timeout = options.timeout ?? getLGTVCommandTimeout(args)
+    execFile(cliPath, args, { timeout, windowsHide: true }, (error, stdout, stderr) => {
       if (error) {
         console.error(`LGTVcli command failed (${args.join(" ")}) using "${cliPath}":`, error)
         reject(error)
         return
       }
       if (stderr?.trim()) console.error(`LGTVcli reported an error (${args.join(" ")}):`, stderr.trim())
-      if (stdout?.trim()) console.log(`LGTVcli (${args.join(" ")}):`, stdout.trim())
+      if (stdout?.trim() && options.logOutput !== false) console.log(`LGTVcli (${args.join(" ")}):`, stdout.trim())
       resolve(stdout)
     })
   })
+}
+
+function sendLGTVCommand(...args) {
+  return runLGTVCommand(args)
+}
+
+async function readLGTVBacklight(options = {}) {
+  const stdout = await runLGTVCommand(getLGTVBacklightQueryArgs(), { ...options, logOutput: false })
+  const parsed = parseLGTVBacklightResponse(stdout)
+  if (parsed.parseError) {
+    console.error("Couldn't parse LGTVcli backlight response:", parsed.parseError, stdout)
+  }
+  return parsed
 }
 
 async function doHotkey(hotkey, options = {}) {
@@ -2612,33 +2627,19 @@ ipcMain.on('retry-ddc-validation', () => {
 })
 
 ipcMain.on('request-lgtv-brightness', async (event) => {
-  const cliPath = settings.lgtvCliPath || DEFAULT_LGTV_CLI_PATH
-  execFile(cliPath, ["-get_system_settings", "picture", JSON.stringify(["backlight"])], (error, stdout, stderr) => {
-    if (error) {
-      console.error(`Couldn't read LG TV backlight using "${cliPath}":`, error)
-      event.sender.send('lgtv-brightness', { error: true })
-      return
-    }
-    if (stderr?.trim()) console.error("LGTVcli reported an error while reading backlight:", stderr.trim())
-
-    try {
-      const devices = JSON.parse(stdout)
-      const brightness = {}
-      for (const [device, result] of Object.entries(devices || {})) {
-        const value = Number(result?.payload?.settings?.backlight)
-        if (Number.isFinite(value) && value >= 0 && value <= 100) {
-          brightness[device] = Math.round(value)
-        }
-      }
+  try {
+    const { brightness, hasValues } = await readLGTVBacklight()
+    if (!event.sender.isDestroyed()) {
       event.sender.send('lgtv-brightness', {
         brightness,
-        error: Object.keys(brightness).length === 0
+        error: !hasValues
       })
-    } catch (parseError) {
-      console.error("Couldn't parse LGTVcli backlight response:", parseError, stdout)
+    }
+  } catch {
+    if (!event.sender.isDestroyed()) {
       event.sender.send('lgtv-brightness', { error: true })
     }
-  })
+  }
 })
 
 ipcMain.on('request-settings', (event) => {
@@ -6179,21 +6180,6 @@ let lastIdleTime = 0
 
 let preIdleMonitors = {}
 let preIdleLGTVDevices = false
-
-function runLGTVCommand(args) {
-  return new Promise((resolve, reject) => {
-    const cliPath = settings.lgtvCliPath || DEFAULT_LGTV_CLI_PATH
-    execFile(cliPath, args, (error, stdout, stderr) => {
-      if (error) {
-        console.error(`LGTVcli command failed (${args.join(" ")}) using "${cliPath}":`, error)
-        reject(error)
-        return
-      }
-      if (stderr?.trim()) console.error(`LGTVcli reported an error (${args.join(" ")}):`, stderr.trim())
-      resolve(stdout)
-    })
-  })
-}
 
 async function dimLGTVForIdle() {
   const output = await runLGTVCommand(["-get_system_settings", "picture", JSON.stringify(["backlight"])])

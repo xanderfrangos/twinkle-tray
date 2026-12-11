@@ -20,7 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
-const { getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap } = require("./lgtv-utils")
+const { isLGTVMonitorName, getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap, formatTrayTooltip } = require("./lgtv-utils")
 const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
@@ -1422,6 +1422,9 @@ function writeSettings(newSettings = {}, processAfter = true, sendUpdate = true)
   }
 
   if (processAfter) processSettings(newSettings, sendUpdate);
+  if (newSettings.names || newSettings.hideDisplays || newSettings.order) {
+    setTrayPercent()
+  }
 }
 
 
@@ -2036,6 +2039,7 @@ function getConnectedLGTVCount() {
 
 function sendLGTVBrightnessUpdate() {
   try {
+    setTrayPercent()
     if (settingsWindow && !settingsWindow.isDestroyed() && Object.keys(lastKnownLGTVBrightness).length > 0) {
       settingsWindow.webContents.send('lgtv-brightness', {
         brightness: { ...lastKnownLGTVBrightness },
@@ -2116,6 +2120,7 @@ async function readLGTVBacklight(options = {}) {
     console.error("Couldn't parse LGTVcli backlight response:", parsed.parseError, stdout)
   } else if (parsed.hasValues) {
     lastKnownLGTVBrightness = { ...lastKnownLGTVBrightness, ...parsed.brightness }
+    setTrayPercent()
   }
   return parsed
 }
@@ -5467,18 +5472,14 @@ function getDebugTrayMenuItems() {
 function setTrayPercent() {
   try {
     if (tray) {
-      let averagePerc = 0
-      let i = 0
-      for (let key in monitors) {
-        if (monitors[key].type === "ddcci" || monitors[key].type === "wmi" || monitors[key].type === "software" || usesGammaSlider(monitors[key])) {
-          i++
-          averagePerc += monitors[key].brightness
-        }
-      }
-      if (i > 0) {
-        averagePerc = Math.round(averagePerc / i)
-        tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : "") + ' (' + averagePerc + '%)')
-      }
+      tray.setToolTip(formatTrayTooltip({
+        monitors,
+        names: settings?.names,
+        hideDisplays: settings?.hideDisplays,
+        lgtvBrightness: lastKnownLGTVBrightness,
+        usesGammaSliderFn: usesGammaSlider,
+        isDev
+      }))
     }
   } catch (e) {
     console.log(e)

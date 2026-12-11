@@ -9,7 +9,8 @@ const {
   getLGTVCommandTimeout,
   parseLGTVBacklightResponse,
   updateLGTVBrightnessMap,
-  computeNextLGTVBrightnessMap
+  computeNextLGTVBrightnessMap,
+  formatTrayTooltip
 } = require(path.join(root, 'src/lgtv-utils'))
 
 test('getLGTVBacklightQueryArgs produces a valid JSON array argument', () => {
@@ -89,4 +90,42 @@ test('computeNextLGTVBrightnessMap handles rapid offset steps, clamping, set mod
     computeNextLGTVBrightnessMap({ currentMap: {}, brightness: -20, mode: 'offset', connectedCount: 2, fallbackBase: 80 }),
     { Device1: 60, Device2: 60 }
   )
+})
+
+test('formatTrayTooltip formats per-display lines with custom names, order, hidden filter, fallback, and truncation', () => {
+  const monitors = {
+    laptop: { id: 'ID_LAPTOP', key: 'laptop', name: 'Display 1', type: 'wmi', brightness: 80, order: 1 },
+    tv: { id: 'ID_TV', key: 'tv', name: 'LG TV SSCR2', type: 'none', brightness: 50, order: 0 },
+    hiddenMon: { id: 'ID_HID', key: 'hiddenMon', name: 'Hidden', type: 'ddcci', brightness: 30, order: 2 }
+  }
+
+  assert.equal(
+    formatTrayTooltip({
+      monitors,
+      names: { ID_TV: 'Nappali TV' },
+      hideDisplays: { hiddenMon: true },
+      lgtvBrightness: { Device1: 60 }
+    }),
+    'Nappali TV (60%)\nDisplay 1 (80%)'
+  )
+
+  // Before LG TV brightness is read, un-synced LG TV is omitted while WMI display is shown
+  assert.equal(
+    formatTrayTooltip({ monitors, hideDisplays: { hiddenMon: true }, lgtvBrightness: {} }),
+    'Display 1 (80%)'
+  )
+
+  // Empty fallback
+  assert.equal(formatTrayTooltip({ monitors: {}, isDev: false }), 'Twinkle Tray')
+  assert.equal(formatTrayTooltip({ monitors: {}, isDev: true }), 'Twinkle Tray (Dev)')
+
+  // Long names stay within 127 characters while preserving percentages
+  const longMonitors = {
+    a: { id: 'A', key: 'a', name: 'A'.repeat(90), type: 'wmi', brightness: 75, order: 0 },
+    b: { id: 'B', key: 'b', name: 'LG TV ' + 'B'.repeat(90), type: 'none', order: 1 }
+  }
+  const truncated = formatTrayTooltip({ monitors: longMonitors, lgtvBrightness: { Device1: 45 } })
+  assert.ok(truncated.length <= 127, `expected <= 127 chars, got ${truncated.length}`)
+  assert.ok(truncated.includes('(75%)'))
+  assert.ok(truncated.includes('(45%)'))
 })

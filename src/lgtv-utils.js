@@ -103,12 +103,94 @@ function computeNextLGTVBrightnessMap({
   return next
 }
 
+function isLGTVMonitorName(name) {
+  return /\bLG TV\b/i.test(name || "")
+}
+
+function formatTrayTooltip({
+  monitors = {},
+  names = {},
+  hideDisplays = {},
+  lgtvBrightness = {},
+  usesGammaSliderFn = () => false,
+  isDev = false,
+  maxLength = 127
+} = {}) {
+  const fallback = "Twinkle Tray" + (isDev ? " (Dev)" : "")
+  const allList = Object.values(monitors || {}).filter(Boolean)
+  const lgtvList = allList.filter((m) => isLGTVMonitorName(m?.name))
+  const sorted = allList.slice().sort((a, b) => {
+    const aOrder = a?.order === undefined ? 999 : Number(a.order)
+    const bOrder = b?.order === undefined ? 999 : Number(b.order)
+    return aOrder - bOrder
+  })
+
+  const entries = []
+  for (const monitor of sorted) {
+    if (monitor.key && hideDisplays?.[monitor.key] === true) continue
+    const isLGTV = isLGTVMonitorName(monitor.name)
+    const isRegular = (
+      monitor.type === "ddcci" ||
+      monitor.type === "wmi" ||
+      monitor.type === "studio-display" ||
+      monitor.type === "software" ||
+      Boolean(usesGammaSliderFn(monitor))
+    )
+    if (!isLGTV && !isRegular) continue
+
+    let rawPercent
+    if (isLGTV) {
+      const deviceKey = `Device${lgtvList.indexOf(monitor) + 1}`
+      if (lgtvBrightness && Object.prototype.hasOwnProperty.call(lgtvBrightness, deviceKey)) {
+        rawPercent = lgtvBrightness[deviceKey]
+      } else if (monitor.lgtvSynced) {
+        rawPercent = monitor.brightness
+      }
+    } else {
+      rawPercent = monitor.brightness
+    }
+
+    if (rawPercent === undefined || rawPercent === null || rawPercent === "" || typeof rawPercent === "boolean") continue
+    const num = Number(rawPercent)
+    if (!Number.isFinite(num)) continue
+
+    const clamped = Math.max(0, Math.min(100, Math.round(num)))
+    const customName = (monitor.id && names && typeof names[monitor.id] === "string" && names[monitor.id].trim())
+      ? names[monitor.id].trim()
+      : ""
+    const displayName = customName || String(monitor.name || "Display").trim() || "Display"
+    entries.push({ name: displayName, suffix: ` (${clamped}%)` })
+  }
+
+  if (entries.length === 0) return fallback
+
+  let joined = entries.map((e) => `${e.name}${e.suffix}`).join("\n")
+  if (joined.length > maxLength) {
+    const fixedOverhead = (entries.length - 1) + entries.reduce((sum, e) => sum + e.suffix.length, 0)
+    const availableForNames = Math.max(entries.length, maxLength - fixedOverhead)
+    const perNameMax = Math.max(1, Math.floor(availableForNames / entries.length))
+    joined = entries.map((e) => {
+      let shortName = e.name
+      if (shortName.length > perNameMax) {
+        shortName = perNameMax > 1
+          ? shortName.slice(0, perNameMax - 1).trimEnd() + "…"
+          : shortName.slice(0, 1)
+      }
+      return `${shortName}${e.suffix}`
+    }).join("\n").slice(0, maxLength)
+  }
+
+  return joined
+}
+
 module.exports = {
   DEFAULT_LGTV_CLI_TIMEOUT_MS,
   LGTV_POWER_ON_TIMEOUT_MS,
+  isLGTVMonitorName,
   getLGTVBacklightQueryArgs,
   getLGTVCommandTimeout,
   parseLGTVBacklightResponse,
   updateLGTVBrightnessMap,
-  computeNextLGTVBrightnessMap
+  computeNextLGTVBrightnessMap,
+  formatTrayTooltip
 }

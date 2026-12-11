@@ -10,7 +10,8 @@ const {
   parseLGTVBacklightResponse,
   updateLGTVBrightnessMap,
   computeNextLGTVBrightnessMap,
-  formatTrayTooltip
+  formatTrayTooltip,
+  findOverlayMonitorKey
 } = require(path.join(root, 'src/lgtv-utils'))
 
 test('getLGTVBacklightQueryArgs produces a valid JSON array argument', () => {
@@ -128,4 +129,96 @@ test('formatTrayTooltip formats per-display lines with custom names, order, hidd
   assert.ok(truncated.length <= 127, `expected <= 127 chars, got ${truncated.length}`)
   assert.ok(truncated.includes('(75%)'))
   assert.ok(truncated.includes('(45%)'))
+})
+
+test('findOverlayMonitorKey matches active physical screen for closed-lid, extended desktop, and hidden displays', () => {
+  // Closed-lid laptop (no bounds) + 4K LG TV at (0, 0)
+  const closedLidMonitors = {
+    laptopKey: { id: 'ID_LAPTOP', key: 'laptopKey', name: 'Display 1', type: 'wmi', brightness: 80 },
+    tvKey: {
+      id: 'ID_TV',
+      key: 'tvKey',
+      name: 'LG TV SSCR2',
+      type: 'none',
+      brightness: 60,
+      bounds: { width: 3840, height: 2160, position: { x: 0, y: 0 } }
+    }
+  }
+  assert.equal(
+    findOverlayMonitorKey({
+      monitors: closedLidMonitors,
+      physicalRect: { x: 0, y: 0, width: 3840, height: 2160 }
+    }),
+    'tvKey'
+  )
+
+  // Dual-screen extended desktop: laptop on the left (-2560, 0), LG TV on the right (0, 0)
+  const dualMonitors = {
+    laptopKey: {
+      id: 'ID_LAPTOP',
+      key: 'laptopKey',
+      name: 'Display 1',
+      type: 'wmi',
+      brightness: 80,
+      bounds: { width: 2560, height: 1600, position: { x: -2560, y: 0 } }
+    },
+    tvKey: {
+      id: 'ID_TV',
+      key: 'tvKey',
+      name: 'LG TV SSCR2',
+      type: 'none',
+      brightness: 60,
+      bounds: { width: 3840, height: 2160, position: { x: 0, y: 0 } }
+    }
+  }
+  assert.equal(
+    findOverlayMonitorKey({
+      monitors: dualMonitors,
+      physicalRect: { x: -2560, y: 0, width: 2560, height: 1600 }
+    }),
+    'laptopKey'
+  )
+  assert.equal(
+    findOverlayMonitorKey({
+      monitors: dualMonitors,
+      physicalRect: { x: 0, y: 0, width: 3840, height: 2160 }
+    }),
+    'tvKey'
+  )
+
+  // Hidden display is ignored
+  assert.equal(
+    findOverlayMonitorKey({
+      monitors: dualMonitors,
+      physicalRect: { x: 0, y: 0, width: 3840, height: 2160 },
+      hideDisplays: { tvKey: true }
+    }),
+    null
+  )
+
+  // Uncontrollable non-LGTV type="none" display is ignored unless gamma slider is enabled
+  const dummyMonitors = {
+    dummyKey: {
+      id: 'ID_DUMMY',
+      key: 'dummyKey',
+      name: 'Generic Capture Card',
+      type: 'none',
+      bounds: { width: 1920, height: 1080, position: { x: 0, y: 0 } }
+    }
+  }
+  assert.equal(
+    findOverlayMonitorKey({
+      monitors: dummyMonitors,
+      physicalRect: { x: 0, y: 0, width: 1920, height: 1080 }
+    }),
+    null
+  )
+  assert.equal(
+    findOverlayMonitorKey({
+      monitors: dummyMonitors,
+      physicalRect: { x: 0, y: 0, width: 1920, height: 1080 },
+      usesGammaSliderFn: () => true
+    }),
+    'dummyKey'
+  )
 })

@@ -183,6 +183,75 @@ function formatTrayTooltip({
   return joined
 }
 
+function findOverlayMonitorKey({
+  monitors = {},
+  physicalRect = null,
+  hideDisplays = {},
+  usesGammaSliderFn = () => false
+} = {}) {
+  if (!physicalRect || typeof physicalRect !== "object") return null
+  const rx = Number(physicalRect.x)
+  const ry = Number(physicalRect.y)
+  const rw = Number(physicalRect.width) || 0
+  const rh = Number(physicalRect.height) || 0
+  if (!Number.isFinite(rx) || !Number.isFinite(ry)) return null
+
+  const candidates = Object.entries(monitors || {}).filter(([mapKey, monitor]) => {
+    if (!monitor) return false
+    const hideKey = monitor.key ?? mapKey
+    if (hideKey && hideDisplays?.[hideKey] === true) return false
+    const isLGTV = isLGTVMonitorName(monitor.name)
+    const isRegular = (
+      monitor.type === "ddcci" ||
+      monitor.type === "wmi" ||
+      monitor.type === "studio-display" ||
+      monitor.type === "software" ||
+      Boolean(usesGammaSliderFn(monitor))
+    )
+    if (!isLGTV && !isRegular) return false
+    const pos = monitor?.bounds?.position
+    return Boolean(pos && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y)))
+  })
+
+  if (candidates.length === 0) return null
+
+  let bestKey = null
+  let bestScore = Infinity
+  for (const [mapKey, monitor] of candidates) {
+    const px = Number(monitor.bounds.position.x)
+    const py = Number(monitor.bounds.position.y)
+    const dx = Math.abs(px - rx)
+    const dy = Math.abs(py - ry)
+    if (dx <= 8 && dy <= 8) {
+      const mw = Number(monitor.bounds.width) || 0
+      const mh = Number(monitor.bounds.height) || 0
+      const sizeDiff = (rw > 0 && mw > 0 ? Math.abs(mw - rw) : 0) + (rh > 0 && mh > 0 ? Math.abs(mh - rh) : 0)
+      const score = (dx + dy) * 1000 + sizeDiff
+      if (score < bestScore) {
+        bestScore = score
+        bestKey = monitor.key || mapKey
+      }
+    }
+  }
+  if (bestKey !== null) return bestKey
+
+  if (rw > 0 && rh > 0) {
+    const cx = rx + rw / 2
+    const cy = ry + rh / 2
+    for (const [mapKey, monitor] of candidates) {
+      const px = Number(monitor.bounds.position.x)
+      const py = Number(monitor.bounds.position.y)
+      const mw = Number(monitor.bounds.width) || 0
+      const mh = Number(monitor.bounds.height) || 0
+      if (mw > 0 && mh > 0 && cx >= px && cx < px + mw && cy >= py && cy < py + mh) {
+        return monitor.key || mapKey
+      }
+    }
+  }
+
+  return null
+}
+
 module.exports = {
   DEFAULT_LGTV_CLI_TIMEOUT_MS,
   LGTV_POWER_ON_TIMEOUT_MS,
@@ -192,5 +261,6 @@ module.exports = {
   parseLGTVBacklightResponse,
   updateLGTVBrightnessMap,
   computeNextLGTVBrightnessMap,
-  formatTrayTooltip
+  formatTrayTooltip,
+  findOverlayMonitorKey
 }

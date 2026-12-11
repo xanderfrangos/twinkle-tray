@@ -20,7 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
-const { isLGTVMonitorName, getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap, formatTrayTooltip } = require("./lgtv-utils")
+const { isLGTVMonitorName, getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap, formatTrayTooltip, findOverlayMonitorKey } = require("./lgtv-utils")
 const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
@@ -2238,6 +2238,7 @@ async function doHotkey(hotkey, options = {}) {
 
           // Determine applicable monitors and new values
           for (const monitor of Object.values(monitors)) {
+            if (isLGTVMonitor(monitor) && action.target === "brightness") continue
 
             let applicable = false
             if (action.allMonitors || (settings.linkedLevelsActive && !settings.hotkeysBreakLinkedLevels)) {
@@ -2366,6 +2367,7 @@ async function doHotkey(hotkey, options = {}) {
           if (action.includeLGTV && action.type === "set" && action.target === "brightness") {
             const brightness = Number(action.value)
             if (Number.isFinite(brightness)) {
+              showOverlay = true
               await sendLGTVCommand("-backlight", String(minMax(brightness)))
             }
           }
@@ -2387,10 +2389,105 @@ async function doHotkey(hotkey, options = {}) {
   }
 }
 
+let lastOverlayMonitorKey = undefined
+let lastOverlayDisplayId = undefined
+
+function getOverlayTargetAndBounds() {
+  let targetDisplay = null
+  try {
+    targetDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  } catch {}
+  if (!targetDisplay) {
+    targetDisplay = screen.getPrimaryDisplay()
+  }
+
+  let physRect = targetDisplay?.bounds || null
+  try {
+    if (targetDisplay?.bounds && typeof screen.dipToScreenRect === "function") {
+      physRect = screen.dipToScreenRect(null, targetDisplay.bounds)
+    }
+  } catch {}
+
+  const overlayMonitorKey = findOverlayMonitorKey({
+    monitors,
+    physicalRect: physRect,
+    hideDisplays: settings?.hideDisplays,
+    usesGammaSliderFn: usesGammaSlider
+  })
+
+  let monitorCount = 0
+  if (overlayMonitorKey) {
+    monitorCount = 1
+  } else {
+    Object.values(monitors).forEach((monitor) => {
+      if ((isLGTVMonitor(monitor) || monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) {
+        monitorCount++
+      }
+    })
+    if (monitorCount && settings.linkedLevelsActive) {
+      monitorCount = 1
+    }
+  }
+  if (monitorCount < 1) monitorCount = 1
+
+  const workArea = targetDisplay?.workArea || { x: 0, y: 0, width: 1920, height: 1080 }
+  const dispBounds = targetDisplay?.bounds || workArea
+
+  let bounds
+  if (settings?.isWin11) {
+    const panelHeight = 14 + 36 + (28 * monitorCount)
+    const panelWidth = 216
+
+    // Only add gap if the taskbar is actually hidden (not taking up space).
+    // This handles per-monitor auto-hide mods (e.g., Windhawk) where the global
+    // auto-hide registry setting doesn't reflect the actual state on each monitor.
+    const taskbarActuallyHidden = dispBounds.height === workArea.height
+
+    let gap = 0
+    if (taskbarActuallyHidden && detectedTaskbarHide) {
+      gap = detectedTaskbarHeight
+    }
+    if (typeof settings.overrideTaskbarGap === "number") {
+      gap = settings.overrideTaskbarGap
+    }
+
+    bounds = {
+      width: panelWidth,
+      height: panelHeight,
+      x: parseInt(workArea.x + (workArea.width - panelWidth) / 2),
+      y: parseInt(workArea.y + workArea.height - panelHeight - gap)
+    }
+  } else {
+    // Win10 style
+    const panelOffset = 40
+    bounds = {
+      width: 26 + (40 * monitorCount),
+      height: 138,
+      x: workArea.x + panelOffset + 10 + (panelSize.taskbar.position === "LEFT" ? panelSize.taskbar.gap : 0),
+      y: workArea.y + panelOffset + 20
+    }
+  }
+
+  return {
+    targetDisplay,
+    overlayMonitorKey,
+    monitorCount,
+    bounds
+  }
+}
+
 function hotkeyOverlayStart(timeout = 3000, force = true) {
   if (currentOverlayType() === "disabled") return false;
   if (canReposition) {
     hotkeyOverlayShow()
+  } else if (mainWindow) {
+    const { targetDisplay, overlayMonitorKey, bounds } = getOverlayTargetAndBounds()
+    if (overlayMonitorKey !== lastOverlayMonitorKey || targetDisplay?.id !== lastOverlayDisplayId) {
+      lastOverlayMonitorKey = overlayMonitorKey
+      lastOverlayDisplayId = targetDisplay?.id
+      sendToAllWindows("overlay-monitor", overlayMonitorKey)
+      mainWindow.setBounds(bounds)
+    }
   }
   // Resume mouse events if disabled
   pauseMouseEvents(false)
@@ -2405,19 +2502,16 @@ async function hotkeyOverlayShow() {
   if (startHideTimeout) clearTimeout(startHideTimeout);
   startHideTimeout = null;
 
+  const { targetDisplay, overlayMonitorKey, bounds } = getOverlayTargetAndBounds()
+  lastOverlayMonitorKey = overlayMonitorKey
+  lastOverlayDisplayId = targetDisplay?.id
+
   mainWindow.showInactive()
 
   setAlwaysOnTop(true)
+  sendToAllWindows("overlay-monitor", overlayMonitorKey)
   sendToAllWindows("display-mode", "overlay")
   panelState = "overlay"
-  let monitorCount = 0
-  Object.values(monitors).forEach((monitor) => {
-    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
-  })
-
-  if (monitorCount && settings.linkedLevelsActive) {
-    monitorCount = 1
-  }
 
   canReposition = false
   if (settings.useAcrylic) {
@@ -2425,44 +2519,11 @@ async function hotkeyOverlayShow() {
   }
   await toggleTray(true, true)
 
-  if (settings?.isWin11) {
-    const panelHeight = 14 + 36 + (28 * monitorCount)
-    const panelWidth = 216
-    const primaryDisplay = screen.getPrimaryDisplay()
-
-    // Only add gap if the taskbar is actually hidden (not taking up space).
-    // This handles per-monitor auto-hide mods (e.g., Windhawk) where the global
-    // auto-hide registry setting doesn't reflect the actual state on each monitor.
-    const taskbarActuallyHidden = primaryDisplay.bounds.height === primaryDisplay.workArea.height
-
-    let gap = 0
-    if(taskbarActuallyHidden && detectedTaskbarHide) {
-      gap = detectedTaskbarHeight
-    }
-    if (typeof settings.overrideTaskbarGap === "number") {
-      gap = settings.overrideTaskbarGap
-    }
-
-    const bounds = {
-      width: panelWidth,
-      height: panelHeight,
-      x: parseInt((primaryDisplay.workArea.width - panelWidth) / 2),
-      y: parseInt(primaryDisplay.workArea.height - panelHeight - gap)
-    }
-    mainWindow.setBounds(bounds)
-  } else {
-    // Win10 style
-    const panelOffset = 40
-    mainWindow.setBounds({
-      width: 26 + (40 * monitorCount),
-      height: 138,
-      x: panelOffset + 10 + (panelSize.taskbar.position === "LEFT" ? panelSize.taskbar.gap : 0),
-      y: panelOffset + 20
-    })
-  }
+  mainWindow.setBounds(bounds)
 
   // Dumb stuff to prevent UI flicker
   setTimeout(() => {
+    sendToAllWindows("overlay-monitor", overlayMonitorKey)
     sendToAllWindows("display-mode", "overlay")
     setTimeout(() => {
       mainWindow.setOpacity(1)
@@ -2484,9 +2545,12 @@ function hotkeyOverlayHide(force = true) {
   clearTimeout(hotkeyOverlayTimeout)
   setAlwaysOnTop(false)
   canReposition = true
+  lastOverlayMonitorKey = undefined
+  lastOverlayDisplayId = undefined
   if (!mainWindow.webContents.isDevToolsOpened()) {
     sendToAllWindows("panelBlur")
     showPanel(false)
+    sendToAllWindows("overlay-monitor", null)
     sendToAllWindows("display-mode", "normal")
   }
   hotkeyOverlayTimeout = false
@@ -5669,12 +5733,14 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
         showPanel(false)
         hotkeyOverlayHide()
         setTimeout(() => {
+          sendToAllWindows("overlay-monitor", null)
           sendToAllWindows("display-mode", "normal")
           //toggleTray(doRefresh, isOverlay)
         }, 300)
         return false
       }
       sendMicaWallpaper()
+      sendToAllWindows("overlay-monitor", null)
       sendToAllWindows("display-mode", "normal")
       showPanel(true, panelSize.height)
       panelState = "visible"

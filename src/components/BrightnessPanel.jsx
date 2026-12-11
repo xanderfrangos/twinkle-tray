@@ -4,7 +4,7 @@ import DDCCISliders from "./DDCCISliders"
 import HDRSliders from "./HDRSliders";
 import TranslateReact from "../TranslateReact"
 import getMonitorName from "../utils/BrightnessPanel/getMonitorName";
-import { usesGammaSlider, isAdjustableDisplay } from "./utilts/monitor.util";
+import { usesGammaSlider, isAdjustableDisplay, isLGTVDisplay } from "./utilts/monitor.util";
 
 const BrightnessPanel = memo(function BrightnessPanel() {
 
@@ -271,7 +271,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
         let lastValidMonitor
         for(const key in state.monitors) {
           const monitor = state.monitors[key]
-          if(monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor)) {
+          if(monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor) || isLGTVDisplay(monitor)) {
            lastValidMonitor = monitor 
           }
         }
@@ -314,7 +314,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
           if ((!isAdjustableDisplay(monitor) && monitor.hdr !== "active") || window.settings?.hideDisplays?.[monitor.key] === true) {
             return (<div key={monitor.key}></div>)
           } else {
-            if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor)) {
+            if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor) || isLGTVDisplay(monitor)) {
 
               let hasFeatures = true
               let featureCount = 0
@@ -352,7 +352,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
               }
 
               // Check if it's an HDR display and only supports SDR brightness adjustment.
-              const isHDROnlySDR = (monitor.hdr === "active" || monitor.hdr === "supported") && monitor.type === "none" && !usesGammaSlider(monitor);
+              const isHDROnlySDR = (monitor.hdr === "active" || monitor.hdr === "supported") && monitor.type === "none" && !usesGammaSlider(monitor) && !isLGTVDisplay(monitor);
               
               if (!useFeatures || !hasFeatures) {
                 // For HDR displays that only support SDR, the HDR slider is displayed directly instead of the regular brightness slider.

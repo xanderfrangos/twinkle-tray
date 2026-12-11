@@ -2032,14 +2032,49 @@ let lastKnownLGTVBrightness = {}
 let pendingLGTVBacklight = {}
 let lgtvBacklightDebounceTimer = null
 let lgtvBacklightWriteInFlight = false
+let lastLGTVEagerRead = 0
 
-function getConnectedLGTVCount() {
-  return Object.values(monitors || {}).filter((monitor) => /\bLG TV\b/i.test(monitor?.name || "")).length
+function isLGTVMonitor(monitor) {
+  return isLGTVMonitorName(monitor?.name)
 }
 
-function sendLGTVBrightnessUpdate() {
+function getConnectedLGTVCount() {
+  return Object.values(monitors || {}).filter((monitor) => isLGTVMonitor(monitor)).length
+}
+
+function getLGTVDeviceKeyForMonitor(targetMonitor, monitorsMap = monitors) {
+  const lgtvList = Object.values(monitorsMap || {}).filter((monitor) => isLGTVMonitor(monitor))
+  const idx = lgtvList.indexOf(targetMonitor)
+  return `Device${(idx >= 0 ? idx : 0) + 1}`
+}
+
+function syncLGTVMonitorBrightness(targetMonitors = monitors) {
+  let changed = false
+  const lgtvList = Object.values(targetMonitors || {}).filter((monitor) => isLGTVMonitor(monitor))
+  lgtvList.forEach((monitor, idx) => {
+    const deviceKey = `Device${idx + 1}`
+    const raw = lastKnownLGTVBrightness?.[deviceKey]
+    if (raw === undefined || raw === null || !Number.isFinite(Number(raw))) return
+    const clamped = minMax(Math.round(Number(raw)))
+    if (monitor.brightness !== clamped || monitor.brightnessRaw !== clamped || monitor.lgtvSynced !== true) {
+      monitor.brightness = clamped
+      monitor.brightnessRaw = clamped
+      monitor.brightnessMax = 100
+      monitor.lgtvSynced = true
+      changed = true
+    }
+  })
+  return changed
+}
+
+function sendLGTVBrightnessUpdate(options = {}) {
   try {
+    const changed = syncLGTVMonitorBrightness(monitors)
     setTrayPercent()
+    if (changed && !options.skipPanelBroadcast) {
+      sendToAllWindows('monitors-updated', monitors)
+      notifySettingsMonitorsUpdated()
+    }
     if (settingsWindow && !settingsWindow.isDestroyed() && Object.keys(lastKnownLGTVBrightness).length > 0) {
       settingsWindow.webContents.send('lgtv-brightness', {
         brightness: { ...lastKnownLGTVBrightness },
@@ -2120,6 +2155,10 @@ async function readLGTVBacklight(options = {}) {
     console.error("Couldn't parse LGTVcli backlight response:", parsed.parseError, stdout)
   } else if (parsed.hasValues) {
     lastKnownLGTVBrightness = { ...lastKnownLGTVBrightness, ...parsed.brightness }
+    if (syncLGTVMonitorBrightness(monitors)) {
+      sendToAllWindows('monitors-updated', monitors)
+      notifySettingsMonitorsUpdated()
+    }
     setTrayPercent()
   }
   return parsed
@@ -3281,6 +3320,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
       }
     }
   }
+  syncLGTVMonitorBrightness(monitors)
 }
 
 function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 0) {
@@ -3298,6 +3338,7 @@ function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 
     settleFeatureReadings(monitor, current, readStartedAt)
   }
 
+  syncLGTVMonitorBrightness(newMonitors)
   monitors = newMonitors
   lastCompletedRefresh = Date.now()
   lightSensor.setMonitors(monitors)
@@ -3908,16 +3949,9 @@ function updateAllBrightness(brightness, mode = "offset") {
     }
   }
 
-  // Update UI
-  sendToAllWindows('monitors-updated', monitors);
-
-  // Send brightness updates
-  for (let key in monitors) {
-    updateBrightnessThrottle(monitors[key].id, monitors[key].brightness, true, false)
-  }
-
+  let nextLGTV = null
   if (hasConnectedLGTV()) {
-    const nextLGTV = computeNextLGTVBrightnessMap({
+    nextLGTV = computeNextLGTVBrightnessMap({
       currentMap: lastKnownLGTVBrightness,
       brightness,
       mode,
@@ -3926,7 +3960,22 @@ function updateAllBrightness(brightness, mode = "offset") {
       fallbackBase
     })
     lastKnownLGTVBrightness = nextLGTV
-    sendLGTVBrightnessUpdate()
+    syncLGTVMonitorBrightness(monitors)
+  }
+
+  // Update UI
+  sendToAllWindows('monitors-updated', monitors);
+
+  // Send brightness updates
+  for (let key in monitors) {
+    if (isLGTVMonitor(monitors[key])) continue
+    updateBrightnessThrottle(monitors[key].id, monitors[key].brightness, true, false)
+  }
+
+  if (nextLGTV) {
+    sendLGTVBrightnessUpdate({ skipPanelBroadcast: true })
+    updateKnownDisplays()
+    notifySettingsMonitorsUpdated()
     scheduleLGTVBacklightWrite(nextLGTV)
   }
 }
@@ -4085,7 +4134,7 @@ const SOFT_SLEEP_BLACKOUT_URL = "data:text/html;charset=utf-8," + encodeURICompo
 )
 
 function hasConnectedLGTV() {
-  return Object.values(monitors || {}).some((monitor) => /\bLG TV\b/i.test(monitor?.name || ""))
+  return Object.values(monitors || {}).some((monitor) => isLGTVMonitor(monitor))
 }
 
 async function enterSoftDisplaySleep(mode = "ps", options = {}) {
@@ -4366,7 +4415,36 @@ ipcMain.on('request-colors', () => {
 
 ipcMain.on('update-brightness', function (event, data) {
   setRecentlyInteracted(true)
-  updateBrightness(data.index, data.level)
+  const index = data?.index
+  const targetMonitor = (typeof index === "string" && index * 1 != index)
+    ? Object.values(monitors).find((display) => display?.id?.indexOf(index) === 0)
+    : monitors?.[index]
+
+  if (targetMonitor && isLGTVMonitor(targetMonitor) && !(targetMonitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[targetMonitor.key])) {
+    if (settings.hideDisplays?.[targetMonitor.key] !== true && !shouldSkipDisplay(targetMonitor)) {
+      const parsedLevel = Number(data?.level)
+      if (Number.isFinite(parsedLevel)) {
+        const clamped = minMax(Math.round(parsedLevel))
+        const deviceKey = getLGTVDeviceKeyForMonitor(targetMonitor, monitors)
+        targetMonitor.brightness = clamped
+        targetMonitor.brightnessRaw = clamped
+        targetMonitor.brightnessMax = 100
+        targetMonitor.lgtvSynced = true
+        lastKnownLGTVBrightness = updateLGTVBrightnessMap(
+          lastKnownLGTVBrightness,
+          clamped,
+          deviceKey,
+          getConnectedLGTVCount()
+        )
+        sendLGTVBrightnessUpdate({ skipPanelBroadcast: true })
+        updateKnownDisplays()
+        notifySettingsMonitorsUpdated()
+        scheduleLGTVBacklightWrite({ [deviceKey]: clamped })
+      }
+    }
+  } else {
+    updateBrightness(data.index, data.level)
+  }
 
   // If overlay is visible, keep it open
   if (hotkeyOverlayTimeout) {
@@ -5570,6 +5648,10 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
 
   if (doRefresh && !isOverlay) {
     tryEagerUpdate(false)
+    if (hasConnectedLGTV() && !lgtvBacklightDebounceTimer && !lgtvBacklightWriteInFlight && Date.now() - lastLGTVEagerRead > 5000) {
+      lastLGTVEagerRead = Date.now()
+      readLGTVBacklight().catch(() => {})
+    }
     getThemeRegistry()
     getSettings()
 

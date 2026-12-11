@@ -23,7 +23,11 @@ export function usesGammaSlider(monitor) {
 }
 
 // Displays without a detected brightness control are typed "none", but the
-// gamma slider still gives them a primary slider.
+// gamma slider or LG TV backlight control still gives them a primary slider.
 export function isAdjustableDisplay(monitor) {
-    return (monitor?.type !== "none" || usesGammaSlider(monitor))
+    return (monitor?.type !== "none" || usesGammaSlider(monitor) || isLGTVDisplay(monitor))
+}
+
+export function isLGTVDisplay(monitor) {
+    return /\bLG TV\b/i.test(monitor?.name || "")
 }

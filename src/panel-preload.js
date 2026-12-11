@@ -240,8 +240,19 @@ ipc.on('taskbar', (event, taskbar) => {
 
 // Set display mode (overlay or normal)
 ipc.on('display-mode', (event, mode) => {
+    window.displayMode = mode || "normal"
     window.document.getElementById("root").dataset["mode"] = mode
+    window.dispatchEvent(new CustomEvent('displayModeChanged', {
+        detail: window.displayMode
+    }))
     shouldSendHeightUpdate()
+})
+
+ipc.on('overlay-monitor', (event, monitorKey) => {
+    window.overlayMonitorKey = monitorKey || null
+    window.dispatchEvent(new CustomEvent('overlayMonitorChanged', {
+        detail: window.overlayMonitorKey
+    }))
 })
 
 ipc.on('request-height', () => {
@@ -444,6 +455,8 @@ window.turnOffDisplays = turnOffDisplays
 window.allMonitors = []
 window.lastUpdate = Date.now()
 window.showPanel = false
+window.displayMode = "normal"
+window.overlayMonitorKey = null
 window.isAcrylic = false
 window.reactReady = false
 window.theme = "dark"

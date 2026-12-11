@@ -4,7 +4,7 @@ import DDCCISliders from "./DDCCISliders"
 import HDRSliders from "./HDRSliders";
 import TranslateReact from "../TranslateReact"
 import getMonitorName from "../utils/BrightnessPanel/getMonitorName";
-import { usesGammaSlider, isAdjustableDisplay } from "./utilts/monitor.util";
+import { usesGammaSlider, isAdjustableDisplay, isLGTVDisplay } from "./utilts/monitor.util";
 
 const BrightnessPanel = memo(function BrightnessPanel() {
 
@@ -23,6 +23,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   const [doBackgroundEvent, setDoBackgroundEvent] = useState(false)
   const [levelsChanged, setLevelsChanged] = useState(false)
   const [init, setInit] = useState(false)
+  const [displayMode, setDisplayMode] = useState(window.displayMode || "normal")
+  const [overlayMonitorKey, setOverlayMonitorKey] = useState(window.overlayMonitorKey || null)
   // Monitors whose level the user changed since the last send. Only these are
   // sent, so opening the panel never writes old values back to every monitor.
   const changedMonitors = useRef(new Set())
@@ -218,6 +220,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     const handleSleepUpdated = (e) => recievedSleep(e)
     const handleSlidersLockedUpdated = (e) => handleSlidersLockedUpdate(e)
     const handleProgressUpdated = (e) => handleUpdateProgress(e)
+    const handleDisplayModeChanged = (e) => setDisplayMode(e.detail || "normal")
+    const handleOverlayMonitorChanged = (e) => setOverlayMonitorKey(e.detail || null)
 
     window.addEventListener("monitorsUpdated", handleMonitorsUpdated)
     window.addEventListener("settingsUpdated", handleSettingsUpdated)
@@ -225,6 +229,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     window.addEventListener("updateUpdated", handleUpdateUpdated)
     window.addEventListener("sleepUpdated", handleSleepUpdated)
     window.addEventListener("slidersLocked", handleSlidersLockedUpdated)
+    window.addEventListener("displayModeChanged", handleDisplayModeChanged)
+    window.addEventListener("overlayMonitorChanged", handleOverlayMonitorChanged)
 
     if (window.isAppX === false) {
       window.addEventListener("updateProgress", handleProgressUpdated)
@@ -233,6 +239,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     // The lock can change between the first draw and adding the listener
     // above. The preload always keeps window.slidersLocked current.
     setState(prev => (prev.slidersLocked === window.slidersLocked ? prev : { ...prev, slidersLocked: window.slidersLocked }))
+    setDisplayMode(window.displayMode || "normal")
+    setOverlayMonitorKey(window.overlayMonitorKey || null)
 
     // Update brightness every interval, if changed
     window.requestSettings()
@@ -247,6 +255,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       window.removeEventListener("updateUpdated", handleUpdateUpdated)
       window.removeEventListener("sleepUpdated", handleSleepUpdated)
       window.removeEventListener("slidersLocked", handleSlidersLockedUpdated)
+      window.removeEventListener("displayModeChanged", handleDisplayModeChanged)
+      window.removeEventListener("overlayMonitorChanged", handleOverlayMonitorChanged)
       window.removeEventListener("updateProgress", handleProgressUpdated)
     }
   }, [])
@@ -266,12 +276,22 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       }
       return (<div className="no-displays-message">{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
     } else {
+      if (displayMode === "overlay" && overlayMonitorKey) {
+        const overlayTarget = state.monitors[overlayMonitorKey] || Object.values(state.monitors).find((m) => m?.key === overlayMonitorKey)
+        if (overlayTarget && (isAdjustableDisplay(overlayTarget) || overlayTarget.hdr === "active") && window.settings?.hideDisplays?.[overlayTarget.key] !== true) {
+          return (
+            <div className="monitor-sliders" key={overlayTarget.key}>
+              <Slider name={getMonitorName(overlayTarget, state.names)} id={overlayTarget.id} level={overlayTarget.brightness} min={0} max={100} num={overlayTarget.num} monitortype={overlayTarget.type} hwid={overlayTarget.key} key={overlayTarget.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
+            </div>
+          )
+        }
+      }
       if (state.linkedLevelsActive) {
         // Combine all monitors
         let lastValidMonitor
         for(const key in state.monitors) {
           const monitor = state.monitors[key]
-          if(monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor)) {
+          if(monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor) || isLGTVDisplay(monitor)) {
            lastValidMonitor = monitor 
           }
         }
@@ -314,7 +334,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
           if ((!isAdjustableDisplay(monitor) && monitor.hdr !== "active") || window.settings?.hideDisplays?.[monitor.key] === true) {
             return (<div key={monitor.key}></div>)
           } else {
-            if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor)) {
+            if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor) || isLGTVDisplay(monitor)) {
 
               let hasFeatures = true
               let featureCount = 0
@@ -352,7 +372,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
               }
 
               // Check if it's an HDR display and only supports SDR brightness adjustment.
-              const isHDROnlySDR = (monitor.hdr === "active" || monitor.hdr === "supported") && monitor.type === "none" && !usesGammaSlider(monitor);
+              const isHDROnlySDR = (monitor.hdr === "active" || monitor.hdr === "supported") && monitor.type === "none" && !usesGammaSlider(monitor) && !isLGTVDisplay(monitor);
               
               if (!useFeatures || !hasFeatures) {
                 // For HDR displays that only support SDR, the HDR slider is displayed directly instead of the regular brightness slider.

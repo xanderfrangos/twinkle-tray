@@ -1,4 +1,4 @@
-const { app, shell } = require('electron');
+const { app, shell, dialog } = require('electron');
 const fs = require('fs')
 
 const path = require('path');
@@ -20,6 +20,8 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
+const { isLGTVMonitorName, getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap, formatTrayTooltip, findOverlayMonitorKey, isHotkeyMonitorTargeted } = require("./lgtv-utils")
+const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -62,7 +64,7 @@ process.on("unhandledRejection", (reason) => {
 
 const { Readable } = require("node:stream")
 //require("os").setPriority(0, require("os").constants.priority.PRIORITY_BELOW_NORMAL)
-const { BrowserWindow, nativeTheme, systemPreferences, Menu, ipcMain, screen, globalShortcut, powerMonitor } = require('electron')
+const { BrowserWindow, nativeTheme, systemPreferences, Menu, ipcMain, screen, globalShortcut, powerMonitor, powerSaveBlocker } = require('electron')
 const uuid = require('crypto').randomUUID
 
 // Expose GC
@@ -78,9 +80,11 @@ let updateKnownDisplaysTimeout
 const monitorRules = require('./monitor-rules.json')
 const knownDDCBrightnessVCPs = monitorRules?.ddcBrightnessCodes
 
-const { fork, exec } = require('child_process');
+const { fork, exec, execFile } = require('child_process');
 const { VerticalRefreshRateContext, addDisplayChangeListener } = require("win32-displayconfig");
 const refreshCtx = new VerticalRefreshRateContext();
+
+const DEFAULT_LGTV_CLI_PATH = path.join(process.env.ProgramFiles || "C:\\Program Files", "LGTV Companion", "LGTVcli.exe")
 
 const {WindowUtils, BrightnessKeys, MediaStatus, PowerEvents, AppStartup, DisplayBrightness} = require("tt-windows-utils")
 const setWindowPos = () => { }
@@ -306,8 +310,94 @@ let monitorInventoryRecoveryTimer = false
 let isAppQuitting = false
 let ddcSafetyRetryPromise = false
 
+let systemSleepBlockerId = null
+let batteryDisplaySleepBlockerId = null
+let sleepBlockerRefreshInterval = null
+let softDisplaySleepActive = false
+
+function startSystemSleepPrevention() {
+  try {
+    const nextId = powerSaveBlocker.start("prevent-app-suspension")
+    if (systemSleepBlockerId !== null && powerSaveBlocker.isStarted(systemSleepBlockerId)) {
+      powerSaveBlocker.stop(systemSleepBlockerId)
+    }
+    systemSleepBlockerId = nextId
+  } catch (e) {
+    console.error("Couldn't start system sleep blocker:", e)
+  }
+
+  const updateBatteryDisplayBlocker = () => {
+    try {
+      if (powerMonitor.onBatteryPower) {
+        if (batteryDisplaySleepBlockerId === null || !powerSaveBlocker.isStarted(batteryDisplaySleepBlockerId)) {
+          batteryDisplaySleepBlockerId = powerSaveBlocker.start("prevent-display-sleep")
+        }
+      } else if (batteryDisplaySleepBlockerId !== null) {
+        if (powerSaveBlocker.isStarted(batteryDisplaySleepBlockerId)) {
+          powerSaveBlocker.stop(batteryDisplaySleepBlockerId)
+        }
+        batteryDisplaySleepBlockerId = null
+      }
+    } catch (e) {
+      console.error("Couldn't update battery display sleep blocker:", e)
+    }
+  }
+
+  updateBatteryDisplayBlocker()
+  powerMonitor.on("on-battery", updateBatteryDisplayBlocker)
+  powerMonitor.on("on-ac", updateBatteryDisplayBlocker)
+
+  if (sleepBlockerRefreshInterval) clearInterval(sleepBlockerRefreshInterval)
+  sleepBlockerRefreshInterval = setInterval(() => {
+    try {
+      const nextId = powerSaveBlocker.start("prevent-app-suspension")
+      if (systemSleepBlockerId !== null && powerSaveBlocker.isStarted(systemSleepBlockerId)) {
+        powerSaveBlocker.stop(systemSleepBlockerId)
+      }
+      systemSleepBlockerId = nextId
+    } catch (e) {
+      console.error("Couldn't refresh system sleep blocker:", e)
+    }
+  }, 120000)
+}
+
+function stopSystemSleepPrevention() {
+  if (sleepBlockerRefreshInterval) {
+    clearInterval(sleepBlockerRefreshInterval)
+    sleepBlockerRefreshInterval = null
+  }
+  try {
+    if (systemSleepBlockerId !== null && powerSaveBlocker.isStarted(systemSleepBlockerId)) {
+      powerSaveBlocker.stop(systemSleepBlockerId)
+    }
+  } catch {}
+  systemSleepBlockerId = null
+  try {
+    if (batteryDisplaySleepBlockerId !== null && powerSaveBlocker.isStarted(batteryDisplaySleepBlockerId)) {
+      powerSaveBlocker.stop(batteryDisplaySleepBlockerId)
+    }
+  } catch {}
+  batteryDisplaySleepBlockerId = null
+}
+
+let settingsMonitorsUpdateTimer = null
+
 app.on('before-quit', () => {
   isAppQuitting = true
+  idleMonitorController?.stop?.()
+  stopSystemSleepPrevention()
+  if (settingsMonitorsUpdateTimer) {
+    clearTimeout(settingsMonitorsUpdateTimer)
+    settingsMonitorsUpdateTimer = null
+  }
+  if (lgtvBacklightDebounceTimer) {
+    clearTimeout(lgtvBacklightDebounceTimer)
+    lgtvBacklightDebounceTimer = null
+  }
+  pendingLGTVBacklight = {}
+  if (softDisplaySleepActive || sleepTimeout) {
+    wakeSoftDisplaySleep({ skipLGTV: true }).catch(() => {})
+  }
   if (monitorInventoryRecoveryTimer) {
     clearTimeout(monitorInventoryRecoveryTimer)
     monitorInventoryRecoveryTimer = false
@@ -906,6 +996,62 @@ const EXTENDED_MINIMUM_BREAKPOINT_DEFAULT = 20
 const EXTENDED_MINIMUM_BREAKPOINT_MAX = 90
 const EXTENDED_MINIMUM_FLOOR_TOLERANCE = 4 // Hardware percent; below the usual 5-10% brightness key step
 
+function createDefaultHotkeys() {
+  const createBrightnessAction = value => ({
+    type: "set",
+    target: "brightness",
+    monitors: {},
+    allMonitors: true,
+    value,
+    values: [0],
+    includeLGTV: true,
+    id: uuid()
+  })
+
+  return [
+    {
+      accelerator: "Super+Alt+nummult",
+      actions: [{
+        type: "off",
+        target: "brightness",
+        monitors: {},
+        allMonitors: true,
+        includeLGTV: true,
+        id: uuid()
+      }],
+      id: uuid()
+    },
+    {
+      accelerator: "Super+Alt+numadd",
+      actions: [createBrightnessAction(100)],
+      id: uuid()
+    },
+    {
+      accelerator: "Super+Alt+numsub",
+      actions: [createBrightnessAction(0)],
+      id: uuid()
+    }
+  ]
+}
+
+function hasDefaultBrightnessHotkeys(hotkeys) {
+  if (!Array.isArray(hotkeys) || hotkeys.length !== 2) return false
+
+  const expectedValues = {
+    "Super+Alt+numadd": 100,
+    "Super+Alt+numsub": 0
+  }
+
+  return hotkeys.every(hotkey => {
+    const action = hotkey.actions?.length === 1 ? hotkey.actions[0] : false
+    return expectedValues[hotkey.accelerator] !== undefined
+      && action?.type === "set"
+      && action.target === "brightness"
+      && action.allMonitors === true
+      && Number(action.value) === expectedValues[hotkey.accelerator]
+  })
+}
+
 const defaultSettings = {
   isDev,
   settingsVer: "v" + appVersion,
@@ -918,7 +1064,7 @@ const defaultSettings = {
   brightnessAtStartup: true,
   killWhenIdle: false,
   remaps: {},
-  hotkeys: [],
+  hotkeys: createDefaultHotkeys(),
   hotkeyPercent: 10,
   adjustmentTimes: [],
   adjustmentTimeIndividualDisplays: false,
@@ -950,6 +1096,7 @@ const defaultSettings = {
   useAcrylic: false,
   useNativeAnimation: false,
   sleepAction: "ps",
+  lgtvCliPath: DEFAULT_LGTV_CLI_PATH,
   hotkeysBreakLinkedLevels: true,
   enableSunValley: true,
   isWin11: isReallyWin11,
@@ -1188,6 +1335,11 @@ function readSettings(doProcessSettings = true) {
     // settings.useWin32Event = false
   }
 
+  if (settingsVersion < Utils.getVersionValue("v1.18.0") && hasDefaultBrightnessHotkeys(settings.hotkeys)) {
+    settings.hotkeys = createDefaultHotkeys()
+    console.log("Updated default hotkeys to include LG TV control.")
+  }
+
   // v1.18.0: Store monitor order as an ordered list of IDs. Check the shape
   // as well as the version because prerelease versions share the base numeric
   // version with the final release.
@@ -1251,6 +1403,10 @@ if (settings.forceLowPowerGPU) {
 
 let writeSettingsTimeout = false
 function writeSettings(newSettings = {}, processAfter = true, sendUpdate = true) {
+  if (Object.prototype.hasOwnProperty.call(newSettings, "lgtvCliPath")
+    && (typeof newSettings.lgtvCliPath !== "string" || !newSettings.lgtvCliPath.trim())) {
+    newSettings = { ...newSettings, lgtvCliPath: DEFAULT_LGTV_CLI_PATH }
+  }
   settings = Object.assign(settings, newSettings)
 
   if (!writeSettingsTimeout) {
@@ -1266,6 +1422,9 @@ function writeSettings(newSettings = {}, processAfter = true, sendUpdate = true)
   }
 
   if (processAfter) processSettings(newSettings, sendUpdate);
+  if (newSettings.names || newSettings.hideDisplays || newSettings.order) {
+    setTrayPercent()
+  }
 }
 
 
@@ -1723,10 +1882,11 @@ function shouldSkipDisplay(monitorOrHwid1, skipEventCheck = false) {
 // Save all known displays to disk for future use
 async function updateKnownDisplays(force = false, immediate = false) {
 
-  // Skip when idle
-  if (!force && isUserIdle) return false;
+  // Skip when idle or during soft display sleep
+  if (!force && (isUserIdle || softDisplaySleepActive)) return false;
 
   const doFunc = () => {
+    if (!force && (isUserIdle || softDisplaySleepActive)) return false;
     try {
       // Get from file
       let known = getKnownDisplays(true)
@@ -1866,6 +2026,144 @@ let hotkeyOverlayTimeout
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
+let lgtvPowerIsOff = false
+let prePowerOffLGTVBacklight = null
+let lastKnownLGTVBrightness = {}
+let pendingLGTVBacklight = {}
+let lgtvBacklightDebounceTimer = null
+let lgtvBacklightWriteInFlight = false
+let lastLGTVEagerRead = 0
+
+function isLGTVMonitor(monitor) {
+  return isLGTVMonitorName(monitor?.name)
+}
+
+function getConnectedLGTVCount() {
+  return Object.values(monitors || {}).filter((monitor) => isLGTVMonitor(monitor)).length
+}
+
+function getLGTVDeviceKeyForMonitor(targetMonitor, monitorsMap = monitors) {
+  const lgtvList = Object.values(monitorsMap || {}).filter((monitor) => isLGTVMonitor(monitor))
+  const idx = lgtvList.indexOf(targetMonitor)
+  return `Device${(idx >= 0 ? idx : 0) + 1}`
+}
+
+function syncLGTVMonitorBrightness(targetMonitors = monitors) {
+  let changed = false
+  const lgtvList = Object.values(targetMonitors || {}).filter((monitor) => isLGTVMonitor(monitor))
+  lgtvList.forEach((monitor, idx) => {
+    const deviceKey = `Device${idx + 1}`
+    const raw = lastKnownLGTVBrightness?.[deviceKey]
+    if (raw === undefined || raw === null || !Number.isFinite(Number(raw))) return
+    const clamped = minMax(Math.round(Number(raw)))
+    if (monitor.brightness !== clamped || monitor.brightnessRaw !== clamped || monitor.lgtvSynced !== true) {
+      monitor.brightness = clamped
+      monitor.brightnessRaw = clamped
+      monitor.brightnessMax = 100
+      monitor.lgtvSynced = true
+      changed = true
+    }
+  })
+  return changed
+}
+
+function sendLGTVBrightnessUpdate(options = {}) {
+  try {
+    const changed = syncLGTVMonitorBrightness(monitors)
+    setTrayPercent()
+    if (changed && !options.skipPanelBroadcast) {
+      sendToAllWindows('monitors-updated', monitors)
+      notifySettingsMonitorsUpdated()
+    }
+    if (settingsWindow && !settingsWindow.isDestroyed() && Object.keys(lastKnownLGTVBrightness).length > 0) {
+      settingsWindow.webContents.send('lgtv-brightness', {
+        brightness: { ...lastKnownLGTVBrightness },
+        error: false
+      })
+    }
+  } catch (e) {
+    console.error("Couldn't send LG TV brightness update to Settings:", e)
+  }
+}
+
+async function flushPendingLGTVBacklight() {
+  if (lgtvBacklightWriteInFlight) return
+  lgtvBacklightWriteInFlight = true
+  try {
+    while (Object.keys(pendingLGTVBacklight).length > 0) {
+      const batch = pendingLGTVBacklight
+      pendingLGTVBacklight = {}
+      for (const [device, level] of Object.entries(batch)) {
+        try {
+          await runLGTVCommand(["-backlight", String(minMax(level)), device], { skipStateBroadcast: true })
+        } catch {}
+      }
+    }
+  } finally {
+    lgtvBacklightWriteInFlight = false
+  }
+}
+
+function scheduleLGTVBacklightWrite(targetMap = {}) {
+  Object.assign(pendingLGTVBacklight, targetMap)
+  if (lgtvBacklightDebounceTimer) clearTimeout(lgtvBacklightDebounceTimer)
+  lgtvBacklightDebounceTimer = setTimeout(() => {
+    lgtvBacklightDebounceTimer = null
+    flushPendingLGTVBacklight()
+  }, 120)
+}
+
+function runLGTVCommand(args, options = {}) {
+  if (Array.isArray(args) && String(args[0] || "").toLowerCase() === "-backlight" && !options.skipStateBroadcast) {
+    if (lgtvBacklightDebounceTimer) {
+      clearTimeout(lgtvBacklightDebounceTimer)
+      lgtvBacklightDebounceTimer = null
+    }
+    pendingLGTVBacklight = {}
+    lastKnownLGTVBrightness = updateLGTVBrightnessMap(
+      lastKnownLGTVBrightness,
+      args[1],
+      args[2],
+      getConnectedLGTVCount()
+    )
+    sendLGTVBrightnessUpdate()
+  }
+  return new Promise((resolve, reject) => {
+    const cliPath = settings.lgtvCliPath || DEFAULT_LGTV_CLI_PATH
+    const timeout = options.timeout ?? getLGTVCommandTimeout(args)
+    execFile(cliPath, args, { timeout, windowsHide: true }, (error, stdout, stderr) => {
+      if (error) {
+        console.error(`LGTVcli command failed (${args.join(" ")}) using "${cliPath}":`, error)
+        reject(error)
+        return
+      }
+      if (stderr?.trim()) console.error(`LGTVcli reported an error (${args.join(" ")}):`, stderr.trim())
+      if (stdout?.trim() && options.logOutput !== false) console.log(`LGTVcli (${args.join(" ")}):`, stdout.trim())
+      resolve(stdout)
+    })
+  })
+}
+
+function sendLGTVCommand(...args) {
+  return runLGTVCommand(args)
+}
+
+async function readLGTVBacklight(options = {}) {
+  const stdout = await runLGTVCommand(getLGTVBacklightQueryArgs(), { ...options, logOutput: false })
+  const parsed = parseLGTVBacklightResponse(stdout)
+  if (parsed.parseError) {
+    console.error("Couldn't parse LGTVcli backlight response:", parsed.parseError, stdout)
+  } else if (parsed.hasValues) {
+    lastKnownLGTVBrightness = { ...lastKnownLGTVBrightness, ...parsed.brightness }
+    if (syncLGTVMonitorBrightness(monitors)) {
+      sendToAllWindows('monitors-updated', monitors)
+      notifySettingsMonitorsUpdated()
+    }
+    setTrayPercent()
+  }
+  return parsed
+}
+
 async function doHotkey(hotkey, options = {}) {
   const now = Date.now()
   if (!doingHotkey && (hotkeyThrottle[hotkey.id] === undefined || now > hotkeyThrottle[hotkey.id] + 100)) {
@@ -1891,26 +2189,65 @@ async function doHotkey(hotkey, options = {}) {
 
         if (action.type === "off") {
           showOverlay = false
-          sleepDisplays(settings.sleepAction, 500)
-        } else if (action.type === "refresh") {
+          if (softDisplaySleepActive || sleepTimeout) {
+            await wakeSoftDisplaySleep()
+          } else if (action.allMonitors ?? true) {
+            sleepDisplays(settings.sleepAction, 500)
+          } else {
+            const targetMonitorIds = new Set()
+            for (const monitor of Object.values(monitors || {})) {
+              if (isHotkeyMonitorTargeted({ monitor, action })) {
+                targetMonitorIds.add(monitor.id)
+              }
+            }
+            if (targetMonitorIds.size > 0) {
+              sleepDisplays(settings.sleepAction, 500, { targetMonitorIds })
+            }
+          }
+        } else {
+          if (softDisplaySleepActive) {
+            await wakeSoftDisplaySleep({ skipBrightnessRestore: (action.type === "set" || action.type === "cycle") && action.target === "brightness" })
+          }
+        }
+        if (action.type === "refresh") {
           showOverlay = false
           await refreshMonitors(true, true)
         } else if (action.type === "set" || action.type === "offset" || action.type === "cycle") {
+
+          if (action.target === "brightness" && (action.type === "offset" || action.type === "cycle") && hasConnectedLGTV()) {
+            const needsInitialLGTVRead = Object.values(monitors || {}).some((monitor) => {
+              if (!isLGTVMonitor(monitor)) return false
+              if (!isHotkeyMonitorTargeted({
+                monitor,
+                action,
+                linkedLevelsActive: settings.linkedLevelsActive,
+                hotkeysBreakLinkedLevels: settings.hotkeysBreakLinkedLevels
+              })) return false
+              const deviceKey = getLGTVDeviceKeyForMonitor(monitor, monitors)
+              return !Number.isFinite(Number(lastKnownLGTVBrightness?.[deviceKey])) && !monitor.lgtvSynced
+            })
+            if (needsInitialLGTVRead) {
+              try {
+                await readLGTVBacklight({ timeout: 3000 })
+              } catch {}
+            }
+          }
 
           // Build list of all applicable monitors
           const hotkeyMonitors = []
 
           // Determine applicable monitors and new values
           for (const monitor of Object.values(monitors)) {
-
-            let applicable = false
-            if (action.allMonitors || (settings.linkedLevelsActive && !settings.hotkeysBreakLinkedLevels)) {
-              // Target all monitors
-              applicable = true
-            } else if (Object.keys(action.monitors)?.length && action.monitors[monitor.id]) {
-              // Target specified monitors
-              applicable = true
+            if (action.target === "brightness" && monitor.type === "none" && !usesGammaSlider(monitor) && !isLGTVMonitor(monitor)) {
+              continue
             }
+
+            let applicable = isHotkeyMonitorTargeted({
+              monitor,
+              action,
+              linkedLevelsActive: settings.linkedLevelsActive,
+              hotkeysBreakLinkedLevels: settings.hotkeysBreakLinkedLevels
+            })
 
             if(options.skipInternalBrightnessOffset && action.type === "offset" && action.target === "brightness" && monitor.type === "wmi") {
               applicable = false
@@ -1920,10 +2257,22 @@ async function doHotkey(hotkey, options = {}) {
               // Determine new value
               newValue = 0
 
+              const getMonitorCurrentBrightness = () => {
+                if (isLGTVMonitor(monitor)) {
+                  const deviceKey = getLGTVDeviceKeyForMonitor(monitor, monitors)
+                  const known = lastKnownLGTVBrightness?.[deviceKey]
+                  if (known !== undefined && known !== null && Number.isFinite(Number(known))) {
+                    return Number(known)
+                  }
+                  return Number.isFinite(Number(monitor.brightness)) ? Number(monitor.brightness) : 100
+                }
+                return monitor.brightness
+              }
+
               if (action.type === "offset") {
                 let currentValue = 0
                 if (action.target === "brightness") {
-                  currentValue = monitor.brightness
+                  currentValue = getMonitorCurrentBrightness()
                 } else if (action.target === "sdr") {
                   currentValue = monitor.sdrLevel ?? 0
                 } else if (action.target === "contrast") {
@@ -1947,7 +2296,7 @@ async function doHotkey(hotkey, options = {}) {
 
                 let currentCycleValue = 0
                 if (action.target === "brightness") {
-                  currentCycleValue = monitor.brightness
+                  currentCycleValue = getMonitorCurrentBrightness()
                 } else if (action.target === "sdr") {
                   currentCycleValue = monitor.sdrLevel ?? 0
                 } else if (action.target === "contrast") {
@@ -1998,11 +2347,30 @@ async function doHotkey(hotkey, options = {}) {
             for (const hotkeyMonitor of hotkeyMonitors) {
               const { monitor, value } = hotkeyMonitor
               if (action.target === "brightness") {
-                const normalizedAdjust = minMax(value)
-                monitors[monitor.key].brightness = normalizedAdjust
-                sendToAllWindows('monitors-updated', monitors);
-                updateBrightnessThrottle(monitor.id, monitors[monitor.key].brightness, true, false)
-                pauseMonitorUpdates() // Stop incoming updates for a moment to prevent judder
+                const normalizedAdjust = minMax(Math.round(Number(value)))
+                if (isLGTVMonitor(monitor)) {
+                  const deviceKey = getLGTVDeviceKeyForMonitor(monitor, monitors)
+                  monitors[monitor.key].brightness = normalizedAdjust
+                  monitors[monitor.key].brightnessRaw = normalizedAdjust
+                  monitors[monitor.key].brightnessMax = 100
+                  monitors[monitor.key].lgtvSynced = true
+                  lastKnownLGTVBrightness = updateLGTVBrightnessMap(
+                    lastKnownLGTVBrightness,
+                    normalizedAdjust,
+                    deviceKey,
+                    getConnectedLGTVCount()
+                  )
+                  sendToAllWindows('monitors-updated', monitors)
+                  sendLGTVBrightnessUpdate({ skipPanelBroadcast: true })
+                  updateKnownDisplays()
+                  notifySettingsMonitorsUpdated()
+                  scheduleLGTVBacklightWrite({ [deviceKey]: normalizedAdjust })
+                } else {
+                  monitors[monitor.key].brightness = normalizedAdjust
+                  sendToAllWindows('monitors-updated', monitors);
+                  updateBrightnessThrottle(monitor.id, monitors[monitor.key].brightness, true, false)
+                  pauseMonitorUpdates() // Stop incoming updates for a moment to prevent judder
+                }
 
                 // Break linked levels
                 if (settings.hotkeysBreakLinkedLevels && settings.linkedLevelsActive) {
@@ -2026,7 +2394,6 @@ async function doHotkey(hotkey, options = {}) {
               }
             }
           }
-
         }
 
 
@@ -2045,10 +2412,105 @@ async function doHotkey(hotkey, options = {}) {
   }
 }
 
+let lastOverlayMonitorKey = undefined
+let lastOverlayDisplayId = undefined
+
+function getOverlayTargetAndBounds() {
+  let targetDisplay = null
+  try {
+    targetDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  } catch {}
+  if (!targetDisplay) {
+    targetDisplay = screen.getPrimaryDisplay()
+  }
+
+  let physRect = targetDisplay?.bounds || null
+  try {
+    if (targetDisplay?.bounds && typeof screen.dipToScreenRect === "function") {
+      physRect = screen.dipToScreenRect(null, targetDisplay.bounds)
+    }
+  } catch {}
+
+  const overlayMonitorKey = findOverlayMonitorKey({
+    monitors,
+    physicalRect: physRect,
+    hideDisplays: settings?.hideDisplays,
+    usesGammaSliderFn: usesGammaSlider
+  })
+
+  let monitorCount = 0
+  if (overlayMonitorKey) {
+    monitorCount = 1
+  } else {
+    Object.values(monitors).forEach((monitor) => {
+      if ((isLGTVMonitor(monitor) || monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) {
+        monitorCount++
+      }
+    })
+    if (monitorCount && settings.linkedLevelsActive) {
+      monitorCount = 1
+    }
+  }
+  if (monitorCount < 1) monitorCount = 1
+
+  const workArea = targetDisplay?.workArea || { x: 0, y: 0, width: 1920, height: 1080 }
+  const dispBounds = targetDisplay?.bounds || workArea
+
+  let bounds
+  if (settings?.isWin11) {
+    const panelHeight = 14 + 36 + (28 * monitorCount)
+    const panelWidth = 216
+
+    // Only add gap if the taskbar is actually hidden (not taking up space).
+    // This handles per-monitor auto-hide mods (e.g., Windhawk) where the global
+    // auto-hide registry setting doesn't reflect the actual state on each monitor.
+    const taskbarActuallyHidden = dispBounds.height === workArea.height
+
+    let gap = 0
+    if (taskbarActuallyHidden && detectedTaskbarHide) {
+      gap = detectedTaskbarHeight
+    }
+    if (typeof settings.overrideTaskbarGap === "number") {
+      gap = settings.overrideTaskbarGap
+    }
+
+    bounds = {
+      width: panelWidth,
+      height: panelHeight,
+      x: parseInt(workArea.x + (workArea.width - panelWidth) / 2),
+      y: parseInt(workArea.y + workArea.height - panelHeight - gap)
+    }
+  } else {
+    // Win10 style
+    const panelOffset = 40
+    bounds = {
+      width: 26 + (40 * monitorCount),
+      height: 138,
+      x: workArea.x + panelOffset + 10 + (panelSize.taskbar.position === "LEFT" ? panelSize.taskbar.gap : 0),
+      y: workArea.y + panelOffset + 20
+    }
+  }
+
+  return {
+    targetDisplay,
+    overlayMonitorKey,
+    monitorCount,
+    bounds
+  }
+}
+
 function hotkeyOverlayStart(timeout = 3000, force = true) {
   if (currentOverlayType() === "disabled") return false;
   if (canReposition) {
     hotkeyOverlayShow()
+  } else if (mainWindow) {
+    const { targetDisplay, overlayMonitorKey, bounds } = getOverlayTargetAndBounds()
+    if (overlayMonitorKey !== lastOverlayMonitorKey || targetDisplay?.id !== lastOverlayDisplayId) {
+      lastOverlayMonitorKey = overlayMonitorKey
+      lastOverlayDisplayId = targetDisplay?.id
+      sendToAllWindows("overlay-monitor", overlayMonitorKey)
+      mainWindow.setBounds(bounds)
+    }
   }
   // Resume mouse events if disabled
   pauseMouseEvents(false)
@@ -2063,19 +2525,16 @@ async function hotkeyOverlayShow() {
   if (startHideTimeout) clearTimeout(startHideTimeout);
   startHideTimeout = null;
 
+  const { targetDisplay, overlayMonitorKey, bounds } = getOverlayTargetAndBounds()
+  lastOverlayMonitorKey = overlayMonitorKey
+  lastOverlayDisplayId = targetDisplay?.id
+
   mainWindow.showInactive()
 
   setAlwaysOnTop(true)
+  sendToAllWindows("overlay-monitor", overlayMonitorKey)
   sendToAllWindows("display-mode", "overlay")
   panelState = "overlay"
-  let monitorCount = 0
-  Object.values(monitors).forEach((monitor) => {
-    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
-  })
-
-  if (monitorCount && settings.linkedLevelsActive) {
-    monitorCount = 1
-  }
 
   canReposition = false
   if (settings.useAcrylic) {
@@ -2083,44 +2542,11 @@ async function hotkeyOverlayShow() {
   }
   await toggleTray(true, true)
 
-  if (settings?.isWin11) {
-    const panelHeight = 14 + 36 + (28 * monitorCount)
-    const panelWidth = 216
-    const primaryDisplay = screen.getPrimaryDisplay()
-
-    // Only add gap if the taskbar is actually hidden (not taking up space).
-    // This handles per-monitor auto-hide mods (e.g., Windhawk) where the global
-    // auto-hide registry setting doesn't reflect the actual state on each monitor.
-    const taskbarActuallyHidden = primaryDisplay.bounds.height === primaryDisplay.workArea.height
-
-    let gap = 0
-    if(taskbarActuallyHidden && detectedTaskbarHide) {
-      gap = detectedTaskbarHeight
-    }
-    if (typeof settings.overrideTaskbarGap === "number") {
-      gap = settings.overrideTaskbarGap
-    }
-
-    const bounds = {
-      width: panelWidth,
-      height: panelHeight,
-      x: parseInt((primaryDisplay.workArea.width - panelWidth) / 2),
-      y: parseInt(primaryDisplay.workArea.height - panelHeight - gap)
-    }
-    mainWindow.setBounds(bounds)
-  } else {
-    // Win10 style
-    const panelOffset = 40
-    mainWindow.setBounds({
-      width: 26 + (40 * monitorCount),
-      height: 138,
-      x: panelOffset + 10 + (panelSize.taskbar.position === "LEFT" ? panelSize.taskbar.gap : 0),
-      y: panelOffset + 20
-    })
-  }
+  mainWindow.setBounds(bounds)
 
   // Dumb stuff to prevent UI flicker
   setTimeout(() => {
+    sendToAllWindows("overlay-monitor", overlayMonitorKey)
     sendToAllWindows("display-mode", "overlay")
     setTimeout(() => {
       mainWindow.setOpacity(1)
@@ -2142,9 +2568,12 @@ function hotkeyOverlayHide(force = true) {
   clearTimeout(hotkeyOverlayTimeout)
   setAlwaysOnTop(false)
   canReposition = true
+  lastOverlayMonitorKey = undefined
+  lastOverlayDisplayId = undefined
   if (!mainWindow.webContents.isDevToolsOpened()) {
     sendToAllWindows("panelBlur")
     showPanel(false)
+    sendToAllWindows("overlay-monitor", null)
     sendToAllWindows("display-mode", "normal")
   }
   hotkeyOverlayTimeout = false
@@ -2405,12 +2834,43 @@ ipcMain.on('send-settings', (event, data) => {
   writeSettings(data.newSettings, true, data.sendUpdate)
 })
 
+ipcMain.on('select-lgtvcli-path', async () => {
+  try {
+    const result = await dialog.showOpenDialog(settingsWindow, {
+      title: "Select LGTVcli.exe",
+      properties: ["openFile"],
+      filters: [{ name: "LGTVcli.exe", extensions: ["exe"] }]
+    })
+    if (!result.canceled && result.filePaths[0]) {
+      writeSettings({ lgtvCliPath: result.filePaths[0] })
+    }
+  } catch (error) {
+    console.error("Couldn't select the LGTVcli executable.", error)
+  }
+})
+
 ipcMain.on('request-ddc-safety-status', event => {
   sendDDCSafetyStatus(event.sender)
 })
 
 ipcMain.on('retry-ddc-validation', () => {
   retryDDCCIValidation()
+})
+
+ipcMain.on('request-lgtv-brightness', async (event) => {
+  try {
+    const { brightness, hasValues } = await readLGTVBacklight()
+    if (!event.sender.isDestroyed()) {
+      event.sender.send('lgtv-brightness', {
+        brightness,
+        error: !hasValues
+      })
+    }
+  } catch {
+    if (!event.sender.isDestroyed()) {
+      event.sender.send('lgtv-brightness', { error: true })
+    }
+  }
 })
 
 ipcMain.on('request-settings', (event) => {
@@ -2947,6 +3407,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
       }
     }
   }
+  syncLGTVMonitorBrightness(monitors)
 }
 
 function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 0) {
@@ -2964,6 +3425,7 @@ function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 
     settleFeatureReadings(monitor, current, readStartedAt)
   }
 
+  syncLGTVMonitorBrightness(newMonitors)
   monitors = newMonitors
   lastCompletedRefresh = Date.now()
   lightSensor.setMonitors(monitors)
@@ -3516,15 +3978,31 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
 
     setTrayPercent()
     updateKnownDisplays()
+    if (typeof notifySettingsMonitorsUpdated === "function") notifySettingsMonitorsUpdated()
   } catch (e) {
     debug.error("Could not update brightness", e)
   }
+}
+
+function notifySettingsMonitorsUpdated() {
+  if (!settingsWindow || settingsWindow.isDestroyed()) return
+  if (settingsMonitorsUpdateTimer) clearTimeout(settingsMonitorsUpdateTimer)
+  settingsMonitorsUpdateTimer = setTimeout(() => {
+    settingsMonitorsUpdateTimer = null
+    try {
+      if (settingsWindow && !settingsWindow.isDestroyed()) {
+        settingsWindow.webContents.send('monitors-updated', monitors)
+      }
+    } catch {}
+  }, 50)
 }
 
 
 function updateAllBrightness(brightness, mode = "offset") {
 
   let linkedLevelVal
+  let fallbackBase = 100
+  let capturedFallback = false
 
   // Update internal brightness values
   for (let key in monitors) {
@@ -3534,6 +4012,11 @@ function updateAllBrightness(brightness, mode = "offset") {
       // Replace DDC/CI brightness with SDR
       if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
         monitor.brightness = monitor.sdrLevel
+      }
+
+      if (!capturedFallback && Number.isFinite(Number(monitor.brightness))) {
+        fallbackBase = Number(monitor.brightness)
+        capturedFallback = true
       }
 
       let normalizedAdjust = minMax(mode == "set" ? brightness : brightness + monitor.brightness)
@@ -3553,12 +4036,34 @@ function updateAllBrightness(brightness, mode = "offset") {
     }
   }
 
+  let nextLGTV = null
+  if (hasConnectedLGTV()) {
+    nextLGTV = computeNextLGTVBrightnessMap({
+      currentMap: lastKnownLGTVBrightness,
+      brightness,
+      mode,
+      linkedLevelVal: settings.linkedLevelsActive ? linkedLevelVal : undefined,
+      connectedCount: getConnectedLGTVCount(),
+      fallbackBase
+    })
+    lastKnownLGTVBrightness = nextLGTV
+    syncLGTVMonitorBrightness(monitors)
+  }
+
   // Update UI
   sendToAllWindows('monitors-updated', monitors);
 
   // Send brightness updates
   for (let key in monitors) {
+    if (isLGTVMonitor(monitors[key])) continue
     updateBrightnessThrottle(monitors[key].id, monitors[key].brightness, true, false)
+  }
+
+  if (nextLGTV) {
+    sendLGTVBrightnessUpdate({ skipPanelBroadcast: true })
+    updateKnownDisplays()
+    notifySettingsMonitorsUpdated()
+    scheduleLGTVBacklightWrite(nextLGTV)
   }
 }
 
@@ -3702,22 +4207,310 @@ function setRecentlyInteracted(hasInteracted) {
 }
 
 let sleepTimeout
-function sleepDisplays(mode = "ps", delayMS = 333) {
+let softDisplaySleepArmed = false
+let softSleepArmTimeout = null
+let softSleepWakeInterval = null
+let softSleepWindows = []
+let softSleepClosingWindows = false
+let softSleepSavedBrightness = {}
+let softSleepTurnedOffLGTV = false
+let softSleepTurnedOffLGTVDevices = []
+let softSleepUsedDDC = false
+let softSleepUsedDDCIds = null
+
+const SOFT_SLEEP_BLACKOUT_URL = "data:text/html;charset=utf-8," + encodeURIComponent(
+  "<!doctype html><html><head><meta charset=\"utf-8\"><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;cursor:none;overflow:hidden;user-select:none;}</style></head><body><script>setTimeout(()=>{const wake=()=>{window.close()};addEventListener('mousedown',wake);addEventListener('wheel',wake,{passive:true});addEventListener('touchstart',wake,{passive:true});},600);</script></body></html>"
+)
+
+function hasConnectedLGTV() {
+  return Object.values(monitors || {}).some((monitor) => isLGTVMonitor(monitor))
+}
+
+async function enterSoftDisplaySleep(mode = "ps", options = {}) {
+  if (softDisplaySleepActive) return
+
+  const targetIds = options.targetMonitorIds instanceof Set ? options.targetMonitorIds : null
+
+  softDisplaySleepActive = true
+  softDisplaySleepArmed = false
+  softSleepSavedBrightness = {}
+  softSleepTurnedOffLGTV = false
+  softSleepTurnedOffLGTVDevices = []
+  softSleepUsedDDC = (mode === "ddcci" || mode === "ps_ddcci")
+  softSleepUsedDDCIds = targetIds ? new Set() : null
+
+  if (updateKnownDisplaysTimeout) {
+    clearTimeout(updateKnownDisplaysTimeout)
+    updateKnownDisplaysTimeout = null
+  }
+
+  // Save current brightness levels and dim adjustable displays to 0 without persisting to known-displays.json
+  for (const monitor of Object.values(monitors || {})) {
+    try {
+      if (targetIds && !targetIds.has(monitor.id)) continue
+      if (shouldSkipDisplay(monitor)) continue
+      if (monitor.type === "wmi" || monitor.type === "studio-display" || monitor.type === "software" || (monitor.type === "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)) {
+        if (Number.isFinite(monitor.brightness)) {
+          softSleepSavedBrightness[monitor.id] = monitor.brightness
+        }
+        updateBrightness(monitor.id, 0, false, "brightness")
+      }
+    } catch (e) {
+      console.log("Couldn't dim display for soft sleep:", e)
+    }
+  }
+
+  if (softSleepUsedDDC) {
+    for (let monitorID in monitors) {
+      const monitor = monitors[monitorID]
+      if (targetIds && !targetIds.has(monitor.id)) continue
+      if (softSleepUsedDDCIds) softSleepUsedDDCIds.add(monitor.id)
+      await turnOffDisplayDDC(monitor.hwid.join("#"))
+    }
+  }
+
+  // Blank connected LG TV via LGTVcli (-screenoff) instead of relying on SC_MONITORPOWER,
+  // which would force Modern Standby laptops into S0 sleep.
+  if (!options.skipLGTV && hasConnectedLGTV()) {
+    const lgtvList = Object.values(monitors || {}).filter((m) => isLGTVMonitor(m))
+    const targetedDevices = []
+    lgtvList.forEach((m, idx) => {
+      if (!targetIds || targetIds.has(m.id)) {
+        targetedDevices.push(`Device${idx + 1}`)
+      }
+    })
+    if (targetedDevices.length > 0) {
+      softSleepTurnedOffLGTV = true
+      softSleepTurnedOffLGTVDevices = targetedDevices
+      if (!targetIds || targetedDevices.length === lgtvList.length) {
+        sendLGTVCommand("-screenoff").catch((e) => {
+          console.error("Couldn't blank LG TV for soft display sleep:", e)
+        })
+      } else {
+        for (const dev of targetedDevices) {
+          runLGTVCommand(["-screenoff", dev]).catch((e) => {
+            console.error(`Couldn't blank LG TV (${dev}) for soft display sleep:`, e)
+          })
+        }
+      }
+    }
+  }
+
+  const allScreens = screen.getAllDisplays()
+  let targetScreens = allScreens
+  let allActiveDesktopScreensTargeted = true
+
+  if (targetIds) {
+    targetScreens = []
+    for (const display of allScreens) {
+      let physRect = display?.bounds || null
+      try {
+        if (display?.bounds && typeof screen.dipToScreenRect === "function") {
+          physRect = screen.dipToScreenRect(null, display.bounds)
+        }
+      } catch {}
+      const matchedKey = findOverlayMonitorKey({
+        monitors,
+        physicalRect: physRect,
+        hideDisplays: {},
+        usesGammaSliderFn: usesGammaSlider
+      })
+      const matchedMonitor = matchedKey ? (monitors[matchedKey] || Object.values(monitors || {}).find((m) => m?.key === matchedKey)) : null
+      if (matchedMonitor && targetIds.has(matchedMonitor.id)) {
+        // LG TV is already hardware-blanked via -screenoff; only cover non-LGTV targeted screens when doing partial sleep,
+        // or cover all targeted screens when every active screen is sleeping.
+        targetScreens.push({ display, isLGTV: isLGTVMonitor(matchedMonitor) })
+      } else {
+        allActiveDesktopScreensTargeted = false
+      }
+    }
+    targetScreens = targetScreens
+      .filter((entry) => allActiveDesktopScreensTargeted || !entry.isLGTV)
+      .map((entry) => entry.display)
+  }
+
+  if (mode === "ps" || mode === "ps_ddcci") {
+    softSleepWindows = []
+    targetScreens.forEach((display, idx) => {
+      try {
+        const bounds = display.bounds
+        const win = new BrowserWindow({
+          x: bounds.x,
+          y: bounds.y,
+          width: bounds.width,
+          height: bounds.height,
+          frame: false,
+          fullscreen: false,
+          alwaysOnTop: true,
+          skipTaskbar: true,
+          movable: false,
+          resizable: false,
+          minimizable: false,
+          maximizable: false,
+          focusable: true,
+          backgroundColor: "#000000",
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false
+          }
+        })
+        win.setBounds(bounds)
+        win.setFullScreen(true)
+        win.setAlwaysOnTop(true, "screen-saver")
+        win.loadURL(SOFT_SLEEP_BLACKOUT_URL)
+
+        win.webContents.on("before-input-event", (_event, input) => {
+          if (softDisplaySleepArmed && input.type === "keyDown") {
+            wakeSoftDisplaySleep()
+          }
+        })
+
+        win.on("closed", () => {
+          if (!softSleepClosingWindows && softDisplaySleepActive) {
+            wakeSoftDisplaySleep()
+          }
+        })
+
+        if (idx === 0) {
+          win.once("ready-to-show", () => {
+            if (!win.isDestroyed() && softDisplaySleepActive) win.focus()
+          })
+          win.focus()
+        }
+
+        softSleepWindows.push(win)
+      } catch (e) {
+        console.error("Couldn't create blackout window for soft display sleep:", e)
+      }
+    })
+  }
+
+  if (softSleepArmTimeout) clearTimeout(softSleepArmTimeout)
+  softSleepArmTimeout = setTimeout(() => {
+    if (!softDisplaySleepActive) return
+    softDisplaySleepArmed = true
+    if (!allActiveDesktopScreensTargeted) return
+    const initialCursor = screen.getCursorScreenPoint()
+    let prevIdleTime = powerMonitor.getSystemIdleTime()
+
+    if (softSleepWakeInterval) clearInterval(softSleepWakeInterval)
+    softSleepWakeInterval = setInterval(() => {
+      if (!softDisplaySleepActive) {
+        clearInterval(softSleepWakeInterval)
+        softSleepWakeInterval = null
+        return
+      }
+      try {
+        const cur = screen.getCursorScreenPoint()
+        if (Math.hypot(cur.x - initialCursor.x, cur.y - initialCursor.y) >= 4) {
+          wakeSoftDisplaySleep()
+          return
+        }
+        const idle = powerMonitor.getSystemIdleTime()
+        if (prevIdleTime >= 1 && idle < prevIdleTime) {
+          wakeSoftDisplaySleep()
+          return
+        }
+        prevIdleTime = idle
+      } catch (e) {
+        console.log("Error polling wake state for soft display sleep:", e)
+      }
+    }, 120)
+  }, 600)
+}
+
+async function wakeSoftDisplaySleep(options = {}) {
+  if (sleepTimeout) {
+    clearTimeout(sleepTimeout)
+    sleepTimeout = false
+  }
+  if (!softDisplaySleepActive) return
+
+  softDisplaySleepActive = false
+  softDisplaySleepArmed = false
+
+  if (softSleepArmTimeout) {
+    clearTimeout(softSleepArmTimeout)
+    softSleepArmTimeout = null
+  }
+  if (softSleepWakeInterval) {
+    clearInterval(softSleepWakeInterval)
+    softSleepWakeInterval = null
+  }
+
+  softSleepClosingWindows = true
+  for (const win of softSleepWindows) {
+    try {
+      if (win && !win.isDestroyed()) {
+        win.destroy()
+      }
+    } catch {}
+  }
+  softSleepWindows = []
+  softSleepClosingWindows = false
+
+  const shouldWakeLGTV = !options.skipLGTV && (softSleepTurnedOffLGTV || lgtvPowerIsOff)
+  const devicesToWake = softSleepTurnedOffLGTVDevices.slice()
+  softSleepTurnedOffLGTV = false
+  softSleepTurnedOffLGTVDevices = []
+  lgtvPowerIsOff = false
+  if (shouldWakeLGTV) {
+    const totalLGTV = getConnectedLGTVCount()
+    if (devicesToWake.length > 0 && totalLGTV > 0 && devicesToWake.length < totalLGTV) {
+      for (const dev of devicesToWake) {
+        runLGTVCommand(["-screenon", dev]).catch((e) => {
+          console.error(`Couldn't unblank LG TV (${dev}) after soft display sleep:`, e)
+        })
+      }
+    } else {
+      sendLGTVCommand("-screenon").catch((e) => {
+        console.error("Couldn't unblank LG TV after soft display sleep:", e)
+      })
+    }
+  }
+
+  if (softSleepUsedDDC) {
+    const ddcIds = softSleepUsedDDCIds
+    softSleepUsedDDC = false
+    softSleepUsedDDCIds = null
+    for (const monitor of Object.values(monitors || {})) {
+      try {
+        if (ddcIds && !ddcIds.has(monitor?.id)) continue
+        if (monitor?.type === "ddcci" && monitor?.hwid) {
+          monitorsThread.send({
+            type: "vcp",
+            monitor: monitor.hwid.join("#"),
+            code: 0xD6,
+            value: 1
+          })
+        }
+      } catch {}
+    }
+  }
+
+  if (!options.skipBrightnessRestore) {
+    const savedIds = Object.keys(softSleepSavedBrightness)
+    if (savedIds.length > 0) {
+      for (const monitorId of savedIds) {
+        try {
+          updateBrightness(monitorId, softSleepSavedBrightness[monitorId])
+        } catch {}
+      }
+      sendToAllWindows('monitors-updated', monitors)
+    } else {
+      setKnownBrightness(false)
+    }
+  }
+  softSleepSavedBrightness = {}
+}
+
+function sleepDisplays(mode = "ps", delayMS = 333, options = {}) {
   try {
     if(sleepTimeout) clearTimeout(sleepTimeout);
     sleepTimeout = setTimeout(async () => {
-      //startIdleCheckShort()
-      if (mode === "ddcci" || mode === "ps_ddcci") {
-        for (let monitorID in monitors) {
-          const monitor = monitors[monitorID]
-          await turnOffDisplayDDC(monitor.hwid.join("#"))
-        }
-      }
-
-      if (mode === "ps" || mode === "ps_ddcci") {
-        exec(`powershell.exe -NoProfile (Add-Type '[DllImport(\\"user32.dll\\")]^public static extern int PostMessage(int hWnd, int hMsg, int wParam, int lParam);' -Name a -Pas)::PostMessage(0xFFFF,0x0112,0xF170,0x0002)`)
-      }
       sleepTimeout = false
+      await enterSoftDisplaySleep(mode, options)
     }, delayMS)
 
   } catch (e) {
@@ -3783,7 +4576,36 @@ ipcMain.on('request-colors', () => {
 
 ipcMain.on('update-brightness', function (event, data) {
   setRecentlyInteracted(true)
-  updateBrightness(data.index, data.level)
+  const index = data?.index
+  const targetMonitor = (typeof index === "string" && index * 1 != index)
+    ? Object.values(monitors).find((display) => display?.id?.indexOf(index) === 0)
+    : monitors?.[index]
+
+  if (targetMonitor && isLGTVMonitor(targetMonitor) && !(targetMonitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[targetMonitor.key])) {
+    if (settings.hideDisplays?.[targetMonitor.key] !== true && !shouldSkipDisplay(targetMonitor)) {
+      const parsedLevel = Number(data?.level)
+      if (Number.isFinite(parsedLevel)) {
+        const clamped = minMax(Math.round(parsedLevel))
+        const deviceKey = getLGTVDeviceKeyForMonitor(targetMonitor, monitors)
+        targetMonitor.brightness = clamped
+        targetMonitor.brightnessRaw = clamped
+        targetMonitor.brightnessMax = 100
+        targetMonitor.lgtvSynced = true
+        lastKnownLGTVBrightness = updateLGTVBrightnessMap(
+          lastKnownLGTVBrightness,
+          clamped,
+          deviceKey,
+          getConnectedLGTVCount()
+        )
+        sendLGTVBrightnessUpdate({ skipPanelBroadcast: true })
+        updateKnownDisplays()
+        notifySettingsMonitorsUpdated()
+        scheduleLGTVBacklightWrite({ [deviceKey]: clamped })
+      }
+    }
+  } else {
+    updateBrightness(data.index, data.level)
+  }
 
   // If overlay is visible, keep it open
   if (hotkeyOverlayTimeout) {
@@ -3836,6 +4658,10 @@ ipcMain.on('open-url', (event, url) => {
     require("electron").shell.openExternal("https://twinkletray.com/privacy-policy.html")
   } else if (url === "troubleshooting-features") {
     require("electron").shell.openExternal("https://github.com/xanderfrangos/twinkle-tray/wiki/Display-Detection-&-Support-Issues#disabling-monitor-detection-methods-available-in-v1140")
+  } else if (url === "lgtv-companion") {
+    require("electron").shell.openExternal("https://github.com/JPersson77/LGTVCompanion")
+  } else if (url === "windows-display-settings") {
+    require("electron").shell.openExternal("ms-settings:display")
   }
 })
 
@@ -4687,6 +5513,7 @@ if(isDev) {
 }
 
 app.on("ready", async () => {
+  startSystemSleepPrevention()
   await getAllLanguages()
   await getThemeRegistry()
   //readSettings()
@@ -4713,6 +5540,9 @@ app.on("ready", async () => {
 
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
+    if (hasConnectedLGTV()) {
+      readLGTVBacklight().then(() => sendLGTVBrightnessUpdate()).catch(() => {})
+    }
 
     if (settings.brightnessAtStartup) setKnownBrightness();
     if (settings.checkTimeAtStartup) {
@@ -4881,18 +5711,14 @@ function getDebugTrayMenuItems() {
 function setTrayPercent() {
   try {
     if (tray) {
-      let averagePerc = 0
-      let i = 0
-      for (let key in monitors) {
-        if (monitors[key].type === "ddcci" || monitors[key].type === "wmi" || monitors[key].type === "software" || usesGammaSlider(monitors[key])) {
-          i++
-          averagePerc += monitors[key].brightness
-        }
-      }
-      if (i > 0) {
-        averagePerc = Math.round(averagePerc / i)
-        tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : "") + ' (' + averagePerc + '%)')
-      }
+      tray.setToolTip(formatTrayTooltip({
+        monitors,
+        names: settings?.names,
+        hideDisplays: settings?.hideDisplays,
+        lgtvBrightness: lastKnownLGTVBrightness,
+        usesGammaSliderFn: usesGammaSlider,
+        isDev
+      }))
     }
   } catch (e) {
     console.log(e)
@@ -4983,6 +5809,10 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
 
   if (doRefresh && !isOverlay) {
     tryEagerUpdate(false)
+    if (hasConnectedLGTV() && !lgtvBacklightDebounceTimer && !lgtvBacklightWriteInFlight && Date.now() - lastLGTVEagerRead > 5000) {
+      lastLGTVEagerRead = Date.now()
+      readLGTVBacklight().catch(() => {})
+    }
     getThemeRegistry()
     getSettings()
 
@@ -5000,12 +5830,14 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
         showPanel(false)
         hotkeyOverlayHide()
         setTimeout(() => {
+          sendToAllWindows("overlay-monitor", null)
           sendToAllWindows("display-mode", "normal")
           //toggleTray(doRefresh, isOverlay)
         }, 300)
         return false
       }
       sendMicaWallpaper()
+      sendToAllWindows("overlay-monitor", null)
       sendToAllWindows("display-mode", "normal")
       showPanel(true, panelSize.height)
       panelState = "visible"
@@ -5727,34 +6559,66 @@ let userIdleDimmed = false
 let idleMonitorBlock
 let isWindowsUserIdle = false // Idle detection as defined by Windows
 
-let idleMonitor = setInterval(idleCheckLong, 5000)
-let notIdleMonitor
-let lastIdleTime = 0
-
 let preIdleMonitors = {}
+let preIdleLGTVBacklight = null
 
-function getIdleSettingValue() {
-  const detectIdleTime = (parseInt(settings.detectIdleTimeSeconds) + (settings.detectIdleTimeMinutes * 60))
-  return detectIdleTime
-}
+async function dimLGTVForIdle(isSessionActive = () => true) {
+  if (!hasConnectedLGTV()) return false
 
-function idleCheckLong() {
-  if (tempSettings.pauseIdleDetection) return false;
-  //if(powerMonitor.onBatteryPower) return false;
-  const idleTime = powerMonitor.getSystemIdleTime()
-  lastIdleTime = idleTime
-  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !notIdleMonitor) {
-    startIdleCheckShort()
+  const { brightness, hasValues } = await readLGTVBacklight()
+  if (!isSessionActive()) return false
+  if (!hasValues) {
+    console.error("LGTVcli returned no configured TV backlight values.")
+    return false
   }
+
+  let succeeded = true
+  for (const [device, savedLevel] of Object.entries(brightness)) {
+    if (!isSessionActive()) break
+    const levelToSave = minMax(savedLevel)
+    if (!preIdleLGTVBacklight) preIdleLGTVBacklight = {}
+    preIdleLGTVBacklight[device] = levelToSave
+
+    try {
+      await runLGTVCommand(["-backlight", "0", device])
+    } catch {
+      succeeded = false
+    }
+
+    if (!isSessionActive()) {
+      runLGTVCommand(["-backlight", String(levelToSave), device]).catch(() => {})
+      if (preIdleLGTVBacklight) {
+        delete preIdleLGTVBacklight[device]
+        if (Object.keys(preIdleLGTVBacklight).length === 0) preIdleLGTVBacklight = null
+      }
+      break
+    }
+  }
+  if (!succeeded) console.error("Couldn't dim every configured LG TV for idle.")
+  return succeeded
 }
 
-async function startIdleCheckShort() {
-  isUserIdle = true
-  await updateKnownDisplays(true, true)
-  preIdleMonitors = Object.assign({}, lastKnownDisplays)
-  console.log(`\x1b[36mStarted short idle monitor.\x1b[0m`)
-  if (notIdleMonitor) clearInterval(notIdleMonitor);
-  notIdleMonitor = setInterval(idleCheckShort, 1000)
+async function restoreLGTVAfterIdle() {
+  if (!preIdleLGTVBacklight || Object.keys(preIdleLGTVBacklight).length === 0) return true
+
+  const savedDevices = { ...preIdleLGTVBacklight }
+  const failedDevices = {}
+  let succeeded = true
+
+  for (const [device, savedLevel] of Object.entries(savedDevices)) {
+    try {
+      await runLGTVCommand(["-backlight", String(minMax(savedLevel)), device])
+    } catch {
+      succeeded = false
+      failedDevices[device] = savedLevel
+    }
+  }
+
+  preIdleLGTVBacklight = Object.keys(failedDevices).length > 0 ? failedDevices : null
+  if (!succeeded) {
+    console.error("Couldn't restore every LG TV's brightness after idle.")
+  }
+  return succeeded
 }
 
 function isFocusedWindowFullscreen() {
@@ -5780,83 +6644,79 @@ function isMediaPlaying() {
   }
 }
 
-function idleCheckShort() {
-  try {
-    const idleTime = powerMonitor.getSystemIdleTime()
-
-    if (!userIdleDimmed && settings.detectIdleTimeEnabled && !settings.disableAutoApply && idleTime >= getIdleSettingValue() && !isFocusedWindowFullscreen() && !isMediaPlaying()) {
-      console.log(`\x1b[36mUser idle. Dimming displays.\x1b[0m`)
-      userIdleDimmed = true
-      idleMonitorBlock?.release?.()
-      idleMonitorBlock = blockBadDisplays("idle:start")
-      try {
-        const transitionMonitors = {}
-        Object.values(monitors)?.forEach((monitor) => {
-          if(!shouldSkipDisplay(monitor, true)) {
-            if(settings.idleTransitionSpeed) {
-              transitionMonitors[monitor.id] = 0
-            } else {
-              updateBrightness(monitor.id, 0, true, "brightness")
-            }
-          }
-        })
-        if(Object.keys(transitionMonitors).length) {
-          transitionBrightness(0, transitionMonitors, settings.idleTransitionSpeed)
-        }
-      } catch (e) {
-        console.log(`Error dimming displays`, e)
-      }
-    }
-
-    if (isUserIdle && (idleTime < lastIdleTime || idleTime < getIdleSettingValue())) {
-      // Wake up
-      console.log(`\x1b[36mUser no longer idle after ${lastIdleTime} seconds.\x1b[0m`)
-      clearInterval(notIdleMonitor)
-      notIdleMonitor = false
-
-      // Different behavior depending on if idle dimming is on
-      if (settings.detectIdleTimeEnabled) {
-        // Always restore when dimmed
-        const block = blockBadDisplays("idle:restore")
-        setKnownBrightness(false)
-        block.release()
-      } else {
-        // Not dimmed, try checking ToD first. sKB as backup.
-        const foundEvent = applyCurrentAdjustmentEvent(true, true)
-        if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false);
-      }
-
-      idleMonitorBlock?.release?.()
-
-      // Wait a little longer, re-apply known brightness in case monitors take a moment, and finish up
-      setTimeout(() => {
-        isUserIdle = false
-        userIdleDimmed = false
-        lastIdleTime = 1
-
-        const block = blockBadDisplays("idle:end")
-
-        // Similar logic to above
-        if (settings.detectIdleTimeEnabled) {
-          // Always restore when dimmed, then check ToD
-          setKnownBrightness(false)
-          applyCurrentAdjustmentEvent(true, false)
+const idleMonitorController = createIdleMonitor({
+  getSystemIdleTime: () => powerMonitor.getSystemIdleTime(),
+  getSettings: () => settings,
+  isPaused: () => !app.isReady() || tempSettings.pauseIdleDetection,
+  isSoftDisplaySleepActive: () => softDisplaySleepActive,
+  isFullscreen: isFocusedWindowFullscreen,
+  isMediaPlaying,
+  beforeShortStart: async () => {
+    await updateKnownDisplays(true, true)
+    preIdleMonitors = Object.assign({}, lastKnownDisplays)
+  },
+  dimDisplays: () => {
+    idleMonitorBlock?.release?.()
+    idleMonitorBlock = blockBadDisplays("idle:start")
+    const transitionMonitors = {}
+    Object.values(monitors)?.forEach((monitor) => {
+      if(!shouldSkipDisplay(monitor, true)) {
+        if(settings.idleTransitionSpeed) {
+          transitionMonitors[monitor.id] = 0
         } else {
-          // Not dimmed, try checking ToD first. sKB as backup.
-          const foundEvent = applyCurrentAdjustmentEvent(true, true)
-          if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false)
+          updateBrightness(monitor.id, 0, true, "brightness")
         }
-
-        block.release()
-
-      }, parseInt(settings.idleRestoreSeconds || 4) * 1000)
-
+      }
+    })
+    if(Object.keys(transitionMonitors).length) {
+      transitionBrightness(0, transitionMonitors, settings.idleTransitionSpeed)
     }
-    lastIdleTime = idleTime
-  } catch (e) {
-    console.log('Error in idleCheckShort', e)
-  }
-}
+  },
+  dimLGTV: (isSessionActive) => dimLGTVForIdle(isSessionActive),
+  onWakeStart: async () => {
+    // Different behavior depending on if idle dimming is on
+    if (settings.detectIdleTimeEnabled) {
+      // Always restore when dimmed
+      const block = blockBadDisplays("idle:restore")
+      setKnownBrightness(false)
+      try {
+        await restoreLGTVAfterIdle()
+      } catch (e) {
+        console.error("Couldn't restore LG TV brightness after idle.", e)
+      }
+      block.release()
+    } else {
+      // Not dimmed, try checking ToD first. sKB as backup.
+      const foundEvent = applyCurrentAdjustmentEvent(true, true)
+      if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false);
+    }
+
+    idleMonitorBlock?.release?.()
+  },
+  onWakeEnd: () => {
+    const block = blockBadDisplays("idle:end")
+
+    // Similar logic to above
+    if (settings.detectIdleTimeEnabled) {
+      // Always restore when dimmed, then check ToD
+      setKnownBrightness(false)
+      applyCurrentAdjustmentEvent(true, false)
+    } else {
+      // Not dimmed, try checking ToD first. sKB as backup.
+      const foundEvent = applyCurrentAdjustmentEvent(true, true)
+      if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false)
+    }
+
+    block.release()
+  },
+  onStateChange: (state) => {
+    isUserIdle = state.isUserIdle
+    userIdleDimmed = state.userIdleDimmed
+  },
+  onLog: (message) => console.log(message),
+  onError: (message, error) => console.error(message, error)
+})
+idleMonitorController.start()
 
 
 // Get the currently applicable Time of Day Adjustment

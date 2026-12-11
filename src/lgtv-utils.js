@@ -252,6 +252,23 @@ function findOverlayMonitorKey({
   return null
 }
 
+function isHotkeyMonitorTargeted({
+  monitor,
+  action = {},
+  linkedLevelsActive = false,
+  hotkeysBreakLinkedLevels = false
+} = {}) {
+  if (!monitor || !action || typeof action !== "object") return false
+  const allMonitors = action.allMonitors ?? (action.type === "off")
+  if (allMonitors || (action.type !== "off" && linkedLevelsActive && !hotkeysBreakLinkedLevels)) {
+    return true
+  }
+  if (action.monitors && typeof action.monitors === "object" && Object.keys(action.monitors).length > 0) {
+    return Boolean(action.monitors[monitor.id])
+  }
+  return false
+}
+
 module.exports = {
   DEFAULT_LGTV_CLI_TIMEOUT_MS,
   LGTV_POWER_ON_TIMEOUT_MS,
@@ -262,5 +279,6 @@ module.exports = {
   updateLGTVBrightnessMap,
   computeNextLGTVBrightnessMap,
   formatTrayTooltip,
-  findOverlayMonitorKey
+  findOverlayMonitorKey,
+  isHotkeyMonitorTargeted
 }

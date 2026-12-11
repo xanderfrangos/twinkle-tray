@@ -11,7 +11,8 @@ const {
   updateLGTVBrightnessMap,
   computeNextLGTVBrightnessMap,
   formatTrayTooltip,
-  findOverlayMonitorKey
+  findOverlayMonitorKey,
+  isHotkeyMonitorTargeted
 } = require(path.join(root, 'src/lgtv-utils'))
 
 test('getLGTVBacklightQueryArgs produces a valid JSON array argument', () => {
@@ -221,4 +222,57 @@ test('findOverlayMonitorKey matches active physical screen for closed-lid, exten
     }),
     'dummyKey'
   )
+})
+
+test('isHotkeyMonitorTargeted handles All Displays, individual selection, linked levels, and legacy off actions', () => {
+  const laptop = { id: 'ID_LAPTOP', key: 'laptop', name: 'Display 1', type: 'wmi' }
+  const tv = { id: 'ID_TV', key: 'tv', name: 'LG TV SSCR2', type: 'none' }
+
+  // All Displays = true targets both laptop and LG TV across offset, set, cycle, off
+  for (const type of ['offset', 'set', 'cycle', 'off']) {
+    assert.equal(isHotkeyMonitorTargeted({ monitor: laptop, action: { type, allMonitors: true } }), true)
+    assert.equal(isHotkeyMonitorTargeted({ monitor: tv, action: { type, allMonitors: true } }), true)
+  }
+
+  // Individual display selection targets only checked display(s)
+  const onlyTVOffset = { type: 'offset', allMonitors: false, monitors: { ID_TV: true, ID_LAPTOP: false } }
+  assert.equal(isHotkeyMonitorTargeted({ monitor: tv, action: onlyTVOffset }), true)
+  assert.equal(isHotkeyMonitorTargeted({ monitor: laptop, action: onlyTVOffset }), false)
+
+  const onlyLaptopOff = { type: 'off', allMonitors: false, monitors: { ID_LAPTOP: true } }
+  assert.equal(isHotkeyMonitorTargeted({ monitor: laptop, action: onlyLaptopOff }), true)
+  assert.equal(isHotkeyMonitorTargeted({ monitor: tv, action: onlyLaptopOff }), false)
+
+  // Linked levels overrides individual selection for brightness actions unless hotkeysBreakLinkedLevels is true,
+  // but never overrides per-display "off" selection
+  assert.equal(
+    isHotkeyMonitorTargeted({
+      monitor: laptop,
+      action: onlyTVOffset,
+      linkedLevelsActive: true,
+      hotkeysBreakLinkedLevels: false
+    }),
+    true
+  )
+  assert.equal(
+    isHotkeyMonitorTargeted({
+      monitor: laptop,
+      action: onlyTVOffset,
+      linkedLevelsActive: true,
+      hotkeysBreakLinkedLevels: true
+    }),
+    false
+  )
+  assert.equal(
+    isHotkeyMonitorTargeted({
+      monitor: tv,
+      action: onlyLaptopOff,
+      linkedLevelsActive: true,
+      hotkeysBreakLinkedLevels: false
+    }),
+    false
+  )
+
+  // Legacy "off" action with undefined allMonitors defaults to All Displays = true
+  assert.equal(isHotkeyMonitorTargeted({ monitor: tv, action: { type: 'off' } }), true)
 })

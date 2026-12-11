@@ -20,7 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
-const { isLGTVMonitorName, getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap, formatTrayTooltip, findOverlayMonitorKey } = require("./lgtv-utils")
+const { isLGTVMonitorName, getLGTVBacklightQueryArgs, getLGTVCommandTimeout, parseLGTVBacklightResponse, updateLGTVBrightnessMap, computeNextLGTVBrightnessMap, formatTrayTooltip, findOverlayMonitorKey, isHotkeyMonitorTargeted } = require("./lgtv-utils")
 const { createIdleMonitor } = require("./idle-monitor")
 const logger = require("./Logger")
 
@@ -2189,43 +2189,24 @@ async function doHotkey(hotkey, options = {}) {
 
         if (action.type === "off") {
           showOverlay = false
-          if (action.includeLGTV) {
-            if (!lgtvPowerIsOff) {
-              if (hasConnectedLGTV()) {
-                try {
-                  const result = await readLGTVBacklight({ timeout: 5000 })
-                  prePowerOffLGTVBacklight = result.hasValues ? result.brightness : null
-                } catch {
-                  prePowerOffLGTVBacklight = null
-                }
-              } else {
-                prePowerOffLGTVBacklight = null
-              }
-              lgtvPowerIsOff = true
-              sleepDisplays(settings.sleepAction, 500, { skipLGTV: true })
-              await sendLGTVCommand("-poweroff")
-            } else {
-              lgtvPowerIsOff = false
-              const savedBacklight = prePowerOffLGTVBacklight
-              prePowerOffLGTVBacklight = null
-              await wakeSoftDisplaySleep()
-              await sendLGTVCommand("-screenon")
-              if (savedBacklight && Object.keys(savedBacklight).length > 0) {
-                for (const [device, level] of Object.entries(savedBacklight)) {
-                  await runLGTVCommand(["-backlight", String(minMax(level)), device])
-                }
-              } else {
-                await sendLGTVCommand("-backlight", "100")
+          if (softDisplaySleepActive || sleepTimeout) {
+            await wakeSoftDisplaySleep()
+          } else if (action.allMonitors ?? true) {
+            sleepDisplays(settings.sleepAction, 500)
+          } else {
+            const targetMonitorIds = new Set()
+            for (const monitor of Object.values(monitors || {})) {
+              if (isHotkeyMonitorTargeted({ monitor, action })) {
+                targetMonitorIds.add(monitor.id)
               }
             }
-          } else if (softDisplaySleepActive) {
-            await wakeSoftDisplaySleep()
-          } else {
-            sleepDisplays(settings.sleepAction, 500)
+            if (targetMonitorIds.size > 0) {
+              sleepDisplays(settings.sleepAction, 500, { targetMonitorIds })
+            }
           }
         } else {
           if (softDisplaySleepActive) {
-            await wakeSoftDisplaySleep({ skipBrightnessRestore: action.type === "set" && action.target === "brightness" })
+            await wakeSoftDisplaySleep({ skipBrightnessRestore: (action.type === "set" || action.type === "cycle") && action.target === "brightness" })
           }
         }
         if (action.type === "refresh") {
@@ -2233,21 +2214,40 @@ async function doHotkey(hotkey, options = {}) {
           await refreshMonitors(true, true)
         } else if (action.type === "set" || action.type === "offset" || action.type === "cycle") {
 
+          if (action.target === "brightness" && (action.type === "offset" || action.type === "cycle") && hasConnectedLGTV()) {
+            const needsInitialLGTVRead = Object.values(monitors || {}).some((monitor) => {
+              if (!isLGTVMonitor(monitor)) return false
+              if (!isHotkeyMonitorTargeted({
+                monitor,
+                action,
+                linkedLevelsActive: settings.linkedLevelsActive,
+                hotkeysBreakLinkedLevels: settings.hotkeysBreakLinkedLevels
+              })) return false
+              const deviceKey = getLGTVDeviceKeyForMonitor(monitor, monitors)
+              return !Number.isFinite(Number(lastKnownLGTVBrightness?.[deviceKey])) && !monitor.lgtvSynced
+            })
+            if (needsInitialLGTVRead) {
+              try {
+                await readLGTVBacklight({ timeout: 3000 })
+              } catch {}
+            }
+          }
+
           // Build list of all applicable monitors
           const hotkeyMonitors = []
 
           // Determine applicable monitors and new values
           for (const monitor of Object.values(monitors)) {
-            if (isLGTVMonitor(monitor) && action.target === "brightness") continue
-
-            let applicable = false
-            if (action.allMonitors || (settings.linkedLevelsActive && !settings.hotkeysBreakLinkedLevels)) {
-              // Target all monitors
-              applicable = true
-            } else if (Object.keys(action.monitors)?.length && action.monitors[monitor.id]) {
-              // Target specified monitors
-              applicable = true
+            if (action.target === "brightness" && monitor.type === "none" && !usesGammaSlider(monitor) && !isLGTVMonitor(monitor)) {
+              continue
             }
+
+            let applicable = isHotkeyMonitorTargeted({
+              monitor,
+              action,
+              linkedLevelsActive: settings.linkedLevelsActive,
+              hotkeysBreakLinkedLevels: settings.hotkeysBreakLinkedLevels
+            })
 
             if(options.skipInternalBrightnessOffset && action.type === "offset" && action.target === "brightness" && monitor.type === "wmi") {
               applicable = false
@@ -2257,10 +2257,22 @@ async function doHotkey(hotkey, options = {}) {
               // Determine new value
               newValue = 0
 
+              const getMonitorCurrentBrightness = () => {
+                if (isLGTVMonitor(monitor)) {
+                  const deviceKey = getLGTVDeviceKeyForMonitor(monitor, monitors)
+                  const known = lastKnownLGTVBrightness?.[deviceKey]
+                  if (known !== undefined && known !== null && Number.isFinite(Number(known))) {
+                    return Number(known)
+                  }
+                  return Number.isFinite(Number(monitor.brightness)) ? Number(monitor.brightness) : 100
+                }
+                return monitor.brightness
+              }
+
               if (action.type === "offset") {
                 let currentValue = 0
                 if (action.target === "brightness") {
-                  currentValue = monitor.brightness
+                  currentValue = getMonitorCurrentBrightness()
                 } else if (action.target === "sdr") {
                   currentValue = monitor.sdrLevel ?? 0
                 } else if (action.target === "contrast") {
@@ -2284,7 +2296,7 @@ async function doHotkey(hotkey, options = {}) {
 
                 let currentCycleValue = 0
                 if (action.target === "brightness") {
-                  currentCycleValue = monitor.brightness
+                  currentCycleValue = getMonitorCurrentBrightness()
                 } else if (action.target === "sdr") {
                   currentCycleValue = monitor.sdrLevel ?? 0
                 } else if (action.target === "contrast") {
@@ -2335,11 +2347,30 @@ async function doHotkey(hotkey, options = {}) {
             for (const hotkeyMonitor of hotkeyMonitors) {
               const { monitor, value } = hotkeyMonitor
               if (action.target === "brightness") {
-                const normalizedAdjust = minMax(value)
-                monitors[monitor.key].brightness = normalizedAdjust
-                sendToAllWindows('monitors-updated', monitors);
-                updateBrightnessThrottle(monitor.id, monitors[monitor.key].brightness, true, false)
-                pauseMonitorUpdates() // Stop incoming updates for a moment to prevent judder
+                const normalizedAdjust = minMax(Math.round(Number(value)))
+                if (isLGTVMonitor(monitor)) {
+                  const deviceKey = getLGTVDeviceKeyForMonitor(monitor, monitors)
+                  monitors[monitor.key].brightness = normalizedAdjust
+                  monitors[monitor.key].brightnessRaw = normalizedAdjust
+                  monitors[monitor.key].brightnessMax = 100
+                  monitors[monitor.key].lgtvSynced = true
+                  lastKnownLGTVBrightness = updateLGTVBrightnessMap(
+                    lastKnownLGTVBrightness,
+                    normalizedAdjust,
+                    deviceKey,
+                    getConnectedLGTVCount()
+                  )
+                  sendToAllWindows('monitors-updated', monitors)
+                  sendLGTVBrightnessUpdate({ skipPanelBroadcast: true })
+                  updateKnownDisplays()
+                  notifySettingsMonitorsUpdated()
+                  scheduleLGTVBacklightWrite({ [deviceKey]: normalizedAdjust })
+                } else {
+                  monitors[monitor.key].brightness = normalizedAdjust
+                  sendToAllWindows('monitors-updated', monitors);
+                  updateBrightnessThrottle(monitor.id, monitors[monitor.key].brightness, true, false)
+                  pauseMonitorUpdates() // Stop incoming updates for a moment to prevent judder
+                }
 
                 // Break linked levels
                 if (settings.hotkeysBreakLinkedLevels && settings.linkedLevelsActive) {
@@ -2361,14 +2392,6 @@ async function doHotkey(hotkey, options = {}) {
                 updateBrightnessThrottle(monitor.id, parseInt(value), false, true, parseInt(vcpCode))
                 sendToAllWindows('monitors-updated', monitors);
               }
-            }
-          }
-
-          if (action.includeLGTV && action.type === "set" && action.target === "brightness") {
-            const brightness = Number(action.value)
-            if (Number.isFinite(brightness)) {
-              showOverlay = true
-              await sendLGTVCommand("-backlight", String(minMax(brightness)))
             }
           }
         }
@@ -4191,7 +4214,9 @@ let softSleepWindows = []
 let softSleepClosingWindows = false
 let softSleepSavedBrightness = {}
 let softSleepTurnedOffLGTV = false
+let softSleepTurnedOffLGTVDevices = []
 let softSleepUsedDDC = false
+let softSleepUsedDDCIds = null
 
 const SOFT_SLEEP_BLACKOUT_URL = "data:text/html;charset=utf-8," + encodeURIComponent(
   "<!doctype html><html><head><meta charset=\"utf-8\"><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;cursor:none;overflow:hidden;user-select:none;}</style></head><body><script>setTimeout(()=>{const wake=()=>{window.close()};addEventListener('mousedown',wake);addEventListener('wheel',wake,{passive:true});addEventListener('touchstart',wake,{passive:true});},600);</script></body></html>"
@@ -4204,11 +4229,15 @@ function hasConnectedLGTV() {
 async function enterSoftDisplaySleep(mode = "ps", options = {}) {
   if (softDisplaySleepActive) return
 
+  const targetIds = options.targetMonitorIds instanceof Set ? options.targetMonitorIds : null
+
   softDisplaySleepActive = true
   softDisplaySleepArmed = false
   softSleepSavedBrightness = {}
   softSleepTurnedOffLGTV = false
+  softSleepTurnedOffLGTVDevices = []
   softSleepUsedDDC = (mode === "ddcci" || mode === "ps_ddcci")
+  softSleepUsedDDCIds = targetIds ? new Set() : null
 
   if (updateKnownDisplaysTimeout) {
     clearTimeout(updateKnownDisplaysTimeout)
@@ -4218,6 +4247,7 @@ async function enterSoftDisplaySleep(mode = "ps", options = {}) {
   // Save current brightness levels and dim adjustable displays to 0 without persisting to known-displays.json
   for (const monitor of Object.values(monitors || {})) {
     try {
+      if (targetIds && !targetIds.has(monitor.id)) continue
       if (shouldSkipDisplay(monitor)) continue
       if (monitor.type === "wmi" || monitor.type === "studio-display" || monitor.type === "software" || (monitor.type === "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)) {
         if (Number.isFinite(monitor.brightness)) {
@@ -4233,6 +4263,8 @@ async function enterSoftDisplaySleep(mode = "ps", options = {}) {
   if (softSleepUsedDDC) {
     for (let monitorID in monitors) {
       const monitor = monitors[monitorID]
+      if (targetIds && !targetIds.has(monitor.id)) continue
+      if (softSleepUsedDDCIds) softSleepUsedDDCIds.add(monitor.id)
       await turnOffDisplayDDC(monitor.hwid.join("#"))
     }
   }
@@ -4240,16 +4272,66 @@ async function enterSoftDisplaySleep(mode = "ps", options = {}) {
   // Blank connected LG TV via LGTVcli (-screenoff) instead of relying on SC_MONITORPOWER,
   // which would force Modern Standby laptops into S0 sleep.
   if (!options.skipLGTV && hasConnectedLGTV()) {
-    softSleepTurnedOffLGTV = true
-    sendLGTVCommand("-screenoff").catch((e) => {
-      console.error("Couldn't blank LG TV for soft display sleep:", e)
+    const lgtvList = Object.values(monitors || {}).filter((m) => isLGTVMonitor(m))
+    const targetedDevices = []
+    lgtvList.forEach((m, idx) => {
+      if (!targetIds || targetIds.has(m.id)) {
+        targetedDevices.push(`Device${idx + 1}`)
+      }
     })
+    if (targetedDevices.length > 0) {
+      softSleepTurnedOffLGTV = true
+      softSleepTurnedOffLGTVDevices = targetedDevices
+      if (!targetIds || targetedDevices.length === lgtvList.length) {
+        sendLGTVCommand("-screenoff").catch((e) => {
+          console.error("Couldn't blank LG TV for soft display sleep:", e)
+        })
+      } else {
+        for (const dev of targetedDevices) {
+          runLGTVCommand(["-screenoff", dev]).catch((e) => {
+            console.error(`Couldn't blank LG TV (${dev}) for soft display sleep:`, e)
+          })
+        }
+      }
+    }
+  }
+
+  const allScreens = screen.getAllDisplays()
+  let targetScreens = allScreens
+  let allActiveDesktopScreensTargeted = true
+
+  if (targetIds) {
+    targetScreens = []
+    for (const display of allScreens) {
+      let physRect = display?.bounds || null
+      try {
+        if (display?.bounds && typeof screen.dipToScreenRect === "function") {
+          physRect = screen.dipToScreenRect(null, display.bounds)
+        }
+      } catch {}
+      const matchedKey = findOverlayMonitorKey({
+        monitors,
+        physicalRect: physRect,
+        hideDisplays: {},
+        usesGammaSliderFn: usesGammaSlider
+      })
+      const matchedMonitor = matchedKey ? (monitors[matchedKey] || Object.values(monitors || {}).find((m) => m?.key === matchedKey)) : null
+      if (matchedMonitor && targetIds.has(matchedMonitor.id)) {
+        // LG TV is already hardware-blanked via -screenoff; only cover non-LGTV targeted screens when doing partial sleep,
+        // or cover all targeted screens when every active screen is sleeping.
+        targetScreens.push({ display, isLGTV: isLGTVMonitor(matchedMonitor) })
+      } else {
+        allActiveDesktopScreensTargeted = false
+      }
+    }
+    targetScreens = targetScreens
+      .filter((entry) => allActiveDesktopScreensTargeted || !entry.isLGTV)
+      .map((entry) => entry.display)
   }
 
   if (mode === "ps" || mode === "ps_ddcci") {
-    const displays = screen.getAllDisplays()
     softSleepWindows = []
-    displays.forEach((display, idx) => {
+    targetScreens.forEach((display, idx) => {
       try {
         const bounds = display.bounds
         const win = new BrowserWindow({
@@ -4308,6 +4390,7 @@ async function enterSoftDisplaySleep(mode = "ps", options = {}) {
   softSleepArmTimeout = setTimeout(() => {
     if (!softDisplaySleepActive) return
     softDisplaySleepArmed = true
+    if (!allActiveDesktopScreensTargeted) return
     const initialCursor = screen.getCursorScreenPoint()
     let prevIdleTime = powerMonitor.getSystemIdleTime()
 
@@ -4368,18 +4451,32 @@ async function wakeSoftDisplaySleep(options = {}) {
   softSleepClosingWindows = false
 
   const shouldWakeLGTV = !options.skipLGTV && (softSleepTurnedOffLGTV || lgtvPowerIsOff)
+  const devicesToWake = softSleepTurnedOffLGTVDevices.slice()
   softSleepTurnedOffLGTV = false
+  softSleepTurnedOffLGTVDevices = []
   lgtvPowerIsOff = false
   if (shouldWakeLGTV) {
-    sendLGTVCommand("-screenon").catch((e) => {
-      console.error("Couldn't unblank LG TV after soft display sleep:", e)
-    })
+    const totalLGTV = getConnectedLGTVCount()
+    if (devicesToWake.length > 0 && totalLGTV > 0 && devicesToWake.length < totalLGTV) {
+      for (const dev of devicesToWake) {
+        runLGTVCommand(["-screenon", dev]).catch((e) => {
+          console.error(`Couldn't unblank LG TV (${dev}) after soft display sleep:`, e)
+        })
+      }
+    } else {
+      sendLGTVCommand("-screenon").catch((e) => {
+        console.error("Couldn't unblank LG TV after soft display sleep:", e)
+      })
+    }
   }
 
   if (softSleepUsedDDC) {
+    const ddcIds = softSleepUsedDDCIds
     softSleepUsedDDC = false
+    softSleepUsedDDCIds = null
     for (const monitor of Object.values(monitors || {})) {
       try {
+        if (ddcIds && !ddcIds.has(monitor?.id)) continue
         if (monitor?.type === "ddcci" && monitor?.hwid) {
           monitorsThread.send({
             type: "vcp",

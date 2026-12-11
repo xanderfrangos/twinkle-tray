@@ -2021,11 +2021,12 @@ function SettingsPage(props) {
 
 function ActionItem(props) {
     const { action, monitors, monitorNames } = props
-    const showDisplaysList = (action.type != "off" && action.type != "refresh")
+    const showDisplaysList = (action.type != "refresh")
+    const isAllMonitors = (action.allMonitors ?? true)
 
     const getHotkeyMonitors = () => {
         try {
-            if(action.allMonitors) return (null)
+            if(isAllMonitors) return (null)
             if (monitors == undefined || Object.keys(monitors).length == 0) {
                 return (<div className="no-displays-message option-description" style={{lineHeight:1.35}}>{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
             } else {
@@ -2157,7 +2158,7 @@ function ActionItem(props) {
                                 <input onChange={e => {
                                     action.allMonitors = e.target.checked
                                     props.onChange?.(action)
-                                }} checked={action.allMonitors} data-checked={action.allMonitors} type="checkbox" />
+                                }} checked={isAllMonitors} data-checked={isAllMonitors} type="checkbox" />
                                 <div className="feature-toggle-label">{T.t("GENERIC_ALL_DISPLAYS")}</div>
                             </div>
                             {getHotkeyMonitors()}
@@ -2181,17 +2182,6 @@ function ActionItem(props) {
                         </div>
                     </div>
                     {getHotkeyInput()}
-                    {(action.type === "off" || (action.type === "set" && action.target === "brightness")) ? (
-                        <div className="input-row">
-                            <div className="feature-toggle-row">
-                                <input onChange={e => {
-                                    action.includeLGTV = e.target.checked
-                                    props.onChange?.(action)
-                                }} checked={!!action.includeLGTV} data-checked={!!action.includeLGTV} type="checkbox" />
-                                <div className="feature-toggle-label">{T.t("SETTINGS_HOTKEY_INCLUDE_LGTV")}</div>
-                            </div>
-                        </div>
-                    ) : null}
                 </div>
             </div>
         </div>

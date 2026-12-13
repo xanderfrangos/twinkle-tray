@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import Slider from "./Slider";
+import PanelProfiles from "./PanelProfiles"
 import DDCCISliders from "./DDCCISliders"
 import HDRSliders from "./HDRSliders";
 import TranslateReact from "../TranslateReact"
@@ -12,6 +13,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     // The preload may receive monitor data before this component registers
     // its event listener, so begin with the latest available snapshot.
     monitors: window.allMonitors || {},
+    profiles: window.settings?.profiles || [],
     hideDisplays: window.settings?.hideDisplays || {},
     linkedLevelsActive: false,
     names: {},
@@ -23,6 +25,9 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   const [doBackgroundEvent, setDoBackgroundEvent] = useState(false)
   const [levelsChanged, setLevelsChanged] = useState(false)
   const [init, setInit] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const [contrastRevision, setContrastRevision] = useState(0)
+  const contrastInUse = useRef({})
   // Monitors whose level the user changed since the last send. Only these are
   // sent, so opening the panel never writes old values back to every monitor.
   const changedMonitors = useRef(new Set())
@@ -43,7 +48,6 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   }, [state.monitors, state.hideDisplays])
 
   let updateInterval = null
-  let panelHeight = -1
 
   // Enable/Disable linked levels
   const toggleLinkedLevels = () => {
@@ -92,6 +96,36 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     window.pauseMonitorUpdates()
   }
 
+  // A preset captured before the throttled DDC write completes should use
+  // the contrast the user can see, even if an older reading arrives first.
+  const withContrast = (monitor, raw) => ({
+    ...monitor,
+    features: { ...monitor.features, "0x12": [raw, monitor.features["0x12"][1]] }
+  })
+
+  const handleContrastChange = (monitor, raw) => {
+    contrastInUse.current[monitor.id] = { raw, until: Date.now() + SLIDER_IN_USE_MS }
+    setState(prev => {
+      const current = prev.monitors[monitor.key]
+      if (current?.id !== monitor.id || !Array.isArray(current.features?.["0x12"])) return prev
+      return { ...prev, monitors: { ...prev.monitors, [monitor.key]: withContrast(current, raw) } }
+    })
+  }
+
+  const applyProfile = profile => {
+    // Drop unsent brightness changes only when the preset replaces them.
+    if (profile.setBrightness) {
+      changedMonitors.current.clear()
+      sliderInUse.current = {}
+      setLevelsChanged(false)
+    }
+    if (profile.setContrast) {
+      contrastInUse.current = {}
+      setContrastRevision(revision => revision + 1)
+    }
+    window.ipc.send("apply-profile", profile.uuid)
+  }
+
   // Update monitor info
   const recievedMonitors = (e) => {
     let newMonitors = { ...e.detail }
@@ -101,9 +135,12 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       if (isSliderInUse(key) && newMonitors[key]) {
         newMonitors[key] = { ...newMonitors[key], brightness: sliderInUse.current[key].level }
       }
+      const monitor = newMonitors[key]
+      const contrast = contrastInUse.current[monitor?.id]
+      if (contrast?.until > Date.now() && Array.isArray(monitor?.features?.["0x12"])) {
+        newMonitors[key] = withContrast(monitor, contrast.raw)
+      }
     }
-    // Reset panel height so it's recalculated
-    panelHeight = -1
     setState(prev => ({
       ...prev,
       monitors: newMonitors
@@ -151,6 +188,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     setState(prev => ({
       ...prev,
       linkedLevelsActive,
+      profiles: settings.profiles || [],
       remaps,
       names,
       hideDisplays,
@@ -166,6 +204,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   }
 
   const recievedSleep = (e) => {
+    if (e.detail) setDraft(null)
     setState(prev => ({ ...prev, sleeping: e.detail }))
   }
 
@@ -251,13 +290,13 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     }
   }, [])
 
+  // The editor can resize without a render of the parent (e.g. confirmation).
   useEffect(() => {
-    const height = window.document.getElementById("panel").offsetHeight
-    if (panelHeight != height) {
-      panelHeight = height
-      window.sendHeight(height)
-    }
-  })
+    const panel = window.document.getElementById("panel")
+    const observer = new ResizeObserver(() => window.sendHeight(panel.offsetHeight))
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [])
 
   const getMonitors = () => {
     if (!state.monitors || numMonitors == 0) {
@@ -392,7 +431,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                         <Slider id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
                       </div>
                     )}
-                    <DDCCISliders monitor={monitor} monitorFeatures={monitorFeatures} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                    <DDCCISliders key={contrastRevision} onContrastChange={handleContrastChange} monitor={monitor} monitorFeatures={monitorFeatures} scrollAmount={window.settings?.scrollFlyoutAmount} />
                     {showHDRSliders ? <HDRSliders monitor={monitor} scrollAmount={window.settings?.scrollFlyoutAmount} /> : null}
                   </div>
                 )
@@ -406,7 +445,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
   return (
     <div className="window-base" data-theme={window.settings.theme || "default"} id="panel" data-sliders-locked={state.slidersLocked}>
-      <div className="titlebar">
+      <div className="titlebar" hidden={!!draft}>
         <div className="title">{T.t("PANEL_TITLE")}</div>
         <div className="icons">
           {
@@ -431,7 +470,11 @@ const BrightnessPanel = memo(function BrightnessPanel() {
           <div title={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</div>
         </div>
       </div>
-      {state.sleeping ? (<div></div>) : getMonitors()}
+      {!state.sleeping && !draft && getMonitors()}
+      {!state.sleeping && (numMonitors > 0 || draft) && (
+        <PanelProfiles profiles={state.profiles} monitors={state.monitors} monitorNames={state.names}
+          draft={draft} setDraft={setDraft} onApply={applyProfile} locked={state.slidersLocked} T={T} />
+      )}
       {
         (state.update && state.update.show)
           ?

@@ -20,6 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
+const { getProfileLevels, supportsProfileContrast } = require("./profile-utils")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -3280,11 +3281,12 @@ function hasEnabledLinkedFeaturesForMonitor(monitor) {
   )
 }
 
-function applyLinkedFeatures(monitor, newLevel, useCap = true) {
+function applyLinkedFeatures(monitor, newLevel, useCap = true, skipVcp) {
   const featuresSettings = settings.monitorFeaturesSettings?.[monitor.hwid?.[1]]
   if (!featuresSettings) return
 
   for(const vcp in monitor.features || {}) {
+    if (vcp === skipVcp) continue
     if(featuresSettings[vcp]?.linked && settings.monitorFeatures?.[monitor.hwid[1]]?.[vcp]) {
       const maxBrightness = (featuresSettings[vcp].maxVisual ?? 100)
       let processedLevel = newLevel
@@ -3304,7 +3306,7 @@ function applyLinkedFeatures(monitor, newLevel, useCap = true) {
   }
 }
 
-function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness", clearTransition = true, raw = false) {
+function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness", clearTransition = true, raw = false, skipLinkedVcp) {
   if(isWindowsUserIdle) return false; // Skip if displays are off
   // NaN reaches the worker as null, which the VCP path writes as 0
   if (!Number.isFinite(parseFloat(newLevel))) {
@@ -3344,7 +3346,12 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
     if (settings.hideDisplays?.[monitor.key] === true) {
       return false
     }
-    
+
+    // A contrast-only app profile leaves scheduled brightness changes running.
+    // Don't let their linked contrast replace the app's explicit setting.
+    if (vcp === "brightness" && currentProfile?.setContrast && supportsProfileContrast(monitor)) {
+      skipLinkedVcp = "0x12"
+    }
 
     if(vcp == "brightness" && monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key]) {
       vcp = "sdr"
@@ -3427,7 +3434,7 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
       if (monitor.featuresPending && hasEnabledLinkedFeaturesForMonitor(monitor)) {
         deferLinkedFeatureUpdate(monitor, newLevel, useCap)
       } else {
-        applyLinkedFeatures(monitor, newLevel, useCap)
+        applyLinkedFeatures(monitor, newLevel, useCap, skipLinkedVcp)
       }
     } else if (monitor.type == "ddcci") {
       if (vcp === "brightness") {
@@ -3450,7 +3457,7 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
         if (monitor.featuresPending && hasEnabledLinkedFeaturesForMonitor(monitor)) {
           deferLinkedFeatureUpdate(monitor, newLevel, useCap)
         } else {
-          applyLinkedFeatures(monitor, newLevel, useCap)
+          applyLinkedFeatures(monitor, newLevel, useCap, skipLinkedVcp)
         }
       } else {
         const vcpString = `0x${parseInt(vcp).toString(16).toUpperCase()}`
@@ -3790,6 +3797,18 @@ ipcMain.on('update-brightness', function (event, data) {
     hotkeyOverlayStart()
   }
 })
+
+// Resolve the UUID against saved settings, including profiles that the
+// user hasn't opted into the right-click menu.
+function applyPanelProfile(event, uuid) {
+  if (event.sender !== mainWindow?.webContents || typeof uuid !== "string" || !uuid) return
+  const profile = settings.profiles?.find(item => item.uuid === uuid)
+  if (!hasProfileLevels(profile)) return
+  setRecentlyInteracted(true)
+  return applyDisplayProfile(profile)
+}
+
+ipcMain.on('apply-profile', applyPanelProfile)
 
 ipcMain.on('request-monitors', function (event, arg) {
   sendToAllWindows("monitors-updated", monitors)
@@ -4353,12 +4372,13 @@ const ignoreAppList = [
   "electron.exe"
 ]
 const windowHistory = []
-let preProfileBrightness = {}
+const preProfileLevels = new Map()
+let profileRequest = 0
 let focusTrackingID = 0
 function startFocusTracking() {
   if(focusTrackingID) return false; // Already tracking
 
-  focusTrackingID = ActiveWindow.subscribe(async window => {
+  focusTrackingID = ActiveWindow.subscribe(window => {
     if (!window) return false;
     if (settings.profiles?.length == 0) return false;
 
@@ -4390,21 +4410,11 @@ function startFocusTracking() {
       // This is the overlay
       // We're going to force focus back to the previous window
       trySetForegroundWindow(hwnd)
-    } else if (profile?.setBrightness) {
-      // Set brightness, if available
-
-      // First, save current brightness for later
-      await updateKnownDisplays(true, true)
-      preProfileBrightness = Object.assign({}, lastKnownDisplays)
-
-      // Then apply user profile brightness
-      applyProfileBrightness(profile)
-    } else if (currentProfile?.setBrightness) {
-      // Last profile had brightness settings
-      // So we should restore the last known brightness
-      applyProfile(preProfileBrightness, false)
+      return
     }
+    const previous = currentProfile
     currentProfile = profile
+    if (hasProfileLevels(profile) || hasProfileLevels(previous)) applyDisplayProfile(profile, true)
   })
 
   console.log(`Starting focus tracking... (#${focusTrackingID})`)
@@ -4415,6 +4425,9 @@ function stopFocusTracking() {
     console.log("Stopping focus tracking...")
     ActiveWindow.unsubscribe(focusTrackingID)
     focusTrackingID = 0
+    const previous = currentProfile
+    currentProfile = undefined
+    if (hasProfileLevels(previous)) applyDisplayProfile(undefined, true)
   }
 }
 
@@ -4436,16 +4449,54 @@ function windowMatchesProfile(window) {
   return foundProfile
 }
 
-function applyProfileBrightness(profile) {
+function hasProfileLevels(profile) {
+  return profile?.setBrightness || profile?.setContrast
+}
+
+// A queued slider change must not overwrite a newer preset.
+function cancelPendingLevel(id, control) {
+  const key = `${id}::${control}`
+  const target = brightnessThrottleTargets.get(key)
+  if (target?.timeout) {
+    clearTimeout(target.timeout)
+    brightnessThrottleTargets.delete(key)
+  }
+}
+
+async function applyDisplayProfile(profile, automatic = false) {
+  const request = ++profileRequest
   try {
-    Object.values(monitors)?.forEach(monitor => {
-      // Displays whose slider was never moved have no stored level. Use the 50 the settings slider shows.
-      const level = profile.monitors?.[monitor.id]
-      updateBrightness(monitor.id, (Number.isFinite(level) ? level : 50), true, "brightness")
-    })
+    // The initial fast scan may not have the contrast range yet. Resolve
+    // against the final monitor map, unless another profile took its place.
+    if ((profile?.setContrast || preProfileLevels.size) &&
+        Object.values(monitors).some(monitor => monitor.featuresPending || monitor.featuresRefreshing)) {
+      await waitForActiveMonitorWork()
+      if (request !== profileRequest) return
+    }
+
+    for (const monitor of Object.values(monitors)) {
+      if (settings.hideDisplays?.[monitor.key] || shouldSkipDisplay(monitor)) continue
+      const saved = automatic ? (preProfileLevels.get(monitor.id) || {}) : undefined
+      const levels = getProfileLevels(profile, monitor, settings, saved)
+      if (saved && Object.keys(saved).length) preProfileLevels.set(monitor.id, saved)
+
+      if (levels.brightness !== undefined) {
+        cancelPendingLevel(monitor.id, "brightness")
+        if (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key]) {
+          cancelPendingLevel(monitor.id, "sdr")
+        }
+        const skipLinkedVcp = levels.contrast !== undefined ? "0x12" : undefined
+        updateBrightness(monitor.id, levels.brightness, true, "brightness", true, false, skipLinkedVcp)
+      }
+      if (levels.contrast !== undefined) {
+        cancelPendingLevel(monitor.id, "0x12")
+        updateBrightness(monitor.id, levels.contrast, true, "0x12", false, true)
+      }
+    }
+    if (automatic && !hasProfileLevels(profile)) preProfileLevels.clear()
     sendToAllWindows('monitors-updated', monitors)
   } catch (e) {
-    console.log("Error applying profile brightness", e)
+    console.log("Error applying display profile", e)
   }
 }
 
@@ -4848,8 +4899,8 @@ function getProfilesMenuItem() {
     if(settings.profiles?.length) {
       const profiles = []
       for(const profile of settings.profiles) {
-        if(profile.showInMenu && profile.setBrightness) {
-          profiles.push({ label: profile.name, type: 'normal', click: (e) => applyProfileBrightness(profile) })
+        if(profile.showInMenu && hasProfileLevels(profile)) {
+          profiles.push({ label: profile.name, type: 'normal', click: () => applyDisplayProfile(profile) })
         }
       }
       if(profiles.length) {

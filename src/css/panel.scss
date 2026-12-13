@@ -684,3 +684,131 @@ body[data-is-win11="true"] {
         }
     }
 }
+
+// Profiles belong to the interactive tray flyout, never the timed hotkey OSD.
+#root[data-mode="overlay"] .panel-profiles,
+#root .titlebar[hidden] {
+    display: none;
+}
+
+.panel-profiles {
+    font-size: 13px;
+    padding-bottom: 12px;
+
+    button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        padding: 6px 9px;
+        cursor: pointer;
+
+        &:disabled {
+            cursor: default;
+            opacity: 0.45;
+        }
+        &:not(.button-primary):hover:not(:disabled) {
+            background-color: var(--button-highlight, var(--input-active-background));
+        }
+    }
+
+    button.icon {
+        font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+    }
+
+    button:focus-visible, .profile-name:focus {
+        outline: 2px solid var(--system-accent-medium);
+        outline-offset: -2px;
+    }
+
+    .button {
+        color: var(--tray-text);
+        background: var(--button-background);
+        line-height: 1.3;
+    }
+}
+
+.profile-list, .profile-actions, .profile-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.profile-list {
+    flex-wrap: wrap;
+    max-height: 108px;
+    overflow-y: auto;
+
+    .profile-pair, .profile-new {
+        display: flex;
+        min-width: 0;
+        max-width: 100%;
+        align-items: center;
+        border: 1px solid var(--tray-border);
+        border-radius: 5px;
+        overflow: hidden;
+    }
+    .profile-apply {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .profile-edit {
+        padding-inline: 7px;
+        opacity: 0.75;
+    }
+}
+
+.profile-editor {
+    overflow-wrap: anywhere;
+
+    .profile-name {
+        flex: 1;
+        min-width: 0;
+        padding: 7px;
+        color: inherit;
+        font: inherit;
+        background: var(--button-background);
+        border: 1px solid var(--tray-border);
+        border-radius: 4px;
+        user-select: text;
+    }
+    .profile-levels {
+        margin: 10px 0;
+        max-height: 300px;
+        overflow-y: auto;
+        padding-right: 6px;
+    }
+    .feature-toggle-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+    }
+    .monitor-item {
+        height: auto;
+        margin: 8px 0 12px !important;
+        .name-row .title {
+            font-size: 13px;
+        }
+        .name-row .icon {
+            font-size: 16px;
+        }
+        .input--range .val {
+            margin-right: 0;
+        }
+    }
+    .profile-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        padding-top: 10px;
+        border-top: 1px solid var(--tray-border);
+    }
+    .profile-save-apply {
+        background-color: var(--system-accent-dark1);
+        color: white;
+        &:hover:not(:disabled) {
+            background-color: var(--system-accent-dark2);
+        }
+    }
+}

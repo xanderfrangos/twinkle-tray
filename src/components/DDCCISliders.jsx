@@ -86,7 +86,12 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-contrast" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE793;</span></div>
-                            <Slider type="contrast" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, featureSettings?.[vcp]), true) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="contrast" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => {
+                                const raw = scaleFeature(val, feature, featureSettings?.[vcp])
+                                setValueInUse(vcp, val)
+                                props.onContrastChange?.(monitor, raw)
+                                setVCP(monitor.id, parseInt(vcp), raw, true)
+                            }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 } else if (vcp === "0x62") {

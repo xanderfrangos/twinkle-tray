@@ -794,7 +794,8 @@ html body[data-is-win11="true"] {
     height: calc(100vh - 2px - 30px);
     background: var(--tray-background-base);
     transition: width 0.2s;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     z-index: 3;
     display: flex;
     justify-content: flex-start;

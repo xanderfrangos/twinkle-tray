@@ -25,6 +25,9 @@ import DefaultIcon from "../assets/tray-icons/dark/icon@4x.png"
 import MDL2Icon from "../assets/tray-icons/dark/mdl2@4x.png"
 import FluentIcon from "../assets/tray-icons/dark/fluent@4x.png"
 
+const { supportsProfileContrast, getProfileLevel } = require("../profile-utils")
+const { unscaleFeature } = require("../feature-utils")
+
 function vcpStr(code) {
     return `0x${parseInt(code).toString(16).toUpperCase()}`
 }
@@ -386,6 +389,11 @@ export default class SettingsWindow extends PureComponent {
                 icon: "&#xF210;"
             },
             {
+                id: "profiles",
+                label: T.t("SETTINGS_PROFILES_TITLE"),
+                icon: "&#xE734;"
+            },
+            {
                 id: "light-sensor",
                 label: T.t("SETTINGS_SIDEBAR_LIGHT_SENSOR"),
                 icon: "&#xE957;"
@@ -403,7 +411,7 @@ export default class SettingsWindow extends PureComponent {
             }
         ]
         return items.map((item, index) => {
-            return (<div key={item.id} className="item" data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); }}>
+            return (<div key={item.id} className="item" title={item.type === "debug" ? undefined : item.label} data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); }}>
                 <div className="icon" dangerouslySetInnerHTML={{ __html: (item.icon || "&#xE770;") }}></div><div className="label">{item.label || `Item ${index}`}</div>
             </div>)
         })
@@ -1669,16 +1677,16 @@ export default class SettingsWindow extends PureComponent {
                                         } />
                                     </SettingsOption>
                                     <p></p>
-
-                                    
                                 </div>
+                            </SettingsPage>
 
+                            <SettingsPage current={this.state.activePage} id="profiles">
                                 <div className="pageSection">
                                     <div className="sectionTitle">{T.t("SETTINGS_PROFILES_TITLE")}</div>
                                     <p>{T.t("SETTINGS_PROFILES_DESC")}</p>
                                     <div className="hotkey-profiles">
-                                        {this.state.rawSettings?.profiles?.map((profile, idx) => <AppProfile key={`${idx}__${profile.uuid}`} profile={profile} monitors={this.state.monitors} updateValue={(key, value) => {
-                                            profile[key] = value
+                                        {this.state.rawSettings?.profiles?.map((profile, idx) => <AppProfile key={`${idx}__${profile.uuid}`} profile={profile} monitors={this.state.monitors} monitorNames={this.state.names} updateProfile={changes => {
+                                            Object.assign(profile, changes)
                                             sendSettings({ profiles: this.state.rawSettings?.profiles })
                                             this.forceUpdate()
                                         }}
@@ -1859,52 +1867,75 @@ function addNewProfile(state) {
         id,
         uuid: uuid(),
         name: "",
+        path: "",
         overlayType: "normal",
         setBrightness: false,
         monitors: {},
+        setContrast: false,
+        contrast: {},
         showInMenu: false
     }
     state.rawSettings.profiles.push(profile)
     sendSettings({ profiles: state.rawSettings.profiles })
 }
 
-function getProfileMonitors(monitors, profile, onChange) {
-    return Object.values(monitors).map((monitor, idx) => {
-        if (!isAdjustableDisplay(monitor)) {
-            return (null)
-        } else {
-            let level = (profile.monitors?.[monitor.id] ?? 50)
-            return (<Slider key={monitor.id + ".brightness"} min={0} max={100} name={monitor.name} height="short" onChange={level => {
-                profile.monitors[monitor.id] = level
-                onChange(profile, monitor.id, level)
-            }} level={level} scrolling={false} />)
-        }
-    })
-}
-
 function AppProfile(props) {
-    const { profile, updateValue, onDelete, monitors } = props
-    if (!profile.monitors) profile.monitors = {};
+    const { profile, updateProfile, onDelete, monitors, monitorNames } = props
+    const updateValue = (key, value) => updateProfile({ [key]: value })
+    const displays = Object.values(monitors).filter(monitor => !window.settings?.hideDisplays?.[monitor.key])
+    const brightnessDisplays = profile.setBrightness ? displays.filter(isAdjustableDisplay) : []
+    const contrastDisplays = profile.setContrast ? displays.filter(supportsProfileContrast) : []
+
+    function captureLevels() {
+        const changes = {}
+        if (brightnessDisplays.length) {
+            changes.monitors = { ...profile.monitors }
+            for (const monitor of brightnessDisplays) {
+                if (Number.isFinite(monitor.brightness)) changes.monitors[monitor.id] = getProfileLevel(monitor.brightness)
+            }
+        }
+        if (contrastDisplays.length) {
+            changes.contrast = { ...profile.contrast }
+            for (const monitor of contrastDisplays) {
+                const feature = monitor.features["0x12"]
+                const settings = window.settings?.monitorFeaturesSettings?.[monitor.hwid?.[1]]?.["0x12"]
+                changes.contrast[monitor.id] = unscaleFeature(feature[0], feature, settings)
+            }
+        }
+        updateProfile(changes)
+    }
+
+    function renderToggle(key, label) {
+        return (
+            <label className="feature-toggle-row">
+                <input type="checkbox" checked={!!profile[key]} data-checked={!!profile[key]} onChange={e => updateValue(key, e.target.checked)} />
+                <span className="feature-toggle-label">{T.t(label)}</span>
+            </label>
+        )
+    }
+
+    function renderLevels(displays, key) {
+        return displays.map(monitor => (
+            <Slider key={monitor.id + "." + key} min={0} max={100} name={getMonitorName(monitor, monitorNames)} height="short"
+                level={getProfileLevel(profile[key]?.[monitor.id])} scrolling={false}
+                onChange={level => updateValue(key, { ...profile[key], [monitor.id]: level })} />
+        ))
+    }
 
     return (
         <SettingsOption title={<input type="text" placeholder={T.t("SETTINGS_PROFILES_NAME")} value={profile.name} onChange={e => updateValue("name", e.target.value)} style={{width:"100%"}}></input>} expandable={true} input={<a className="add-new button button-primary block" onClick={onDelete}>{ deleteIcon } <span>{T.t("GENERIC_DELETE")}</span></a>} className="appProfileItem win10-has-background" key={profile.id}>
             <SettingsChild content={
                 <>
-                    <div className="feature-toggle-row">
-                        <input onChange={(e) => { updateValue("setBrightness", e.target.checked) }} checked={profile.setBrightness} data-checked={profile.setBrightness} type="checkbox" />
-                        <div className="feature-toggle-label"><span>{T.t("SETTINGS_PROFILES_BRIGHTNESS_TOGGLE")}</span></div>
-                    </div>
-
+                    {renderToggle("setBrightness", "SETTINGS_PROFILES_BRIGHTNESS_TOGGLE")}
+                    <div className="profile-monitors">{renderLevels(brightnessDisplays, "monitors")}</div>
+                    {renderToggle("setContrast", "SETTINGS_PROFILES_CONTRAST_TOGGLE")}
                     <div className="profile-monitors">
-                        {(profile.setBrightness ? getProfileMonitors(monitors, profile, profile => updateValue("monitors", profile.monitors)) : null)}
+                        {renderLevels(contrastDisplays, "contrast")}
+                        {profile.setContrast && !contrastDisplays.length && <p>{T.t("SETTINGS_PROFILES_NO_CONTRAST")}</p>}
                     </div>
-
-                    {(profile.setBrightness ? (
-                        <div className="feature-toggle-row">
-                            <input onChange={(e) => { updateValue("showInMenu", e.target.checked) }} checked={profile.showInMenu} data-checked={profile.showInMenu} type="checkbox" />
-                            <div className="feature-toggle-label"><span>{T.t("SETTINGS_PROFILES_SHOW_MENU")}</span></div>
-                        </div>
-                    ) : null)}
+                    {(brightnessDisplays.length > 0 || contrastDisplays.length > 0) &&
+                        <button type="button" className="button" onClick={captureLevels}>{T.t("SETTINGS_PROFILES_USE_CURRENT")}</button>}
+                    {(profile.setBrightness || profile.setContrast) && renderToggle("showInMenu", "SETTINGS_PROFILES_SHOW_MENU")}
                 </>
             } />
             <SettingsChild content={
@@ -1914,7 +1945,7 @@ function AppProfile(props) {
 
                     <label>{T.t("SETTINGS_PROFILES_APP_PATH")}</label>
                     <p>{T.t("SETTINGS_PROFILES_APP_DESC")}</p>
-                    <input type="text" placeholder={T.t("SETTINGS_PROFILES_APP_PATH")} value={profile.path} onChange={e => updateValue("path", e.target.value)} style={{width:"100%"}}></input>
+                    <input type="text" placeholder={T.t("SETTINGS_PROFILES_APP_PATH")} value={profile.path ?? ""} onChange={e => updateValue("path", e.target.value)} style={{width:"100%"}}></input>
                     <label>{T.t("SETTINGS_PROFILES_OVERLAY_TITLE")}</label>
                     <p>{T.t("SETTINGS_PROFILES_OVERLAY_DESC")}</p>
                     <select value={profile.overlayType} onChange={e => updateValue("overlayType", e.target.value)}>

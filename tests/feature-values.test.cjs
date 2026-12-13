@@ -59,13 +59,18 @@ test('raw values round-trip through the slider percentage', () => {
 // Execute the actual main-process functions with only OS/IPC effects stubbed.
 const source = fs.readFileSync(path.join(root, 'src/electron.js'), 'utf8')
 const ast = require(path.join(root, 'node_modules/@babel/parser')).parse(source, { sourceType: 'script', allowReturnOutsideFunction: true })
-const names = ['applyLinkedFeatures', 'updateBrightness', 'normalizeBrightness', 'settleFeatureReadings']
+const names = ['applyLinkedFeatures', 'updateBrightness', 'normalizeBrightness', 'settleFeatureReadings',
+    'applyDisplayProfile', 'cancelPendingLevel', 'hasProfileLevels', 'getProfilesMenuItem']
 const functions = ast.program.body.filter(n => n.type === 'FunctionDeclaration' && names.includes(n.id.name))
 function createContext(features, featureSettings) {
     const messages = []
     const monitor = { id: 'DISPLAY#TEST#ONE', hwid: ['DISPLAY', 'TEST', 'ONE'], key: 'ONE', type: 'ddcci', min: 0, max: 100, features }
     const enabled = Object.fromEntries(Object.keys(features).map(vcp => [vcp, true]))
     const context = {
+        ...require('../src/profile-utils'),
+        preProfileLevels: new Map(), profileRequest: 0, currentProfile: undefined, brightnessThrottleTargets: new Map(),
+        usesGammaSlider: () => false, sendToAllWindows() {}, clearTimeout,
+        Menu: { buildFromTemplate: items => items }, T: { t: key => key },
         scaleVolume() { throw new Error('unexpected volume') }, scaleFeature, Utils: require(path.join(root, 'src/Utils')),
         settings: { monitorFeaturesSettings: { TEST: featureSettings }, monitorFeatures: { TEST: enabled } },
         monitors: { ONE: monitor }, monitorsThread: { send: message => messages.push(message) },
@@ -119,4 +124,94 @@ test('refreshed feature values stay raw', () => {
     const { context, monitor } = createContext({ '0x12': [150, 200], '0xDC': [3, 11] }, { '0x12': settings, '0xDC': settings })
     context.settleFeatureReadings(monitor, null, Date.now())
     assert.deepEqual(monitor.features, { '0x12': [150, 200], '0xDC': [3, 11] })
+})
+
+test('tray presets set brightness and contrast independently per display, including 0%', async () => {
+    const { context, monitor, messages } = createContext({ '0x12': [93, 200] }, { '0x12': { min: 20, max: 80 } })
+    const second = { ...monitor, id: 'DISPLAY#OTHER#TWO', hwid: ['DISPLAY', 'OTHER', 'TWO'], key: 'TWO', features: { '0x12': [77, 255] } }
+    context.monitors.TWO = second
+    context.settings.profiles = [
+        { showInMenu: true, name: 'Legacy', setBrightness: true, monitors: { [monitor.id]: 0 } },
+        { showInMenu: true, name: 'Contrast', setContrast: true, contrast: { [monitor.id]: 25, [second.id]: 0 } },
+        { showInMenu: false, name: 'Hidden', setContrast: true },
+        { showInMenu: true, name: 'Overlay only' }
+    ]
+    const { submenu } = context.getProfilesMenuItem()
+    assert.deepEqual(Array.from(submenu, item => item.label), ['Legacy', 'Contrast'])
+    await submenu[0].click()
+    await submenu[1].click()
+    assert.deepEqual(messages.map(m => [m.id || m.monitor, m.type, m.brightness ?? m.value]), [
+        [monitor.id, 'brightness', 0], [second.id, 'brightness', 50],
+        [monitor.id, 'vcp', 70], [second.id, 'vcp', 0]
+    ])
+    assert.equal(context.preProfileLevels.size, 0)
+})
+
+test('unsupported, hidden and brightness-mapped displays receive no separate contrast writes', async () => {
+    const { context, monitor, messages } = createContext({ '0x12': [80, 100] }, {})
+    const profile = { setContrast: true }
+    for (const type of ['wmi', 'software', 'studio-display', 'none']) {
+        monitor.type = type
+        await context.applyDisplayProfile(profile)
+    }
+    monitor.type = 'ddcci'
+    monitor.brightnessType = 0x12
+    await context.applyDisplayProfile(profile)
+    monitor.brightnessType = 0x10
+    context.settings.hideDisplays = { ONE: true }
+    await context.applyDisplayProfile(profile)
+    context.settings.hideDisplays = {}
+    monitor.features['0x12'] = false
+    await context.applyDisplayProfile(profile)
+    assert.deepEqual(messages, [])
+})
+
+test('app presets release each control separately and restore the original raw contrast', async () => {
+    const { context, monitor, messages } = createContext({ '0x12': [131, 255] }, {})
+    monitor.brightness = 71
+    const both = { setBrightness: true, monitors: { [monitor.id]: 12 }, setContrast: true, contrast: { [monitor.id]: 100 } }
+    await context.applyDisplayProfile(both, true)
+    await context.applyDisplayProfile(both, true)
+    await context.applyDisplayProfile({ setContrast: true, contrast: { [monitor.id]: 0 } }, true)
+    assert.equal(monitor.brightness, 71)
+    assert.equal(monitor.features['0x12'][0], 0)
+    await context.applyDisplayProfile(undefined, true)
+    assert.equal(messages.at(-1).value, 131)
+    assert.equal(context.preProfileLevels.size, 0)
+})
+
+test('explicit profile contrast wins over the brightness link without losing the pre-app level', async () => {
+    const { context, monitor, messages } = createContext({ '0x12': [72, 100] }, { '0x12': { linked: true } })
+    monitor.brightness = 70
+    const dim = { setBrightness: true, monitors: { [monitor.id]: 20 } }
+    await context.applyDisplayProfile(dim, true)
+    await context.applyDisplayProfile({ ...dim, setContrast: true, contrast: { [monitor.id]: 90 } }, true)
+    await context.applyDisplayProfile(dim, true)
+    await context.applyDisplayProfile(undefined, true)
+    assert.deepEqual(messages.filter(m => m.code === 0x12).map(m => m.value), [20, 90, 20, 72])
+    assert.equal(monitor.brightness, 70)
+})
+
+test('scheduled brightness leaves a contrast-only app preset in place', async () => {
+    const { context, monitor, messages } = createContext({ '0x12': [70, 100] }, { '0x12': { linked: true } })
+    context.currentProfile = { setContrast: true, contrast: { [monitor.id]: 42 } }
+    await context.applyDisplayProfile(context.currentProfile, true)
+    context.updateBrightness(monitor.id, 23)
+    assert.equal(monitor.brightness, 23)
+    assert.equal(monitor.features['0x12'][0], 42)
+    assert.equal(messages.length, 2)
+})
+
+test('a later preset supersedes one waiting for contrast detection', async () => {
+    const { context, monitor, messages } = createContext({}, {})
+    monitor.featuresPending = true
+    let finish
+    context.waitForActiveMonitorWork = () => new Promise(resolve => { finish = resolve })
+    const pending = context.applyDisplayProfile({ setContrast: true, contrast: { [monitor.id]: 100 } })
+    monitor.featuresPending = false
+    monitor.features['0x12'] = [20, 200]
+    await context.applyDisplayProfile({ setContrast: true })
+    finish()
+    await pending
+    assert.deepEqual(messages.map(m => m.value), [100])
 })

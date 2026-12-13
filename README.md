@@ -16,6 +16,7 @@ Twinkle Tray enables brightness control on external displays in Windows 10 & 11.
 - Bind hotkeys to adjust the brightness of specific or all displays.
 - Normalize backlight across different monitors.
 - Control DDC/CI features such as contrast.
+- Save brightness and contrast presets for each display in **Settings → Profiles**. Switch from the tray icon's right-click menu or when an app gains focus.
 - Starts up with Windows.
 
 ### Design & Personalization

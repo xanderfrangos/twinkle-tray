@@ -3798,6 +3798,18 @@ ipcMain.on('update-brightness', function (event, data) {
   }
 })
 
+// Resolve the UUID against saved settings, including profiles that the
+// user hasn't opted into the right-click menu.
+function applyPanelProfile(event, uuid) {
+  if (event.sender !== mainWindow?.webContents || typeof uuid !== "string" || !uuid) return
+  const profile = settings.profiles?.find(item => item.uuid === uuid)
+  if (!hasProfileLevels(profile)) return
+  setRecentlyInteracted(true)
+  return applyDisplayProfile(profile)
+}
+
+ipcMain.on('apply-profile', applyPanelProfile)
+
 ipcMain.on('request-monitors', function (event, arg) {
   sendToAllWindows("monitors-updated", monitors)
   //refreshMonitors(false, true)

@@ -60,7 +60,7 @@ test('raw values round-trip through the slider percentage', () => {
 const source = fs.readFileSync(path.join(root, 'src/electron.js'), 'utf8')
 const ast = require(path.join(root, 'node_modules/@babel/parser')).parse(source, { sourceType: 'script', allowReturnOutsideFunction: true })
 const names = ['applyLinkedFeatures', 'updateBrightness', 'normalizeBrightness', 'settleFeatureReadings',
-    'applyDisplayProfile', 'cancelPendingLevel', 'hasProfileLevels', 'getProfilesMenuItem']
+    'applyDisplayProfile', 'cancelPendingLevel', 'hasProfileLevels', 'getProfilesMenuItem', 'applyPanelProfile']
 const functions = ast.program.body.filter(n => n.type === 'FunctionDeclaration' && names.includes(n.id.name))
 function createContext(features, featureSettings) {
     const messages = []
@@ -70,6 +70,7 @@ function createContext(features, featureSettings) {
         ...require('../src/profile-utils'),
         preProfileLevels: new Map(), profileRequest: 0, currentProfile: undefined, brightnessThrottleTargets: new Map(),
         usesGammaSlider: () => false, sendToAllWindows() {}, clearTimeout,
+        mainWindow: { webContents: {} }, setRecentlyInteracted() {},
         Menu: { buildFromTemplate: items => items }, T: { t: key => key },
         scaleVolume() { throw new Error('unexpected volume') }, scaleFeature, Utils: require(path.join(root, 'src/Utils')),
         settings: { monitorFeaturesSettings: { TEST: featureSettings }, monitorFeatures: { TEST: enabled } },
@@ -214,4 +215,24 @@ test('a later preset supersedes one waiting for contrast detection', async () =>
     finish()
     await pending
     assert.deepEqual(messages.map(m => m.value), [100])
+})
+
+test('flyout applies a saved preset by UUID without adding it to the tray menu', async () => {
+    const { context, monitor, messages } = createContext({ '0x12': [70, 100] }, {})
+    context.settings.profiles = [
+        { uuid: 'first', name: 'Evening', setBrightness: true, monitors: { [monitor.id]: 65 } },
+        { uuid: 'second', name: 'Evening', setBrightness: true, setContrast: true,
+            monitors: { [monitor.id]: 20 }, contrast: { [monitor.id]: 40 }, showInMenu: false },
+        { uuid: 'app-only', overlayType: 'disabled' }
+    ]
+    const panel = { sender: context.mainWindow.webContents }
+    await context.applyPanelProfile({ sender: {} }, 'second')
+    await context.applyPanelProfile(panel, 'removed')
+    await context.applyPanelProfile(panel, 'app-only')
+    await context.applyPanelProfile(panel, { uuid: 'second' })
+    assert.deepEqual(messages, [])
+    await context.applyPanelProfile(panel, 'second')
+    assert.deepEqual(messages.map(m => [m.type, m.brightness ?? m.value]), [['brightness', 20], ['vcp', 40]])
+    assert.equal(context.getProfilesMenuItem().visible, false)
+    assert.equal(context.preProfileLevels.size, 0)
 })

@@ -272,5 +272,6 @@
     "SETTINGS_LIGHT_SENSOR_FAKE_LUX_DESC": "Nustatykite simuliacinį šviesos lygį liuksais.",
     "SETTINGS_LIGHT_SENSOR_WINDOWS_AVAILABLE": "Pasiekiami jutikliai:",
     "SETTINGS_LIGHT_SENSOR_WINDOWS_SENSOR_INDEX": "Jutiklis – „{{1}}“",
-    "SETTINGS_LIGHT_SENSOR_YOCTO_TITLE": "„Yocto“ šviesos jutiklis"
+    "SETTINGS_LIGHT_SENSOR_YOCTO_TITLE": "„Yocto“ šviesos jutiklis",
+    "SETTINGS_LIGHT_SENSOR_YOCTO_FOUND": "„Yocto“ šviesos jutiklis"
 }

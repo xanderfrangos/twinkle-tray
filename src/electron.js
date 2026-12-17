@@ -4393,9 +4393,12 @@ function startFocusTracking() {
     } else if (profile?.setBrightness) {
       // Set brightness, if available
 
-      // First, save current brightness for later
-      await updateKnownDisplays(true, true)
-      preProfileBrightness = Object.assign({}, lastKnownDisplays)
+      // First, save current brightness for later. Windows can report the same app
+      // several times, so skip this if a profile's brightness is already applied.
+      if (!currentProfile?.setBrightness) {
+        await updateKnownDisplays(true, true)
+        preProfileBrightness = Object.assign({}, lastKnownDisplays)
+      }
 
       // Then apply user profile brightness
       applyProfileBrightness(profile)

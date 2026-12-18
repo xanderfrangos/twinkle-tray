@@ -5204,13 +5204,7 @@ function createSettings() {
 
   // Sort Time of Day Adjustments
   // We're doing it here as it's least obtrusive to the UI. Refreshing when re-opening the window.
-  if (settings.adjustmentTimes?.length) {
-    settings.adjustmentTimes.sort((a, b) => {
-      const aVal = Utils.parseTime(a.time)
-      const bVal = Utils.parseTime(b.time)
-      return aVal - bVal
-    })
-  }
+  sortAdjustmentTimes()
 
 }
 
@@ -5858,6 +5852,13 @@ function idleCheckShort() {
   }
 }
 
+
+// Sun Position events are sorted by the time they resolve to today
+function sortAdjustmentTimes() {
+  if (!settings.adjustmentTimes?.length) return;
+  const getValue = event => Utils.parseTime(event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time)
+  settings.adjustmentTimes.sort((a, b) => getValue(a) - getValue(b))
+}
 
 // Get the currently applicable Time of Day Adjustment
 function getCurrentAdjustmentEvent() {

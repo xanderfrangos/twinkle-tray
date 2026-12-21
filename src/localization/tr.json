@@ -105,6 +105,8 @@
     "SETTINGS_HOTKEYS_TOD_NOTE": "*Not: Tüm DDC/CI monitörler bu özelliği desteklemez.",
     "SETTINGS_HOTKEYS_BREAK_TITLE": "Kısayol tuşları bağlantılı seviyeleri bozar",
     "SETTINGS_HOTKEYS_BREAK_DESC": "Tek bir ekran için bir kısayol tuşu kullanıldığında ve \"bağlı seviyeler\" aktif olduğunda, devre dışı bırakılacaktır.",
+    "SETTINGS_HOTKEYS_ACCELERATION_TITLE": "Kısayolu basılı tutunca hızlan",
+    "SETTINGS_HOTKEYS_ACCELERATION_DESC": "\"Değer ayarla\" aksiyonlu bir kısayol basılı tutulduğunda değişiklik miktarı zamanla artar (en fazla 8 katına kadar).",
     "SETTINGS_UPDATES_TITLE": "Güncellemeler",
     "SETTINGS_UPDATES_VERSION": "Mevcut Twinkle Tray {{1}}.",
     "SETTINGS_UPDATES_AUTOMATIC_TITLE": "Yeni sürümleri otomatik olarak kontrol et",

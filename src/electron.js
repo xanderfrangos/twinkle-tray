@@ -20,6 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
+const { getHotkeyAccelerationMultiplier } = require("./hotkey-utils")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -663,6 +664,7 @@ const nativeBrightnessAccelerators = {
 let nativeBrightnessKeysRegistered = false
 let nativeHotkeyRecording = false
 let nativeBrightnessKey = false
+let nativeBrightnessKeyStart = 0
 let nativeBrightnessKeyRepeatDelay = false
 let nativeBrightnessKeyRepeat = false
 const NATIVE_BRIGHTNESS_KEY_REPEAT_LIMIT = 10000 // Holding the key longer than this needs a fresh press
@@ -672,6 +674,7 @@ const NATIVE_BRIGHTNESS_KEY_REPEAT_INTERVAL = 120
 
 function stopNativeBrightnessKeyRepeat() {
   nativeBrightnessKey = false
+  nativeBrightnessKeyStart = 0
   if(nativeBrightnessKeyRepeatDelay) clearTimeout(nativeBrightnessKeyRepeatDelay);
   if(nativeBrightnessKeyRepeat) clearInterval(nativeBrightnessKeyRepeat);
   nativeBrightnessKeyRepeatDelay = false
@@ -691,7 +694,8 @@ function triggerNativeBrightnessHotkey(direction) {
   if(!hotkey) return false;
   // Windows already applies dedicated brightness keys to the built-in panel.
   // Avoid applying a configured offset to that panel a second time.
-  doHotkey(hotkey, { skipInternalBrightnessOffset: true })
+  const heldMs = (settings.hotkeyAcceleration && nativeBrightnessKeyStart ? Date.now() - nativeBrightnessKeyStart : 0)
+  doHotkey(hotkey, { skipInternalBrightnessOffset: true, heldMs })
   return true
 }
 
@@ -705,8 +709,9 @@ function handleNativeBrightnessKey(key) {
 
   stopNativeBrightnessKeyRepeat()
   nativeBrightnessKey = key
+  nativeBrightnessKeyStart = Date.now()
   if(!triggerNativeBrightnessHotkey(key)) {
-    nativeBrightnessKey = false
+    stopNativeBrightnessKeyRepeat()
     return
   }
   // The release report can go missing (a Bluetooth keyboard sleeping or
@@ -951,6 +956,7 @@ const defaultSettings = {
   useNativeAnimation: false,
   sleepAction: "ps",
   hotkeysBreakLinkedLevels: true,
+  hotkeyAcceleration: false,
   enableSunValley: true,
   isWin11: isReallyWin11,
   windowsStyle: "system",
@@ -1304,6 +1310,10 @@ function processSettings(newSettings = {}, sendUpdate = true) {
 
     if (newSettings.hotkeys !== undefined) {
       applyHotkeys()
+    }
+
+    if (newSettings.hotkeyAcceleration !== undefined) {
+      resetHotkeyHoldStates()
     }
 
     if (newSettings.language !== undefined) {
@@ -1833,6 +1843,7 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
 function applyHotkeys(monitorList = monitors) {
   try {
     syncNativeBrightnessKeys()
+    resetHotkeyHoldStates()
     globalShortcut.unregisterAll()
     const claimedNativeAccelerators = new Set()
     if (settings.hotkeys !== undefined && settings.hotkeys?.length) {
@@ -1846,7 +1857,7 @@ function applyHotkeys(monitorList = monitors) {
               claimedNativeAccelerators.add(hotkey.accelerator)
             } else {
               hotkey.active = globalShortcut.register(hotkey.accelerator, () => {
-                doHotkey(hotkey)
+                doHotkey(hotkey, { heldMs: getGlobalHotkeyHeldMs(hotkey) })
               })
             }
           }
@@ -1866,6 +1877,43 @@ let hotkeyOverlayTimeout
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
+const hotkeyHoldStates = new Map()
+const HOTKEY_HOLD_GAP_MS = 200
+
+function resetHotkeyHoldStates() {
+  for (const state of hotkeyHoldStates.values()) {
+    if(state.resetTimeout) clearTimeout(state.resetTimeout)
+  }
+  hotkeyHoldStates.clear()
+}
+
+// Global shortcuts only fire repeated key-down callbacks while held and never
+// send a key-up. Keep a short-lived chain of callbacks so a held shortcut can
+// be told apart from a fresh press; the chain ends once repeats stop.
+function getGlobalHotkeyHeldMs(hotkey) {
+  if(!settings.hotkeyAcceleration) return 0
+
+  const key = hotkey.id ?? hotkey.accelerator
+  const now = Date.now()
+  let state = hotkeyHoldStates.get(key)
+
+  if(state && (now - state.lastEventAt) <= HOTKEY_HOLD_GAP_MS) {
+    if(state.resetTimeout) clearTimeout(state.resetTimeout)
+  } else {
+    if(state?.resetTimeout) clearTimeout(state.resetTimeout)
+    state = { startAt: now, lastEventAt: now, resetTimeout: null }
+    hotkeyHoldStates.set(key, state)
+  }
+
+  state.lastEventAt = now
+  state.resetTimeout = setTimeout(() => {
+    if(hotkeyHoldStates.get(key) === state) hotkeyHoldStates.delete(key)
+  }, HOTKEY_HOLD_GAP_MS * 2)
+  state.resetTimeout?.unref?.()
+
+  return now - state.startAt
+}
+
 async function doHotkey(hotkey, options = {}) {
   const now = Date.now()
   if (!doingHotkey && (hotkeyThrottle[hotkey.id] === undefined || now > hotkeyThrottle[hotkey.id] + 100)) {
@@ -1936,7 +1984,9 @@ async function doHotkey(hotkey, options = {}) {
                   // Get VCP
                   currentValue = await getVCP(monitor, parseInt(action.target))
                 }
-                newValue = currentValue + parseInt(action.value);
+                const offsetValue = parseInt(action.value)
+                const acceleration = getHotkeyAccelerationMultiplier(options.heldMs, settings.hotkeyAcceleration)
+                newValue = currentValue + (offsetValue * acceleration);
               } else if (action.type === "cycle") {
                 // Nothing to cycle through. Returning here would leave doingHotkey
                 // set, which blocks every hotkey until restart.

@@ -1634,6 +1634,7 @@ export default class SettingsWindow extends PureComponent {
 
                                 <div className="pageSection">
                                     <SettingsOption title={T.t("SETTINGS_HOTKEYS_BREAK_TITLE")} description={T.t("SETTINGS_HOTKEYS_BREAK_DESC")} input={this.renderToggle("hotkeysBreakLinkedLevels")} />
+                                    <SettingsOption title={T.t("SETTINGS_HOTKEYS_ACCELERATION_TITLE")} description={T.t("SETTINGS_HOTKEYS_ACCELERATION_DESC")} input={this.renderToggle("hotkeyAcceleration")} />
                                 </div>
 
                                 <div className="pageSection">

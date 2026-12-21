@@ -20,6 +20,7 @@ import { SettingsOption, SettingsChild } from "./SettingsOption";
 import SafeRender from "./SafeRender";
 import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
+const { cleanUpKeyboardKeys } = require("../hotkey-utils")
 
 import DefaultIcon from "../assets/tray-icons/dark/icon@4x.png"
 import MDL2Icon from "../assets/tray-icons/dark/mdl2@4x.png"
@@ -51,54 +52,6 @@ const monitorSort = (a, b) => {
 }
 
 const deleteIcon = (<span className="icon" dangerouslySetInnerHTML={{ __html: "&#xE74D;" }}></span>)
-
-const cleanUpKeyboardKeys = (inKey, inCode = false) => {
-    let key = inKey
-    let code = inCode
-
-    if (key.length == 1) {
-        key = key.toUpperCase()
-    }
-
-    switch (key) {
-        case "Meta":
-            key = "Super";
-            break;
-        case " ":
-            key = "Space";
-            break;
-        case "ArrowUp":
-            key = "Up";
-            break;
-        case "ArrowDown":
-            key = "Down";
-            break;
-        case "ArrowLeft":
-            key = "Left";
-            break;
-        case "ArrowRight":
-            key = "Right";
-            break;
-        case "+":
-            key = "Plus";
-            break;
-        case "-":
-            key = "Minus";
-            break;
-    }
-
-    if (code >= 96 && code <= 105) key = "num" + (code - 96);
-
-    switch (code) {
-        case 106: key = "nummult"; break;
-        case 107: key = "numadd"; break;
-        case 109: key = "numsub"; break;
-        case 110: key = "numdec"; break;
-        case 111: key = "numdiv"; break;
-    }
-
-    return key;
-}
 
 const defaultAction = {
     type: "set",

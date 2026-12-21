@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const root = path.resolve(__dirname, '..')
-const { cleanUpKeyboardKeys } = require(path.join(root, 'src/hotkey-utils'))
+const { cleanUpKeyboardKeys, getAccelerator } = require(path.join(root, 'src/hotkey-utils'))
 
 // Records keydown events the same way the hotkey field does
 function record(events) {
@@ -10,7 +10,7 @@ function record(events) {
     for (const [key, keyCode] of events) {
         downKeys[cleanUpKeyboardKeys(key, keyCode)] = true
     }
-    return Object.keys(downKeys).join('+')
+    return getAccelerator(Object.keys(downKeys))
 }
 
 test('Ctrl+Alt+comma on US-International records the comma key', () => {
@@ -66,4 +66,11 @@ test('other keys keep their names', () => {
     assert.equal(cleanUpKeyboardKeys('*', 106), 'nummult')
     assert.equal(cleanUpKeyboardKeys('+', 107), 'numadd')
     assert.equal(cleanUpKeyboardKeys('-', 109), 'numsub')
+})
+
+test('modifiers come before the key', () => {
+    assert.equal(record([['Control', 17], ['Alt', 18], ['1', 49]]), 'Control+Alt+1')
+    assert.equal(record([['Control', 17], ['Shift', 16], ['!', 49]]), 'Control+Shift+1')
+    assert.equal(record([['Meta', 91], ['Alt', 18], ['ArrowUp', 38]]), 'Super+Alt+Up')
+    assert.equal(record([['Shift', 16], ['Control', 17], ['F5', 116]]), 'Shift+Control+F5')
 })

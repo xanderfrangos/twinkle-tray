@@ -20,7 +20,7 @@ import { SettingsOption, SettingsChild } from "./SettingsOption";
 import SafeRender from "./SafeRender";
 import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
-const { cleanUpKeyboardKeys } = require("../hotkey-utils")
+const { cleanUpKeyboardKeys, getAccelerator } = require("../hotkey-utils")
 
 import DefaultIcon from "../assets/tray-icons/dark/icon@4x.png"
 import MDL2Icon from "../assets/tray-icons/dark/mdl2@4x.png"
@@ -732,7 +732,7 @@ export default class SettingsWindow extends PureComponent {
                                 let key = cleanUpKeyboardKeys(e.key, e.keyCode)
                                 if (this.downKeys[key] === undefined) {
                                     this.downKeys[key] = true;
-                                    hotkey.accelerator = Object.keys(this.downKeys).join('+')
+                                    hotkey.accelerator = getAccelerator(Object.keys(this.downKeys))
                                     this.updateHotkey(hotkey, idx);
                                 }
                                 return false

@@ -71,6 +71,14 @@ const cleanUpKeyboardKeys = (inKey, inCode = false) => {
     return key;
 }
 
+const modifierKeys = ["Control", "Alt", "Shift", "Super"]
+
+// Joins the held keys into an accelerator, modifiers first. Digit keys would
+// otherwise come first, as object keys that look like numbers are listed
+// before the others.
+const getAccelerator = keys => keys.slice().sort((a, b) => modifierKeys.includes(b) - modifierKeys.includes(a)).join("+")
+
 module.exports = {
-    cleanUpKeyboardKeys
+    cleanUpKeyboardKeys,
+    getAccelerator
 }

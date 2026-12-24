@@ -1,0 +1,6 @@
+{
+  "git": {
+    "sha1": "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9"
+  },
+  "path_in_vcs": "crates/gpui_renderer_d3d11"
+}

@@ -1,0 +1,37 @@
+[package]
+name = "flyout-gpui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# GPUI in place of WebView2 for the flyout: the panel drawn by GPUI inside the
+# composition card from the flyout experiments (RUST_REWRITE_PLAN.md section 7).
+
+[dependencies]
+gpui = { version = "=0.3.0", default-features = false }
+gpui_platform = { version = "=0.3.0", default-features = false }
+gpui_renderer_d3d11 = "=0.3.0"
+accesskit = "0.24"
+raw-window-handle = "0.6"
+windows-numerics = "0.3.1"
+windows-core = "0.62"
+
+[dependencies.windows]
+version = "=0.62.2"
+features = [
+    "Foundation", "Foundation_Numerics", "Graphics", "Graphics_Effects", "Graphics_DirectX",
+    "System", "UI", "UI_Composition", "UI_Composition_Desktop", "UI_ViewManagement",
+    "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition", "Win32_System_WinRT_Graphics",
+    "Win32_System_WinRT_Graphics_Direct2D", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+]
+
+# The published renderer plus gpui.patch: it can hand its swap chain to the app
+# instead of putting it straight on the window.
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
+

@@ -1281,6 +1281,17 @@ Done when: the host from phase 4 runs with real power, session and display event
 
 Done when: the flyout and overlay rows of the feature checklist are ticked.
 
+**Status (2026-12-24): steps 1 to 3 written, and the app runs with the GPUI flyout; the slide, the overlay and the screenshot comparison are not checked on screen yet.**
+
+- **The checklist** (phase 0 step 6) now exists for the panel and overlay: `FEATURE_CHECKLIST.md`, 237 rows from the React code, each control with the message and payload it sends. Its Bug rows are new candidates for section 11; the Rust panel fixes C48, C35, C58, K8 and K16 and keeps the rest as today, marked with the row id. Its Rust column isn't ticked yet.
+- **`tt-ui`:** the panel and both overlays, as a model with no window (`PanelModel`, 40 tests on the worker fixtures) under a thin GPUI view. It sends and takes the same messages as the React panel. `cargo run -p tt-ui --example panel` draws 16 scenes (Windows 10 and 11, light and dark, features, opaque, overlays) for comparing by eye.
+- **`tt-shell::flyout`:** the window, composition card, Acrylic with grain (experiment 4's recipe), Mica, solid, the slide and its state machine (toggle, interrupt, the 300 ms guard), the overlay without activation, and placement for all four taskbar edges, auto-hide and the taskbar overrides, as pure functions with 21 tests. A slide that never reports its end is ended after 567 ms. The helper window now runs on GPUI's loop (`create_hosted`).
+- **`tt-app`:** GPUI owns the main thread. The core sends the host events and the flyout's show, hide and overlay requests over a channel (`ui_link`); the UI thread mirrors the flyout's state for the core, so the core never waits on it. The panel's messages go to the core, except the window's own (`blur-panel`, `open-settings`). A click outside the open panel or overlay closes it, as the mouse hook did. Calls that move or resize the window run outside GPUI's updates, or GPUI misses them.
+- **Ending the session:** GPUI exits the process 200 ms after its quit hooks start. The UI thread's hook holds the thread (still answering the core's calls) until the core has done its quit steps, for up to 5 s.
+- **Checked by hand,** with the displays asleep: a posted tray click opens the flyout flush with the bottom-right of the main display's work area with the 7.3 window styles, a second click hides and cloaks it, a third opens it again with the core's refresh, and closing the helper window ends the app. `tt-shell`'s check program confirmed nothing is drawn outside the window, resizing while hidden, the overlay, Esc and losing focus.
+- **Not checked yet:** the slide itself and the material on screen (Windows runs no composition animations while the displays are off), real clicks, wheel, drag and keyboard in the real panel, the overlay from a real hotkey, Windows 10, and step 4's side-by-side comparison with the React panel.
+- **Changed from Electron:** `restartPanel` keeps GPUI's window and only resets the panel to hidden. The overlay can't be focused, even by a click. Opening the settings window waits for 5d.
+
 **5d. The settings and intro windows in GPUI.**
 
 1. The controls chosen in check G2.
@@ -1482,6 +1493,9 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | Legacy `{ id, order }` display order entries without a number sort inconsistently (found in the audit; fixed in the port: they go last) | `electron.js:1018` |
 
 **Decide (behaviour change users may notice)**
+
+The panel and overlay rows of `FEATURE_CHECKLIST.md` tagged "Bug" (found in phase 5c) belong here too: brightness sent only once a drag rests (C20), the layout depending on display order (C12, C13), linked levels moving hidden displays (C29), the SDR slider not following new data (C42), the lock leaving the wheel and keyboard working (C55), the right-hand taskbar placement (W15), the overlay's count and position (O12, O13), and the rest listed there. The Rust panel keeps each as today, marked with its row id, until decided.
+
 
 | Behaviour | Where |
 |---|---|

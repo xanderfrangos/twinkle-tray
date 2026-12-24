@@ -9,6 +9,7 @@
 //! moment.
 
 use crate::core_thread::{CoreEvent, CoreSender};
+use crate::ui_link::{UiCommand, UiLink};
 use crate::{authenticode, desktop, logger, net, udp, win, worker_process};
 use futures::FutureExt;
 use futures::future::LocalBoxFuture;
@@ -17,9 +18,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use tt_core::accelerator::Accelerator;
 use tt_host::automation::{AutomationPlatform, GeoResponse};
-use tt_host::events::{ClientMessageHandler, EventsPlatform};
+use tt_host::events::{ClientMessageHandler, EventsPlatform, PanelState};
 use tt_host::platform::{ChildProcess, EventSink, Platform};
 use tt_host::shell::{DownloadProgress, HttpResponse, ShellPlatform, ThemeRegistry, TrayMenuItem};
+use tt_jsval::Js;
 use tt_shell::Shell;
 
 pub struct AppPlatform {
@@ -33,10 +35,12 @@ pub struct AppPlatform {
     display_listener: RefCell<Option<tt_displayconfig::DisplayChangeListener>>,
     /// `app.quit()` was asked for (the tray's Quit, an update starting).
     quit: Rc<tokio::sync::Notify>,
+    /// The UI thread's windows.
+    ui: UiLink,
 }
 
 impl AppPlatform {
-    pub fn new(exe: PathBuf, shell: Shell, events: CoreSender) -> Self {
+    pub fn new(exe: PathBuf, shell: Shell, events: CoreSender, ui: UiLink) -> Self {
         Self {
             exe,
             shell,
@@ -45,6 +49,7 @@ impl AppPlatform {
             mouse_hook: RefCell::new(None),
             display_listener: RefCell::new(None),
             quit: Rc::new(tokio::sync::Notify::new()),
+            ui,
         }
     }
 
@@ -135,6 +140,10 @@ impl Platform for AppPlatform {
 
     fn locale(&self) -> String {
         win::user_locale()
+    }
+
+    fn send_to_all_windows(&self, channel: &str, data: &Js) {
+        self.ui.host_event(channel, data);
     }
 
     fn set_logging_enabled(&self, enabled: bool) {
@@ -317,6 +326,36 @@ impl AutomationPlatform for AppPlatform {
     }
 
     /// Raw input goes to the helper window, which always exists.
+    fn has_panel_window(&self) -> bool {
+        self.ui.panel.has_window()
+    }
+
+    fn panel_window_focused(&self) -> bool {
+        self.ui.panel.focused()
+    }
+
+    fn hotkey_overlay_show(&self, monitor_count: usize, overlay_type: &str) -> bool {
+        if !self.ui.panel.has_window() {
+            return false;
+        }
+        self.ui.send(UiCommand::ShowOverlay {
+            monitor_count,
+            overlay_type: overlay_type.to_owned(),
+        });
+        true
+    }
+
+    fn hotkey_overlay_hide(&self) {
+        self.ui.send(UiCommand::HideOverlay);
+    }
+
+    /// The settings window comes with phase 5d.
+    fn send_to_settings_window(&self, _channel: &str, _data: &Js) {}
+
+    /// Dropped: the composition material replaces the fake Mica's
+    /// wallpaper copy (plan section 7.3).
+    fn send_mica_wallpaper(&self) {}
+
     fn has_raw_input_window(&self) -> bool {
         true
     }
@@ -389,12 +428,33 @@ impl EventsPlatform for AppPlatform {
         self.shell.recreate_tray();
     }
 
-    fn toggle_tray(&self, _do_refresh: bool, _is_overlay: bool) {
-        log::info!("The flyout comes with phase 5c.");
+    fn panel_visible(&self) -> bool {
+        self.ui.panel.state() == PanelState::Visible
+    }
+
+    fn panel_state(&self) -> PanelState {
+        self.ui.panel.state()
+    }
+
+    /// `toggleTray`. The overlay half is `hotkey_overlay_show`. Opening the
+    /// flyout with `do_refresh` runs the core's refresh first, as the
+    /// JavaScript did before showing it.
+    fn toggle_tray(&self, do_refresh: bool, is_overlay: bool) {
+        if is_overlay {
+            return;
+        }
+        if do_refresh && self.ui.panel.state() != PanelState::Visible {
+            let _ = self.events.send(CoreEvent::TrayRefresh);
+        }
+        self.ui.send(UiCommand::Toggle);
+    }
+
+    fn restart_panel(&self, show: bool) {
+        self.ui.send(UiCommand::RestartPanel { show });
     }
 
     fn open_settings_window(&self) {
-        log::info!("The settings window comes with phase 5d.");
+        self.ui.send(UiCommand::OpenSettings);
     }
 
     /// `addEventListeners`' display-change listener (`win32-displayconfig`).

@@ -30,5 +30,7 @@ pub mod platform;
 pub mod probe;
 pub mod single_instance;
 pub mod udp;
+pub mod ui;
+pub mod ui_link;
 pub mod win;
 pub mod worker_process;

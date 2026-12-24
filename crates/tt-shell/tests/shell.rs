@@ -311,3 +311,113 @@ fn shows_a_tray_icon() {
     running.thread.join().expect("the UI thread ends cleanly");
     assert!(!running.shell.has_tray());
 }
+
+/// The hosted helper on a loop that isn't the shell's (standing in for
+/// GPUI's): its messages arrive, calls from other threads are answered, the
+/// end-of-session wait still works, and quit runs the `closed` callback last,
+/// with no `WM_QUIT` involved.
+#[test]
+fn hosted_helper_runs_on_a_foreign_loop() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
+    };
+
+    let (event_tx, events) = mpsc::channel();
+    let (shell_tx, shell_rx) = mpsc::channel();
+    let (closed_tx, closed) = mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        let done = Arc::new(AtomicBool::new(false));
+        let flag = done.clone();
+        let shell = tt_shell::create_hosted(
+            ShellOptions::default(),
+            move |event| {
+                let _ = event_tx.send(event);
+            },
+            move || {
+                flag.store(true, Ordering::SeqCst);
+                let _ = closed_tx.send(Instant::now());
+            },
+        )
+        .expect("the hosted shell starts");
+        shell_tx.send(shell).expect("the test is waiting");
+        // A loop of someone else's: it stops only when told to, and a
+        // WM_QUIT would be its business, not the shell's
+        let mut msg = MSG::default();
+        while !done.load(Ordering::SeqCst) {
+            // SAFETY: `msg` is a valid MSG to fill.
+            while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+                assert_ne!(msg.message, 0x0012, "the shell posted WM_QUIT");
+                // SAFETY: `msg` came from PeekMessageW.
+                unsafe {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    });
+    let shell = shell_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the shell is created");
+
+    post(&shell, WM_POWERBROADCAST, PBT_APMSUSPEND as usize, 0);
+    expect(&events, &ShellEvent::Suspend);
+    let asked = Instant::now();
+    assert!(shell.register_hotkey(44, MODIFIERS, VK_F23));
+    shell.unregister_all_hotkeys();
+    assert!(asked.elapsed() < Duration::from_secs(1));
+
+    post(&shell, WM_ENDSESSION, 1, 0);
+    expect(&events, &ShellEvent::EndSession);
+    assert!(
+        closed.recv_timeout(Duration::from_millis(300)).is_err(),
+        "still waiting for quit"
+    );
+    let quit = Instant::now();
+    shell.quit();
+    let at = closed
+        .recv_timeout(Duration::from_secs(2))
+        .expect("quit runs the closed callback");
+    assert!(at.duration_since(quit) < Duration::from_secs(2));
+    thread.join().expect("the UI thread ends cleanly");
+    // The window is gone: calls do nothing and don't wait
+    let after = Instant::now();
+    assert!(!shell.register_hotkey(45, MODIFIERS, VK_F23));
+    assert!(after.elapsed() < Duration::from_millis(500));
+}
+
+/// `Shell::wait_for_quit` on the window's thread keeps answering other
+/// threads' calls until quit, as the end-of-session wait does.
+#[test]
+fn wait_for_quit_answers_calls_meanwhile() {
+    let (shell_tx, shell_rx) = mpsc::channel();
+    let (result_tx, result) = mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        let (shell, message_loop) =
+            tt_shell::create(ShellOptions::default(), |_| {}).expect("the shell starts");
+        shell_tx.send(shell.clone()).expect("the test is waiting");
+        let quit = shell.wait_for_quit(Duration::from_secs(5));
+        let _ = result_tx.send(quit);
+        message_loop.run();
+    });
+    let shell = shell_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the shell is created");
+    let asked = Instant::now();
+    assert!(shell.register_power_notifications());
+    shell.unregister_power_notifications();
+    assert!(
+        asked.elapsed() < Duration::from_secs(1),
+        "answered during the wait"
+    );
+    assert!(!shell.wait_for_quit(Duration::from_millis(50)));
+    shell.quit();
+    assert!(
+        result
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the wait ends")
+    );
+    thread.join().expect("the UI thread ends cleanly");
+}

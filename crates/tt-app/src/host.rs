@@ -151,16 +151,33 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         // The core fills it in once it's ready
         menu: Vec::new(),
     };
-    let (shell, message_loop) =
-        match tt_shell::create(tt_shell::ShellOptions { tray: Some(tray) }, move |event| {
-            let _ = shell_events.send(CoreEvent::Shell(event));
-        }) {
-            Ok(created) => created,
-            Err(e) => {
-                log::error!("Couldn't create the helper window: {e}");
-                return ExitCode::FAILURE;
+    // The UI thread: GPUI's app, which owns this thread's message loop
+    // (plan 4.4). The flyout's drawing goes into its composition card, so
+    // the hook goes in before any window opens
+    let (ui_link, ui_commands) = crate::ui_link::link();
+    let (ui_events, ui_events_rx) = futures::channel::mpsc::unbounded();
+    tt_shell::flyout::install_swap_chain_hook();
+    let gpui_app = gpui_platform::application();
+    let reposition = ui_events.clone();
+    let closed = ui_events.clone();
+    let shell = match tt_shell::create_hosted(
+        tt_shell::ShellOptions { tray: Some(tray) },
+        move |event| {
+            if crate::ui::repositions(&event) {
+                let _ = reposition.unbounded_send(crate::ui::UiEvent::Reposition);
             }
-        };
+            let _ = shell_events.send(CoreEvent::Shell(event));
+        },
+        move || {
+            let _ = closed.unbounded_send(crate::ui::UiEvent::ShellClosed);
+        },
+    ) {
+        Ok(shell) => shell,
+        Err(e) => {
+            log::error!("Couldn't create the helper window: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
 
     let ui_closed = events.clone();
     let core = CoreSetup {
@@ -170,8 +187,17 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         settings: settings.to_json().unwrap_or_default(),
         load_report,
         shell: shell.clone(),
-        events,
+        events: events.clone(),
         events_rx,
+        ui: ui_link.clone(),
+    };
+    let ui = crate::ui::UiSetup {
+        shell: shell.clone(),
+        commands: ui_commands,
+        events: ui_events_rx,
+        ui_events,
+        panel: ui_link.panel.clone(),
+        core: events,
     };
     let core_ok = std::thread::scope(|scope| {
         let core = std::thread::Builder::new()
@@ -184,7 +210,7 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
                 return false;
             }
         };
-        message_loop.run();
+        crate::ui::run(gpui_app, ui);
         // The loop also ends when the helper window is closed from outside
         // (`taskkill` without /F, an installer closing the app): the core
         // then quits as it would for the end of the session
@@ -210,6 +236,7 @@ struct CoreSetup {
     shell: tt_shell::Shell,
     events: CoreSender,
     events_rx: tokio::sync::mpsc::UnboundedReceiver<CoreEvent>,
+    ui: crate::ui_link::UiLink,
 }
 
 /// The core thread: the app, the command transports, and the loop that
@@ -223,7 +250,9 @@ fn run_core(setup: CoreSetup, instance_lock: &InstanceLock) {
         shell,
         events,
         mut events_rx,
+        ui,
     } = setup;
+    let ui_for_events = ui.clone();
     // However this thread ends, the UI thread's loop ends with it
     let _quit_shell = QuitShellOnDrop(shell.clone());
     crate::win::init_com_multithreaded();
@@ -243,6 +272,7 @@ fn run_core(setup: CoreSetup, instance_lock: &InstanceLock) {
             exe,
             shell.clone(),
             events,
+            ui,
         ));
         let epoch = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -298,7 +328,7 @@ fn run_core(setup: CoreSetup, instance_lock: &InstanceLock) {
             tokio::select! {
                 event = events_rx.recv() => match event {
                     None | Some(CoreEvent::Shell(tt_shell::ShellEvent::EndSession)) => break,
-                    Some(event) => crate::core_thread::dispatch(&app, &shell, event),
+                    Some(event) => crate::core_thread::dispatch(&app, &shell, &ui_for_events, event),
                 },
                 () = quit.notified() => break,
                 () = &mut signals => break,

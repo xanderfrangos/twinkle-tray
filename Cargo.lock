@@ -4751,7 +4751,10 @@ name = "tt-app"
 version = "0.1.0"
 dependencies = [
  "futures",
+ "gpui",
+ "gpui_platform",
  "log",
+ "raw-window-handle",
  "serde_json",
  "tokio",
  "tt-core",
@@ -4762,6 +4765,7 @@ dependencies = [
  "tt-mouse-hook",
  "tt-settings",
  "tt-shell",
+ "tt-ui",
  "tt-windows-utils",
  "tt-wmi",
  "windows 0.62.2",
@@ -4866,19 +4870,27 @@ dependencies = [
 name = "tt-shell"
 version = "0.1.0"
 dependencies = [
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_d3d11",
  "log",
+ "raw-window-handle",
  "tt-windows-utils",
  "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
 ]
 
 [[package]]
 name = "tt-ui"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
  "gpui",
  "gpui_platform",
  "raw-window-handle",
  "serde_json",
+ "tt-core",
  "windows 0.62.2",
 ]
 

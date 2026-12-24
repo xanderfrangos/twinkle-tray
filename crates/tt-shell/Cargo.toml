@@ -1,6 +1,6 @@
 [package]
 name = "tt-shell"
-description = "The UI thread's hidden helper window: tray icon and menu, hotkeys, brightness keys, power, session, display and theme events, and the registry and colour reads"
+description = "The UI thread's hidden helper window (tray icon and menu, hotkeys, brightness keys, power, session, display and theme events), the flyout window's composition card, and the registry and colour reads"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,20 +12,49 @@ log = "0.4"
 tt-windows-utils = { path = "../tt-windows-utils" }
 
 [target.'cfg(windows)'.dependencies]
+# The patched renderer (vendor/gpui_renderer_d3d11): its SWAP_CHAIN_HOST hook
+# hands GPUI's swap chains to the flyout (plan section 7.3)
+gpui_renderer_d3d11 = "=0.3.0"
+windows-core = "0.62"
+windows-numerics = "0.3.1"
 windows = { workspace = true, features = [
+    "Foundation",
+    "Foundation_Numerics",
+    "Graphics",
+    "Graphics_DirectX",
+    "Graphics_Effects",
+    "System",
+    "UI",
+    "UI_Composition",
+    "UI_Composition_Desktop",
     "UI_ViewManagement",
     "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
     "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
     "Win32_System_LibraryLoader",
     "Win32_System_Registry",
     "Win32_System_RemoteDesktop",
     "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics_Direct2D",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# examples/flyout_check.rs: a real GPUI window in the flyout
+gpui.workspace = true
+gpui_platform.workspace = true
+raw-window-handle = "0.6"
 
 [lints]
 workspace = true

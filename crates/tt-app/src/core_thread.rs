@@ -18,6 +18,17 @@ pub enum CoreEvent {
     Mouse(tt_mouse_hook::MouseEvent),
     /// `win32-displayconfig`'s change listener fired.
     DisplayConfigChanged,
+    /// A message from a window (`ipcRenderer.send(channel, data)`).
+    Ui {
+        channel: String,
+        data: serde_json::Value,
+    },
+    /// The flyout is about to open from `toggleTray(true)`: the core's
+    /// refresh (`App::toggle_tray_refresh`).
+    TrayRefresh,
+    /// The panel opened or closed (`showPanel`): the mouse hook watches for
+    /// clicks outside it while it's open.
+    PanelShown(bool),
 }
 
 /// The sending half, for the threads that produce events.
@@ -34,9 +45,27 @@ impl Drop for QuitShellOnDrop {
 }
 
 /// Hand one event to the core.
-pub fn dispatch(app: &Rc<App>, shell: &Shell, event: CoreEvent) {
+pub fn dispatch(app: &Rc<App>, shell: &Shell, ui: &crate::ui_link::UiLink, event: CoreEvent) {
     match event {
         CoreEvent::Shell(event) => dispatch_shell(app, event),
+        CoreEvent::Ui { channel, data } => {
+            if !app.handle_ui_message(&channel, &tt_jsval::Js::from_json(&data)) {
+                log::info!("Unhandled window message: {channel}");
+            }
+        }
+        CoreEvent::TrayRefresh => app.toggle_tray_refresh(),
+        CoreEvent::PanelShown(shown) => app.pause_mouse_events(!shown),
+        // "Handle edge cases where the blur event doesn't fire": a click
+        // outside the panel closes it, outside the overlay hides it
+        CoreEvent::Mouse(tt_mouse_hook::MouseEvent::Down { x, y, .. })
+            if ui.panel.click_is_outside(x, y) =>
+        {
+            if ui.panel.state() == tt_host::events::PanelState::Overlay {
+                app.hotkey_overlay_hide(true);
+            } else {
+                ui.send(crate::ui_link::UiCommand::HidePanel);
+            }
+        }
         CoreEvent::DisplayConfigChanged => {
             app.handle_system_event(SystemEvent::DisplayConfigChanged);
         }

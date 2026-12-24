@@ -17,7 +17,10 @@ path = "src/main.rs"
 
 [dependencies]
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+gpui.workspace = true
+gpui_platform.workspace = true
 log = { version = "0.4", features = ["std"] }
+raw-window-handle = "0.6"
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "time", "macros", "sync", "process", "net", "io-util", "signal"] }
 tt-core = { path = "../tt-core" }
@@ -28,6 +31,7 @@ tt-monitors = { path = "../tt-monitors" }
 tt-mouse-hook = { path = "../tt-mouse-hook" }
 tt-settings = { path = "../tt-settings" }
 tt-shell = { path = "../tt-shell" }
+tt-ui = { path = "../tt-ui" }
 tt-windows-utils = { path = "../tt-windows-utils" }
 tt-wmi = { path = "../tt-wmi" }
 

@@ -168,9 +168,9 @@ pub struct MessageLoop {
 }
 
 /// Creates the helper window on the calling thread, which must then run
-/// [`MessageLoop::run`] (or, later, GPUI's loop). First sets the process to
-/// per-monitor (v2) DPI awareness, ignoring "already set", so every
-/// coordinate here is in physical pixels.
+/// [`MessageLoop::run`]. First sets the process to per-monitor (v2) DPI
+/// awareness, ignoring "already set", so every coordinate here is in
+/// physical pixels.
 ///
 /// `sink` runs on this thread for every [`ShellEvent`], with no state
 /// borrowed, so it may call back into the [`Shell`]. It should return
@@ -181,6 +181,40 @@ pub fn create(
     options: ShellOptions,
     sink: impl Fn(ShellEvent) + Send + 'static,
 ) -> Result<(Shell, MessageLoop), String> {
+    let (shell, state) = create_window(options, Box::new(sink), None)?;
+    Ok((shell, MessageLoop { state }))
+}
+
+/// Creates the helper window on the calling thread for a message loop that
+/// is not ours: GPUI's (plan section 4.4). Windows delivers the window's
+/// messages through whatever loop the thread runs; nothing here needs its
+/// own loop or `WM_QUIT`.
+///
+/// The window lives until [`Shell::quit`] (or until something else destroys
+/// it). Then, once every registration is undone and the tray icon is gone,
+/// `closed` runs, on this thread, last of all: the place to end GPUI's app.
+/// `sink` is as for [`create`].
+///
+/// `WM_ENDSESSION` still waits up to 5 s for [`Shell::quit`] inside the
+/// window procedure, running queued [`Shell`] calls meanwhile, so the core's
+/// quit steps must not need anything else from this thread (GPUI's loop is
+/// blocked during the wait). The process may end during the wait or right
+/// after it; nothing after it is needed.
+pub fn create_hosted(
+    options: ShellOptions,
+    sink: impl Fn(ShellEvent) + Send + 'static,
+    closed: impl FnOnce() + 'static,
+) -> Result<Shell, String> {
+    let (shell, _state) = create_window(options, Box::new(sink), Some(Box::new(closed)))?;
+    // The window keeps its state alive until it is destroyed
+    Ok(shell)
+}
+
+fn create_window(
+    options: ShellOptions,
+    sink: Box<dyn Fn(ShellEvent)>,
+    closed: Option<Box<dyn FnOnce()>>,
+) -> Result<(Shell, Rc<UiState>), String> {
     // SAFETY: plain calls; failure (awareness already set, by a manifest or
     // an earlier call) is ignored.
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
@@ -254,7 +288,8 @@ pub fn create(
     let state = Rc::new(UiState {
         shared: shared.clone(),
         hwnd,
-        sink: Box::new(sink),
+        sink,
+        closed: RefCell::new(closed),
         taskbar_created,
         tray: RefCell::new(tray),
         clicks: RefCell::new(ClickFilter::default()),
@@ -281,7 +316,7 @@ pub fn create(
     }
     state.add_tray();
 
-    Ok((Shell { shared }, MessageLoop { state }))
+    Ok((Shell { shared }, state))
 }
 
 impl Shell {
@@ -373,8 +408,40 @@ impl Shell {
         self.ask(Command::UnregisterPower, "unregister_power_notifications");
     }
 
+    /// Blocks until [`Shell::quit`] is called or `timeout` passes, running
+    /// queued calls meanwhile when called on the window's thread, as the
+    /// `WM_ENDSESSION` wait does. For the hosted window's owner when it
+    /// must hold its thread while the core runs its quit steps (GPUI's own
+    /// end-of-session handling): the core's [`Shell`] calls still get
+    /// answered. Whether quit was called.
+    pub fn wait_for_quit(&self, timeout: Duration) -> bool {
+        if let Some(Some(state)) = self.here() {
+            return state.wait_for_quit_within(timeout);
+        }
+        let deadline = Instant::now() + timeout;
+        let mut inner = self.shared.lock();
+        loop {
+            if inner.quit {
+                return true;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return false;
+            }
+            inner = self
+                .shared
+                .wake
+                .wait_timeout(inner, deadline - now)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    }
+
     /// Ends the helper window, which ends [`MessageLoop::run`]. Also lets a
-    /// waiting `WM_ENDSESSION` return. Never waits; safe from any thread.
+    /// waiting `WM_ENDSESSION` (or [`Shell::wait_for_quit`]) return. Never
+    /// waits; safe from any thread. It doesn't need the window's loop to
+    /// return: what waits is woken directly, and the window is destroyed
+    /// whenever the loop next runs (if the process doesn't end first).
     pub fn quit(&self) {
         self.shared.lock().quit = true;
         self.shared.wake.notify_all();
@@ -483,6 +550,8 @@ struct UiState {
     shared: Arc<Shared>,
     hwnd: HWND,
     sink: Box<dyn Fn(ShellEvent)>,
+    /// [`create_hosted`]'s callback, run once the window is gone.
+    closed: RefCell<Option<Box<dyn FnOnce()>>>,
     taskbar_created: u32,
     tray: RefCell<Option<TrayState>>,
     clicks: RefCell<ClickFilter>,
@@ -674,6 +743,14 @@ impl UiState {
                 self.close();
                 Some(LRESULT(0))
             }
+            WM_NCDESTROY => {
+                // Last of all, with nothing borrowed
+                let closed = self.closed.borrow_mut().take();
+                if let Some(closed) = closed {
+                    closed();
+                }
+                None
+            }
             _ if message == self.taskbar_created && message != 0 => {
                 // Explorer restarted, and its notification area with it
                 self.recreate_tray();
@@ -769,20 +846,27 @@ impl UiState {
     /// Commands keep running meanwhile, so the core's quit steps never wait
     /// on this thread.
     fn wait_for_quit(&self) {
-        let deadline = Instant::now() + END_SESSION_TIMEOUT;
+        if !self.wait_for_quit_within(END_SESSION_TIMEOUT) {
+            log::warn!("tt-shell: the session is ending and quit wasn't called within 5 s");
+        }
+    }
+
+    /// Runs queued commands until [`Shell::quit`] or the timeout. Whether
+    /// quit was called.
+    fn wait_for_quit_within(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
         loop {
             self.drain();
             let inner = self.shared.lock();
             if inner.quit {
-                return;
+                return true;
             }
             if !inner.queue.is_empty() {
                 continue;
             }
             let now = Instant::now();
             if now >= deadline {
-                log::warn!("tt-shell: the session is ending and quit wasn't called within 5 s");
-                return;
+                return false;
             }
             let _ = self
                 .shared

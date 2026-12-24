@@ -1,5 +1,5 @@
-//! The window shell (plan sections 4.1 and 4.4), phase 5a: the UI thread's
-//! hidden helper window, without any visible windows yet.
+//! The window shell (plan sections 4.1, 4.4 and 7): the UI thread's hidden
+//! helper window, and the flyout window's composition card ([`flyout`]).
 //!
 //! The helper window gives the core the operating-system events Electron
 //! used to give `electron.js`: power, session, display and theme changes,
@@ -8,13 +8,14 @@
 //! [`ShellEvent`] through the `sink` passed to [`create`]; the core sends
 //! its requests back through the [`Shell`] handle, from any thread.
 //!
-//! [`create`] runs on the UI thread. Until GPUI is in the workspace,
-//! [`MessageLoop::run`] runs that thread's message loop; afterwards GPUI's
-//! loop delivers the helper window's messages instead (section 4.4).
+//! [`create`] runs on the UI thread, and [`MessageLoop::run`] runs that
+//! thread's message loop. With GPUI, [`create_hosted`] makes the same window
+//! for GPUI's loop, which delivers its messages (section 4.4).
 //!
 //! [`system`] holds the reads that need no window: the theme and taskbar
 //! registry values, the accent colours, and the Run key.
 
+pub mod flyout;
 mod menu;
 mod monitors;
 pub mod system;
@@ -23,7 +24,7 @@ mod tray;
 mod window;
 
 #[cfg(windows)]
-pub use window::{MessageLoop, Shell, create};
+pub use window::{MessageLoop, Shell, create, create_hosted};
 
 /// What [`create`] sets up.
 #[derive(Clone, Debug, Default)]

@@ -1,6 +1,6 @@
 [package]
 name = "tt-windows-utils"
-description = "Port of tt-windows-utils, one module per C++ file. Phase 2 has display_brightness (gamma ramps)"
+description = "Port of tt-windows-utils, one module per C++ file: gamma-ramp brightness, power-setting notifications, brightness keys and the Store startup task"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,13 +9,23 @@ publish.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
+    "ApplicationModel",
+    "Win32_Devices_HumanInterfaceDevice",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Power",
     "Win32_UI_ColorSystem",
+    "Win32_UI_Input",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]
 serde_json.workspace = true
+
+# Only the tests compare against the SDK's GUID constants and StringFromGUID2
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = ["Win32_System_Com", "Win32_System_SystemServices"] }
 
 [lints]
 workspace = true

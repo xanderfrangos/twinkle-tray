@@ -10,12 +10,21 @@
 //! - [`pipe`] and [`udp`]: the command transports.
 //! - [`probe`]: the `--probe-wmi` mode. The `--monitor-worker` mode is
 //!   `tt_monitors::stdio::run`.
-//! - [`host`]: the app itself.
+//! - [`net`]: HTTP through WinHTTP (updates, geolocation, the usage ping).
+//! - [`authenticode`]: the update installer's signature check.
+//! - [`desktop`]: the save dialog, the desktop folder, `os.release()`,
+//!   starting the installer, and the console switches.
+//! - [`host`]: the app itself, and [`core_thread`]: the thread that owns its
+//!   state.
 
 #![cfg(windows)]
 
+pub mod authenticode;
+pub mod core_thread;
+pub mod desktop;
 pub mod host;
 pub mod logger;
+pub mod net;
 pub mod pipe;
 pub mod platform;
 pub mod probe;

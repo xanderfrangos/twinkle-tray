@@ -239,7 +239,7 @@ What it costs:
 - **Controls GPUI does not provide.** GPUI has text layout, text input with IME support, scrolling, lists, focus and animated images, but few ready-made controls. The settings window needs text boxes, dropdowns, toggles, a hotkey recorder, time pickers, reorderable lists (today `react-beautiful-dnd`) and simple formatted text (today `markdown-to-jsx`). Either write them in `tt-ui`, or take them from a GPUI component library. Decide before the settings window is started (check G2 below).
 - **A young framework.** GPUI is before 1.0 and changes between releases. Pin it with `=`, upgrade on purpose, and keep the renderer patch small.
 - **A patched renderer.** The flyout needs GPUI's drawing inside the composition card, not straight on the window. A 60-line patch to `gpui_renderer_d3d11` lets the app take the swap chain (`experiments/flyout-gpui/gpui.patch`). Vendor the patched crate in the workspace, and offer the hook upstream.
-- **A newer compiler.** GPUI 0.3.0 needs Rust 1.100. The experiment makes 1.98.1 accept it with `RUSTC_BOOTSTRAP`, which must never reach a release build. GPUI enters the workspace once 1.100 is stable, or once the vendored copy no longer needs the newer feature (check G1).
+- **A newer compiler.** GPUI 0.3.0 needs Rust 1.100. Settled in phase 5b: Rust 1.101 is stable, and the workspace pins it in `rust-toolchain.toml` (check G1). The experiment's `RUSTC_BOOTSTRAP` workaround is no longer needed.
 - **More dependencies.** The experiment's lock file has 577 crates and three versions of the `windows` crate (0.57, 0.61 and 0.62). Our code keeps using only 0.62.2; the swap chain crosses between versions as a COM pointer. `cargo deny`, already planned for CI in phase 1, checks their licences and security advisories.
 
 How it is built:
@@ -256,13 +256,13 @@ Checks to run before the UI port depends on them:
 
 | # | Check | Pass when |
 |---|---|---|
-| G1 | Build GPUI with stable Rust and without `RUSTC_BOOTSTRAP` | The workspace builds it with the same static C runtime and release settings as the rest |
-| G2 | Settings controls: text box, dropdown, toggle, hotkey recorder, time picker, reorderable list | Each works with mouse, keyboard and a screen reader; decide between our own and a component library |
-| G3 | Right-to-left languages (Arabic, Hebrew, Persian, Kurdish) and complex scripts (Bengali, Hindi, Tamil, Thai) | Text shapes and reads in the right order, as it does in Chromium today. The React UI does not mirror its layout for these languages, so neither must the first Rust UI |
+| G1 | Build GPUI with stable Rust and without `RUSTC_BOOTSTRAP` | The workspace builds it with the same static C runtime and release settings as the rest. **Passed 2026-12-24** on Rust 1.101, for x64 and arm64 |
+| G2 | Settings controls: text box, dropdown, toggle, hotkey recorder, time picker, reorderable list | Each works with mouse, keyboard and a screen reader; decide between our own and a component library. **Researched 2026-12-24:** `gpui-component` 1.1.0 (Apache-2.0, built on the published GPUI 0.3.0) has the text box, select, switch, time field and markdown view; the hotkey recorder and drag list would be ours. Not yet tried |
+| G3 | Right-to-left languages (Arabic, Hebrew, Persian, Kurdish) and complex scripts (Bengali, Hindi, Tamil, Thai) | Text shapes and reads in the right order, as it does in Chromium today. The React UI does not mirror its layout for these languages, so neither must the first Rust UI. **Partly passed 2026-12-24**, see phase 5b |
 | G4 | Windows 10 (1809 and 22H2), arm64, 125% to 200% scaling, mixed DPI | The panel draws, slides and takes input on each |
 | G5 | Narrator and NVDA on the panel and the settings window | Every control is reachable and named, and its value can be read and changed |
 | G6 | Graphics device lost (driver update or GPU reset) while hidden and while open | The window recovers without restarting the app |
-| G7 | The intro video | Decide between Media Foundation, an animated image (GPUI plays GIFs) or a still |
+| G7 | The intro video | Decide between Media Foundation, an animated image (GPUI plays GIFs) or a still. **Recommended 2026-12-24:** a still first, Media Foundation later if the motion matters; an animated image of the 9 s, 800×600 video would need tens of megabytes of memory |
 
 **Fallback:** if the settings window takes much longer than the flyout, it alone can be shown in an ordinary WebView2 window for a release or two. That brings back the page bridge, the embedded page files and the WebView2 check in the installer for one window, all of which would be thrown away later, so it is an escape hatch and not the plan. Experiment 5 showed the React pages work in WebView2 (section 7.8). WinUI 3 from Rust is still not practical, and other native Rust toolkits (Slint, egui, iced) were not tried.
 
@@ -425,7 +425,7 @@ A small command-line tool over these crates: list displays, read and write a VCP
 | `yoctolib-es2017` | HTTP requests to the Yoctopuce hub's REST interface | Verify the endpoint for the raw light value against a real hub |
 | `wmi-client` | Dropped | Section 5.3 |
 | `ga4-mp` | One HTTPS POST | Same measurement ID and payload |
-| `fetch` (updates, geolocation) | `ureq` or `reqwest` with rustls | |
+| `fetch` (updates, geolocation) | WinHTTP (`tt-app/src/net.rs`) | Chosen in phase 5a over `ureq`/`reqwest`: it follows the system proxy and certificate store like Chromium did, and adds no crates |
 | `dgram`, `net` | `tokio` UDP and named pipe | |
 | `stackblur-canvas` | Dropped | Only for the fake-Mica path, which the composition material replaces (section 7.7) |
 | `react`, `react-beautiful-dnd`, `markdown-to-jsx` | `tt-ui` on GPUI: views, a reorderable list, a small formatted-text view | Section 4.5, check G2 |
@@ -992,7 +992,7 @@ The test is in `experiments/flyout-gpui`. It draws a copy of the panel with GPUI
 Notes:
 
 - **The renderer patch.** GPUI 0.3.0 puts its swap chain straight on the window. `gpui.patch` adds a hook that hands it to the app instead (section 7.3).
-- **The newer compiler.** GPUI 0.3.0 needs Rust 1.100; the experiment makes 1.98.1 accept it with `RUSTC_BOOTSTRAP` (check G1 in section 4.5).
+- **The newer compiler.** GPUI 0.3.0 needs Rust 1.100; the experiment makes 1.98.1 accept it with `RUSTC_BOOTSTRAP`. The workspace uses stable 1.101 instead (check G1 in section 4.5).
 - **Rounded corners.** GPUI clips children to rectangles, so the bar at the bottom of the panel needs rounded corners of its own.
 
 Not tested: Windows 10, other scaling, a real screen reader, touch, typing a level into the number, and losing the graphics device. Section 4.5 lists these as checks G4 to G6.
@@ -1246,7 +1246,31 @@ With the UI in GPUI (section 4.5) this is the largest phase: the UI is rewritten
 
 Done when: the host from phase 4 runs with real power, session and display events, the tray and hotkeys, and no windows, on Windows 10 and 11.
 
+**Status (2026-12-24): steps 1 to 6 written; all tests, clippy and rustfmt pass. Run with `--dev` on Windows 11 only.**
+
+- **New crates:** `tt-shell` (the helper window, tray, menu, hotkeys, raw input, power and session notifications, theme registry, Run key) and `tt-mouse-hook`. `tt-windows-utils` gained the power-events, brightness-keys and app-startup modules that replace the C++ add-ons.
+- **The core:** the tray, theme, updates, start-up option, usage ping and report logic is in `tt-host` (`tray.rs`, `theme.rs`, `updates.rs`, `shell.rs`), behind a third platform part, `ShellPlatform`. The accent colours have a fixture from the `color` library.
+- **Threads:** as in section 4.1, the main thread runs the helper window's loop and the core runs on its own thread, which owns all state. Settings cross between them as JSON once at start.
+- **The executable is now a Windows (GUI) program**, so starting with Windows opens no console. `--dev` and `--console` attach to the terminal it was started from; `--show-console` opens one.
+- **HTTP** uses WinHTTP (section 6). A downloaded installer only runs if its Authenticode signer matches the running app's; an unsigned dev build logs that and keeps the old size check.
+- **Checked by hand:** the tray icon appears and has a rectangle; a colour change runs the 2 s accent update; a mouse move over the tray resumes the mouse hook; a second launch with `--List` prints through the first instance; closing the helper window runs the quit steps, removes the icon and ends the process.
+- **Not checked yet:** Windows 10, real clicks on the tray and its menu, an Explorer restart, sleep, lock and display changes, signing out, the Store start-up task in a packaged build, and an update download end to end.
+- **Known gaps:** the native tray menu is always light (Electron's followed dark mode; matching it needs undocumented uxtheme calls). `dark/fluent.ico` has no 20×20 image. The menu's window-only debug items, `nativeTheme`, and the portable build's `is_portable` wait for phases 5c and 6. Until the flyout exists, the host processes settings once after start-up, as the flyout's first `request-settings` did. The shell needs Windows 10 1703 or later.
+
 **5b. GPUI checks.** Run checks G1 to G7 from section 4.5. G1 (stable Rust, no `RUSTC_BOOTSTRAP`) gates GPUI entering the workspace. G2 and G3 must pass before the settings window starts; G4 and G5 before the flyout ships. Bring the patched renderer into `vendor/` and `tt-ui` into the workspace once G1 passes.
+
+**Status (2026-12-24): G1 passed and GPUI is in the workspace; G3 partly passed; G2 and G7 researched; G4 to G6 need other machines or a person.**
+
+- **G1:** stable Rust 1.101 builds GPUI with the static C runtime, for x64 and arm64 (arm64 cross-compiled, not run). The workspace and both CI workflows pin 1.101.0, and `rust-version` is 1.100. The experiment's scripted test gives the same results on 1.101 as on 1.98.1.
+- **In the workspace:** `vendor/gpui_renderer_d3d11` (the published crate plus `vendor/gpui_renderer_d3d11.patch`, through `[patch.crates-io]`) and `crates/tt-ui`, which has the theme value and `examples/text_check.rs` for G3. `cargo deny` passes: GPUI's crates use allowed licences. Fixing it needed `serde_json`, `serde` and `pin-project-lite` updated, because newer advisories hit the versions the lock file had.
+- **G3, compared with the same strings in Edge, which uses today's engine.**
+  - Single lines match Chromium in all nine languages tested: Arabic joins its letters, mixed Arabic or Hebrew with Latin text reads in the same order, and Bengali, Hindi, Tamil and Thai shape the same.
+  - **Fails: wrapped right-to-left paragraphs put their lines in reverse order**, so a paragraph starts with its last line. This is GPUI issue 438, and its own tests expect it. The flyout's labels are single lines, but the settings window's descriptions wrap. Before 5d, either fix line wrapping in a vendored GPUI, or have `tt-ui` break those paragraphs into lines itself.
+  - **Thai:** GPUI logs that it has no line-break data for Thai, which has no spaces between words, so wrapped Thai text may break in the wrong places. Single lines are fine. Check with a long Thai paragraph before 5d.
+  - Not checked: typing and caret movement in right-to-left text boxes, and Arabic combining marks, which GPUI's tests say it places wrongly.
+- **G2:** use `gpui-component` (pinned with `=`) for the text box, select, switch, time field and formatted text, and write the hotkey recorder and the reorderable list in `tt-ui` on GPUI's drag and drop. Decide after trying it: check its controls with Narrator, and what it adds to the executable's size.
+- **G7:** a still image first; Media Foundation playback later if the motion matters. GPUI can play GIF and WebP, but decodes every frame into memory up front.
+- **Not run:** G4 (Windows 10, 125% to 200% scaling, mixed DPI, arm64 hardware), G5 (Narrator and NVDA) and G6 (losing the graphics device). They need other machines, a person, or the Windows graphics tools.
 
 **5c. The flyout and overlay in GPUI.**
 

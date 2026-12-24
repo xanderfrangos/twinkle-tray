@@ -203,9 +203,14 @@ impl App {
     /// Control report (media keys, some mice's horizontal scrolling) through
     /// the main thread, so only listen while a BrightnessUp/Down hotkey
     /// exists or a hotkey field is recording.
+    ///
+    /// Port: the JavaScript needed the panel window (`!!mainWindow`), which
+    /// raw input was registered against. The Rust shell registers it on its
+    /// helper window, so this asks for that window instead
+    /// (`has_raw_input_window`).
     pub fn sync_native_brightness_keys(&self, force: bool) -> bool {
         let platform = self.automation_platform();
-        let has_window = platform.is_some_and(|p| p.has_panel_window());
+        let has_window = platform.is_some_and(|p| p.has_raw_input_window());
         let recording = self.st().automation.hotkeys.native_hotkey_recording;
         let wanted =
             has_window
@@ -678,7 +683,7 @@ impl App {
             self.hotkey_overlay_show();
         }
         // Resume mouse events if disabled
-        platform.pause_mouse_events(false);
+        self.pause_mouse_events(false);
 
         if let Some(old) = self.st().automation.hotkeys.hotkey_overlay_timeout.take() {
             old.clear();
@@ -751,7 +756,7 @@ impl App {
         platform.hotkey_overlay_hide();
 
         // Pause mouse events if scroll shortcut is not enabled
-        platform.pause_mouse_events(true);
+        self.pause_mouse_events(true);
         true
     }
 }

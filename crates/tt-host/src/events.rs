@@ -11,10 +11,10 @@
 //! line, pipe, UDP) are in [`crate::interfaces`], the windows' messages in
 //! [`crate::channels`].
 //!
-//! Port: `handleAccentChange` and the theme listeners are phase 5; so are
-//! the mouse hook (`enableMouseEvents`, `pauseMouseEvents`). The core calls
+//! The theme listeners are [`App::theme_changed`] (`crate::theme`), the
+//! mouse hook is in [`crate::tray`]. The core calls
 //! [`EventsPlatform::event_listeners_added`] where `addEventListeners`
-//! attached them.
+//! attached the display listeners.
 
 use crate::app::App;
 use crate::displays::BadDisplayBlock;
@@ -162,35 +162,24 @@ pub trait EventsPlatform {
         PanelState::Hidden
     }
 
-    /// `toggleTray(doRefresh, isOverlay)` (`electron.js` 5046): show or
+    /// `toggleTray(doRefresh, isOverlay)` (`electron.js` 5062): show or
     /// hide the flyout. Its core half is the platform's to call when it
     /// shows the flyout with `do_refresh` and not as an overlay:
-    /// `app.try_eager_update(false)` (which clears a stale sliders lock)
-    /// and `app.get_settings()`.
+    /// `app.toggle_tray_refresh()` (an eager update, which clears a stale
+    /// sliders lock, the theme, the settings, the accent colours and the
+    /// update notice).
     fn toggle_tray(&self, _do_refresh: bool, _is_overlay: bool) {}
 
-    /// The window half of `addEventListeners` (`electron.js` 5523), 5 s
-    /// after start-up: listen for accent, colour and theme changes (unless
-    /// `disableThemeChanges`, debounced 2 s, `handleAccentChange`), and
-    /// start the mouse hook paused (`enableMouseEvents();
-    /// pauseMouseEvents(true)`). Display notifications go to
-    /// [`App::handle_system_event`] from start-up on; the core ignores the
-    /// ones `addEventListeners` attached until then.
+    /// `createSettings()`: open the settings window, or bring it forward.
+    fn open_settings_window(&self) {}
+
+    /// The platform's half of `addEventListeners` (`electron.js` 5537), 5 s
+    /// after start-up. Display notifications go to
+    /// [`App::handle_system_event`] and theme notifications to
+    /// `App::theme_changed` from start-up on; the core ignores the ones
+    /// `addEventListeners` attached until then. The core starts the mouse
+    /// hook itself (`App::enable_mouse_events`), paused.
     fn event_listeners_added(&self) {}
-
-    /// `request-colors`: send `update-colors` with the accent colours
-    /// (`getAccentColors()`) to every window.
-    fn send_accent_colors(&self) {}
-
-    /// `checkForUpdates(force)`. Forced is the `check-for-updates` message:
-    /// `latestVersion.error = false`, send `latest-version`, and check now.
-    /// Not forced is the background tick's, which checks only when the
-    /// `checkForUpdates` setting is on and at most once a day.
-    fn check_for_updates(&self, _force: bool) {}
-
-    /// `ignore-update` and `clear-update`: `latestVersion.show = false` and
-    /// send `latest-version` to every window.
-    fn hide_update_notice(&self) {}
 }
 
 impl App {
@@ -359,6 +348,11 @@ impl App {
         if let Some(platform) = self.events_platform() {
             platform.event_listeners_added();
         }
+
+        self.enable_mouse_events();
+        // Disable mouse events at startup
+        self.pause_mouse_events(true);
+
         self.light_sensor_start();
     }
 

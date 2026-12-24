@@ -1,8 +1,8 @@
 //! Start-up and quit. Port of `app.on("ready")`, `before-quit` and `quit`
 //! in `src/electron.js` (lines 310–316 and 4764–4833).
 //!
-//! Port: the windows the JavaScript creates at start-up (intro, panel) and
-//! the theme read are phase 5.
+//! Port: the windows the JavaScript creates at start-up (intro, panel) are
+//! the shell's (phase 5).
 
 use crate::app::App;
 use log::info;
@@ -15,6 +15,7 @@ impl App {
     pub async fn on_ready(&self) {
         // The JavaScript starts the idle check when electron.js loads
         self.start_idle_monitor();
+        self.get_theme_registry();
         self.get_localization();
         self.st().app_ready = true;
 

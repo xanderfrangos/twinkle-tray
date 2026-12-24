@@ -5,9 +5,10 @@
 //! declines itself.
 //!
 //! Port: left to the shell, being window work: `open-settings-file`,
-//! `open-settings`, `log`, `open-url`, `get-update`, `panel-height`,
-//! `panel-hidden`, `blur-panel`, `show-acrylic`, `save-report`,
-//! `close-intro`, the window buttons and the Mica wallpaper messages.
+//! `open-settings`, `log`, `open-url`, `panel-height`, `panel-hidden`,
+//! `blur-panel`, `show-acrylic`, `close-intro`, the window buttons and the
+//! Mica wallpaper messages. The update messages are in
+//! [`crate::updates`], `save-report` in [`crate::shell`].
 //! `get-window-history` and `set-native-hotkey-recording` belong to
 //! automation (`automation.rs`). `apply-last-known-monitors` is dead code
 //! (plan section 11) and isn't ported.
@@ -54,6 +55,8 @@ impl App {
             "check-for-updates" => self.on_check_for_updates(),
             "ignore-update" => self.on_ignore_update(data),
             "clear-update" => self.on_clear_update(),
+            "get-update" => self.on_get_update(data),
+            "save-report" => self.on_save_report(),
             _ => return false,
         }
         true
@@ -101,9 +104,10 @@ impl App {
         self.retry_ddcci_validation(obj([("preferredDDCCIMethod", "auto".into())]));
     }
 
-    /// `request-settings`. (`getThemeRegistry` does nothing.)
+    /// `request-settings`, and the theme with it.
     pub fn on_request_settings(&self) {
         self.get_settings();
+        self.get_theme_registry();
     }
 
     /// `reset-settings`: back to the defaults, and forget the known displays.
@@ -139,11 +143,10 @@ impl App {
         self.write_settings(&obj([("userClosedIntro", true.into())]), true, true);
     }
 
-    /// `request-colors`. (`getThemeRegistry` does nothing.)
+    /// `request-colors`: the accent colours, then the theme.
     pub fn on_request_colors(&self) {
-        if let Some(platform) = self.events_platform() {
-            platform.send_accent_colors();
-        }
+        self.send_to_all_windows("update-colors", &self.get_accent_colors());
+        self.get_theme_registry();
     }
 
     /// `update-brightness`: `{ index, level }` from a flyout slider.
@@ -274,31 +277,5 @@ impl App {
             &values.get("monitor").to_js_string(),
             values.get("value").to_number(),
         );
-    }
-
-    /// `check-for-updates`.
-    pub fn on_check_for_updates(&self) {
-        if let Some(platform) = self.events_platform() {
-            platform.check_for_updates(true);
-        }
-    }
-
-    /// `ignore-update`: the version the user dismissed.
-    pub fn on_ignore_update(&self, dismissed_update: &Js) {
-        self.write_settings(
-            &obj([("dismissedUpdate", dismissed_update.clone())]),
-            true,
-            true,
-        );
-        if let Some(platform) = self.events_platform() {
-            platform.hide_update_notice();
-        }
-    }
-
-    /// `clear-update`.
-    pub fn on_clear_update(&self) {
-        if let Some(platform) = self.events_platform() {
-            platform.hide_update_notice();
-        }
     }
 }

@@ -380,6 +380,19 @@ pub(crate) fn dacl_sddl(object: &impl AsRawHandle) -> io::Result<String> {
     result
 }
 
+/// Joins the calling thread to COM's multithreaded apartment, for the WinRT
+/// calls the core thread makes (accent colours, the Store start-up task).
+/// The apartment lasts as long as the thread.
+pub fn init_com_multithreaded() {
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+    // SAFETY: called once at the start of the thread; never uninitialized,
+    // which is allowed for a thread's lifetime.
+    let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    if result.is_err() {
+        log::info!("Couldn't initialize COM: {result:?}");
+    }
+}
+
 /// `crypto.randomUUID()`: a random version-4 UUID in lower case, for the
 /// settings defaults (`uuid`, `udpKey`, hotkey and profile ids).
 pub fn new_uuid() -> String {

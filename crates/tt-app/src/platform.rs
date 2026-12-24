@@ -1,29 +1,100 @@
 //! The real [`tt_host::Platform`]: the worker and probe processes, the
-//! gamma ramp, the locale, logging, the monitor-off broadcast and the UDP
-//! server. Windows and the tray come with phase 5.
+//! gamma ramp, the locale, logging, the monitor-off broadcast, the UDP
+//! server, and the shell on the UI thread (the tray, hotkeys, raw input),
+//! the mouse hook and the display-change listener. The windows come with
+//! phases 5c and 5d.
+//!
+//! It lives on the core thread. Calls into the UI thread go through
+//! [`tt_shell::Shell`], which never makes the core wait longer than a
+//! moment.
 
-use crate::{logger, udp, win, worker_process};
+use crate::core_thread::{CoreEvent, CoreSender};
+use crate::{authenticode, desktop, logger, net, udp, win, worker_process};
 use futures::FutureExt;
+use futures::future::LocalBoxFuture;
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use tt_host::automation::AutomationPlatform;
+use tt_core::accelerator::Accelerator;
+use tt_host::automation::{AutomationPlatform, GeoResponse};
 use tt_host::events::{ClientMessageHandler, EventsPlatform};
 use tt_host::platform::{ChildProcess, EventSink, Platform};
+use tt_host::shell::{DownloadProgress, HttpResponse, ShellPlatform, ThemeRegistry, TrayMenuItem};
+use tt_shell::Shell;
 
 pub struct AppPlatform {
     /// This executable, started again with `--monitor-worker` or `--probe-wmi`.
     pub exe: PathBuf,
+    shell: Shell,
+    /// Where the mouse hook and the display listener send their events.
+    events: CoreSender,
     udp: RefCell<Option<udp::UdpServer>>,
+    mouse_hook: RefCell<Option<tt_mouse_hook::MouseHook>>,
+    display_listener: RefCell<Option<tt_displayconfig::DisplayChangeListener>>,
+    /// `app.quit()` was asked for (the tray's Quit, an update starting).
+    quit: Rc<tokio::sync::Notify>,
 }
 
 impl AppPlatform {
-    pub fn new(exe: PathBuf) -> Self {
+    pub fn new(exe: PathBuf, shell: Shell, events: CoreSender) -> Self {
         Self {
             exe,
+            shell,
+            events,
             udp: RefCell::new(None),
+            mouse_hook: RefCell::new(None),
+            display_listener: RefCell::new(None),
+            quit: Rc::new(tokio::sync::Notify::new()),
         }
     }
+
+    /// Resolves once `app.quit()` has been asked for.
+    pub fn quit_requested(&self) -> Rc<tokio::sync::Notify> {
+        self.quit.clone()
+    }
+
+    /// The last quit step: stop the hook and listener threads. The helper
+    /// window gives back its hotkeys, raw input and power notifications,
+    /// and removes the tray icon, when it closes.
+    pub fn shut_down(&self) {
+        self.mouse_hook.borrow_mut().take();
+        self.display_listener.borrow_mut().take();
+        self.stop_udp_server();
+    }
+}
+
+/// `getTrayIconPath()`: the light icon set for a light taskbar
+/// (`SystemUsesLightTheme`), in the style the `icon` setting names.
+pub fn tray_icon(light: bool, style: &str) -> tt_shell::TrayIcon {
+    let style = match style {
+        "mdl2" => tt_shell::IconStyle::Mdl2,
+        "fluent" => tt_shell::IconStyle::Fluent,
+        _ => tt_shell::IconStyle::Icon,
+    };
+    tt_shell::TrayIcon { light, style }
+}
+
+/// The core's tray menu in the shell's terms.
+fn menu_items(items: &[TrayMenuItem]) -> Vec<tt_shell::MenuItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            TrayMenuItem::Item { id, label } => tt_shell::MenuItem::Item {
+                id: *id,
+                label: label.clone(),
+            },
+            TrayMenuItem::Check { id, label, checked } => tt_shell::MenuItem::Check {
+                id: *id,
+                label: label.clone(),
+                checked: *checked,
+            },
+            TrayMenuItem::Separator => tt_shell::MenuItem::Separator,
+            TrayMenuItem::Submenu { label, items } => tt_shell::MenuItem::Submenu {
+                label: label.clone(),
+                items: menu_items(items),
+            },
+        })
+        .collect()
 }
 
 impl Platform for AppPlatform {
@@ -37,6 +108,14 @@ impl Platform for AppPlatform {
 
     fn spawn_wmi_probe(&self, sink: EventSink) -> Result<Box<dyn ChildProcess>, String> {
         worker_process::spawn_wmi_probe(&self.exe, sink)
+    }
+
+    fn has_tray(&self) -> bool {
+        self.shell.has_tray()
+    }
+
+    fn set_tray_tooltip(&self, text: &str) {
+        self.shell.set_tray_tooltip(text.to_owned());
     }
 
     fn set_gamma_ramp(&self, path: &str, level: f64) -> bool {
@@ -69,10 +148,156 @@ impl Platform for AppPlatform {
     fn automation(&self) -> Option<&dyn AutomationPlatform> {
         Some(self)
     }
+
+    fn shell(&self) -> Option<&dyn ShellPlatform> {
+        Some(self)
+    }
 }
 
-/// Phase 2 step 4 adds the foreground window, media status, sensors and
-/// hotkeys; phase 5 the windows. Until then those report unavailable.
+impl ShellPlatform for AppPlatform {
+    fn set_tray_icon(&self, light: bool, icon: &str) {
+        self.shell.set_tray_icon(tray_icon(light, icon));
+    }
+
+    fn set_tray_menu(&self, items: &[TrayMenuItem]) {
+        self.shell.set_tray_menu(menu_items(items));
+    }
+
+    /// `require("global-mouse-events")` and its listeners: start the hook,
+    /// whose wheel and button events go to the core.
+    fn enable_mouse_events(&self) -> bool {
+        if self.mouse_hook.borrow().is_some() {
+            return true;
+        }
+        let events = self.events.clone();
+        match tt_mouse_hook::MouseHook::start(move |event| {
+            let _ = events.send(CoreEvent::Mouse(event));
+        }) {
+            Ok(hook) => {
+                *self.mouse_hook.borrow_mut() = Some(hook);
+                true
+            }
+            Err(e) => {
+                log::error!("Couldn't start the mouse hook: {e}");
+                false
+            }
+        }
+    }
+
+    fn read_theme_registry(&self) -> Result<ThemeRegistry, String> {
+        let p = tt_shell::system::read_personalize()?;
+        let number = |value: Option<u32>| value.map(f64::from);
+        Ok(ThemeRegistry {
+            apps_use_light_theme: number(p.apps_use_light_theme),
+            enable_transparency: number(p.enable_transparency),
+            system_uses_light_theme: number(p.system_uses_light_theme),
+            color_prevalence: number(p.color_prevalence),
+        })
+    }
+
+    fn read_taskbar_registry(&self) -> Result<Vec<u8>, String> {
+        tt_shell::system::read_stuck_rects()
+    }
+
+    fn accent_color(&self) -> Option<String> {
+        tt_shell::system::accent_color()
+    }
+
+    fn accent_palette(&self) -> Vec<(String, [u8; 3])> {
+        tt_shell::system::accent_palette()
+            .into_iter()
+            .map(|(name, rgb)| (name.to_owned(), rgb))
+            .collect()
+    }
+
+    /// `nativeTheme.themeSource`: for the windows (phase 5c).
+    fn set_native_theme(&self, _theme: &str) {}
+
+    /// `enableStartup` / `disableStartup`: the value runs this executable.
+    fn set_run_at_login(&self, value_name: &str, enabled: bool) -> Result<(), String> {
+        let command = format!("\"{}\"", self.exe.display());
+        tt_shell::system::set_run_key(value_name, enabled.then_some(command.as_str()))
+    }
+
+    fn set_startup_task(&self, enabled: bool) -> Result<(), String> {
+        let ok = if enabled {
+            tt_windows_utils::app_startup::enable()
+        } else {
+            tt_windows_utils::app_startup::disable()
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err("The startup task couldn't be changed".into())
+        }
+    }
+
+    /// Port: the portable build (settings beside the executable) comes with
+    /// phase 6.
+    fn is_portable(&self) -> bool {
+        false
+    }
+
+    fn http_get(&self, url: &str) -> LocalBoxFuture<'static, Result<HttpResponse, String>> {
+        let url = url.to_owned();
+        async move {
+            let response = net::get_async(url).await?;
+            Ok(HttpResponse {
+                status: response.status,
+                body: response.text(),
+            })
+        }
+        .boxed_local()
+    }
+
+    fn http_post_json(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+    ) -> LocalBoxFuture<'static, Result<u16, String>> {
+        net::post_json_async(url.to_owned(), body.to_string()).boxed_local()
+    }
+
+    fn download(
+        &self,
+        url: &str,
+        path: &Path,
+        progress: DownloadProgress,
+    ) -> LocalBoxFuture<'static, Result<u64, String>> {
+        net::download_async(url.to_owned(), path.to_owned(), move |written| {
+            progress(written)
+        })
+        .boxed_local()
+    }
+
+    fn run_installer(&self, path: &Path) -> Result<(), String> {
+        authenticode::check_installer(path, &self.exe)?;
+        desktop::start_detached(path)
+    }
+
+    fn os_release(&self) -> String {
+        desktop::os_release()
+    }
+
+    fn quit(&self) {
+        self.quit.notify_one();
+    }
+
+    fn save_file_dialog(
+        &self,
+        title: &str,
+        default_path: &Path,
+    ) -> LocalBoxFuture<'static, Option<PathBuf>> {
+        desktop::save_file_dialog(title.to_owned(), default_path.to_owned()).boxed_local()
+    }
+
+    fn desktop_dir(&self) -> Option<PathBuf> {
+        desktop::desktop_dir()
+    }
+}
+
+/// Phase 2 step 4 adds the foreground window, media status and sensors;
+/// phase 5c the overlay. Until then those report unavailable.
 impl AutomationPlatform for AppPlatform {
     fn utc_offset_minutes(&self, epoch_ms: f64) -> i64 {
         win::utc_offset_minutes(epoch_ms)
@@ -80,6 +305,56 @@ impl AutomationPlatform for AppPlatform {
 
     fn system_idle_seconds(&self) -> f64 {
         win::system_idle_seconds()
+    }
+
+    fn unregister_all_hotkeys(&self) {
+        self.shell.unregister_all_hotkeys();
+    }
+
+    fn register_hotkey(&self, accelerator: &Accelerator, token: usize) -> bool {
+        self.shell
+            .register_hotkey(token, accelerator.modifiers, accelerator.vk)
+    }
+
+    /// Raw input goes to the helper window, which always exists.
+    fn has_raw_input_window(&self) -> bool {
+        true
+    }
+
+    fn register_brightness_keys(&self) -> Result<bool, String> {
+        Ok(self.shell.register_brightness_keys())
+    }
+
+    fn unregister_brightness_keys(&self) -> Result<(), String> {
+        self.shell.unregister_brightness_keys();
+        Ok(())
+    }
+
+    /// The core logs and only calls this when the state changes.
+    fn pause_mouse_events(&self, paused: bool) {
+        if let Some(hook) = self.mouse_hook.borrow().as_ref() {
+            if paused {
+                hook.pause();
+            } else {
+                hook.resume();
+            }
+        }
+    }
+
+    fn is_appx(&self) -> bool {
+        tt_windows_utils::app_startup::is_packaged()
+    }
+
+    fn fetch_geolocation(&self) -> LocalBoxFuture<'static, Result<GeoResponse, String>> {
+        async {
+            let response = net::get_async("https://geo.twinkletray.com/".into()).await?;
+            Ok(GeoResponse {
+                status: response.status,
+                lat: response.header("X-Geo-Lat").map(str::to_owned),
+                long: response.header("X-Geo-Long").map(str::to_owned),
+            })
+        }
+        .boxed_local()
     }
 }
 
@@ -108,5 +383,36 @@ impl EventsPlatform for AppPlatform {
 
     fn new_uuid(&self) -> Option<String> {
         Some(win::new_uuid())
+    }
+
+    fn recreate_tray(&self) {
+        self.shell.recreate_tray();
+    }
+
+    fn toggle_tray(&self, _do_refresh: bool, _is_overlay: bool) {
+        log::info!("The flyout comes with phase 5c.");
+    }
+
+    fn open_settings_window(&self) {
+        log::info!("The settings window comes with phase 5d.");
+    }
+
+    /// `addEventListeners`' display-change listener (`win32-displayconfig`).
+    /// Like the Node module, it reports once at start, which the core skips
+    /// as the first display change.
+    fn event_listeners_added(&self) {
+        if self.display_listener.borrow().is_some() {
+            return;
+        }
+        let events = self.events.clone();
+        match tt_displayconfig::DisplayChangeListener::start(move |change| {
+            if let Err(e) = &change {
+                log::info!("Display change listener: {e:?}");
+            }
+            let _ = events.send(CoreEvent::DisplayConfigChanged);
+        }) {
+            Ok(listener) => *self.display_listener.borrow_mut() = Some(listener),
+            Err(e) => log::error!("Couldn't listen for display changes: {e:?}"),
+        }
     }
 }

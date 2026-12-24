@@ -1,0 +1,25 @@
+[package]
+name = "tt-ui"
+description = "The UI in GPUI: the flyout panel, overlay, settings and intro views (plan section 4.5). No Win32 code; tt-shell makes the windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui.workspace = true
+
+[dev-dependencies]
+gpui_platform.workspace = true
+raw-window-handle = "0.6"
+serde_json.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+] }
+
+[lints]
+workspace = true

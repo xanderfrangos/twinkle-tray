@@ -2,12 +2,14 @@
 resolver = "3"
 members = ["crates/*", "bindings/*"]
 # The flyout experiments are standalone prototypes with their own lock files.
-exclude = ["experiments"]
+# `vendor` holds patched copies of published crates, built as dependencies.
+exclude = ["experiments", "vendor"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+# GPUI 0.3.0 needs 1.100 (plan section 4.5, check G1)
+rust-version = "1.100"
 license = "MIT"
 publish = false
 
@@ -18,6 +20,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # One version of the windows crate for the whole workspace (plan section 4.6).
 windows = "=0.62.2"
+# The UI (plan section 4.5). Pinned exactly: GPUI changes between releases.
+gpui = { version = "=0.3.0", default-features = false }
+gpui_platform = { version = "=0.3.0", default-features = false }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -28,3 +33,8 @@ all = { level = "warn", priority = -1 }
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# The published renderer plus vendor/gpui_renderer_d3d11.patch, which lets the
+# app put GPUI's drawing inside the flyout's composition card (section 4.5).
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }

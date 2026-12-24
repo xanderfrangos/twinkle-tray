@@ -1,6 +1,6 @@
 [package]
 name = "tt-app"
-description = "The app executable: the Windows side of the host (worker process, single instance, logging, pipe and UDP) and the --monitor-worker and --probe-wmi modes"
+description = "The app executable: the Windows side of the host (the UI and core threads, worker process, single instance, logging, pipe, UDP, HTTP) and the --monitor-worker and --probe-wmi modes"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,20 +20,31 @@ futures = { version = "0.3", default-features = false, features = ["std", "async
 log = { version = "0.4", features = ["std"] }
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "time", "macros", "sync", "process", "net", "io-util", "signal"] }
+tt-core = { path = "../tt-core" }
+tt-displayconfig = { path = "../tt-displayconfig" }
 tt-host = { path = "../tt-host" }
 tt-jsval = { path = "../tt-jsval" }
 tt-monitors = { path = "../tt-monitors" }
+tt-mouse-hook = { path = "../tt-mouse-hook" }
 tt-settings = { path = "../tt-settings" }
+tt-shell = { path = "../tt-shell" }
 tt-windows-utils = { path = "../tt-windows-utils" }
 tt-wmi = { path = "../tt-wmi" }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
+    "Wdk_System_SystemServices",
     "Win32_Foundation",
+    "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
     "Win32_Globalization",
     "Win32_System_Com",
+    "Win32_System_Console",
     "Win32_System_JobObjects",
     "Win32_System_Pipes",
     "Win32_System_Registry",
@@ -42,6 +53,8 @@ windows = { workspace = true, features = [
     "Win32_System_Threading",
     "Win32_System_Time",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

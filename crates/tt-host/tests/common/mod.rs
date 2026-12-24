@@ -17,8 +17,10 @@ use tt_jsval::Js;
 
 mod automation;
 mod events;
+mod shell;
 pub use automation::FakeAutomation;
 pub use events::FakeEvents;
+pub use shell::FakeShell;
 
 /// Run a test body on a paused current-thread runtime inside a `LocalSet`.
 pub fn run<F: Future<Output = ()>>(f: impl FnOnce() -> F) {
@@ -140,6 +142,8 @@ pub struct FakePlatform {
     pub events: FakeEvents,
     /// The automation platform (idle, sensors, hotkeys, the overlay).
     pub automation: FakeAutomation,
+    /// The shell platform (tray, theme, start-up, network, dialogs).
+    pub shell: FakeShell,
 }
 
 impl FakePlatform {
@@ -154,6 +158,7 @@ impl FakePlatform {
             mark_features_pending: Cell::new(false),
             events: FakeEvents::default(),
             automation: FakeAutomation::default(),
+            shell: FakeShell::default(),
         })
     }
 
@@ -320,6 +325,10 @@ impl FakeWorker {
                     );
                 }
             }
+            "getReport" => self.reply_after(
+                20,
+                json!({ "type": "getReport", "report": { "monitors": script.monitors, "note": "fake" } }),
+            ),
             "getVCP" => {
                 if let Some(ms) = script.vcp_after {
                     self.reply_after(
@@ -448,6 +457,18 @@ impl Platform for Handle {
         Some(&self.0.automation)
     }
 
+    fn shell(&self) -> Option<&dyn tt_host::shell::ShellPlatform> {
+        Some(&self.0.shell)
+    }
+
+    fn has_tray(&self) -> bool {
+        self.0.shell.has_tray.get()
+    }
+
+    fn set_tray_tooltip(&self, text: &str) {
+        self.0.shell.tooltips.borrow_mut().push(text.to_owned());
+    }
+
     fn spawn_worker(
         &self,
         _args: &[String],
@@ -531,6 +552,15 @@ impl Drop for Harness {
 static NEXT_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 pub fn harness(script: Script, settings: Value) -> Harness {
+    harness_with(script, settings, |_| {})
+}
+
+/// [`harness`] with the options changed first (such as `is_dev`).
+pub fn harness_with(
+    script: Script,
+    settings: Value,
+    configure: impl FnOnce(&mut Options),
+) -> Harness {
     let dir = std::env::temp_dir().join(format!(
         "tt-host-test-{}-{}",
         std::process::id(),
@@ -547,7 +577,7 @@ pub fn harness(script: Script, settings: Value) -> Harness {
     };
     let (live, _) = tt_host::settings::load_settings(&dir.join("settings.json"), &mut env);
     live.assign(&Js::from_json(&settings));
-    let opts = Options {
+    let mut opts = Options {
         config_dir: dir.clone(),
         user_data_dir: dir.clone(),
         app_path: dir.clone(),
@@ -558,6 +588,7 @@ pub fn harness(script: Script, settings: Value) -> Harness {
         localization_dir: dir.clone(),
         is_really_win11: true,
     };
+    configure(&mut opts);
     let app = App::new(
         Rc::new(Handle(platform.clone())),
         opts,

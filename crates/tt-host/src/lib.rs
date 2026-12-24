@@ -27,7 +27,11 @@ pub mod profiles;
 pub mod refresh;
 pub mod rt;
 pub mod settings;
+pub mod shell;
+pub mod theme;
 pub mod time_of_day;
+pub mod tray;
+pub mod updates;
 pub mod worker;
 
 pub use app::{App, Options};

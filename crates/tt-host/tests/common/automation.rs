@@ -21,6 +21,9 @@ pub struct FakeAutomation {
     /// Hotkeys registered since the last `unregister_all_hotkeys`.
     pub hotkeys: RefCell<Vec<(Accelerator, usize)>>,
     pub has_panel_window: Cell<bool>,
+    /// The shell's helper window, for raw input (else the panel window, as
+    /// the trait's default).
+    pub has_raw_input_window: Cell<bool>,
     /// Whether raw input for the brightness keys is registered now, and the
     /// calls made.
     pub brightness_keys: Cell<bool>,
@@ -32,6 +35,10 @@ pub struct FakeAutomation {
     pub overlay_hides: Cell<usize>,
     pub panel_focused: Cell<bool>,
     pub mouse_paused: RefCell<Vec<bool>>,
+    /// The Store build (`isAppX`).
+    pub appx: Cell<bool>,
+    /// `sendMicaWallpaper` calls.
+    pub mica_sends: Cell<usize>,
     pub geo: RefCell<Option<GeoResponse>>,
     /// The Windows sensors and their next lux readings (the last repeats).
     pub ambient_sensors: RefCell<Js>,
@@ -77,6 +84,9 @@ impl AutomationPlatform for FakeAutomation {
     fn has_panel_window(&self) -> bool {
         self.has_panel_window.get()
     }
+    fn has_raw_input_window(&self) -> bool {
+        self.has_raw_input_window.get() || self.has_panel_window.get()
+    }
     fn register_brightness_keys(&self) -> Result<bool, String> {
         self.brightness_key_registrations
             .set(self.brightness_key_registrations.get() + 1);
@@ -112,6 +122,12 @@ impl AutomationPlatform for FakeAutomation {
     }
     fn pause_mouse_events(&self, paused: bool) {
         self.mouse_paused.borrow_mut().push(paused);
+    }
+    fn send_mica_wallpaper(&self) {
+        self.mica_sends.set(self.mica_sends.get() + 1);
+    }
+    fn is_appx(&self) -> bool {
+        self.appx.get()
     }
     fn fetch_geolocation(&self) -> LocalBoxFuture<'static, Result<GeoResponse, String>> {
         let geo = self.geo.borrow().clone();

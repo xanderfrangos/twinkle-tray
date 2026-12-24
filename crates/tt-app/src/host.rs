@@ -1,8 +1,14 @@
-//! The host mode: the app itself. For now a stub that sets up logging and
-//! the single-instance lock; tt-host gets wired in here.
+//! The host mode: the app itself.
+//!
+//! Plan 4.1: the thread that calls [`run_host`] becomes the UI thread. It
+//! creates the helper window and the tray icon ([`tt_shell`]) and runs the
+//! message loop; the app's state lives on a second thread, the core thread
+//! ([`crate::core_thread`]), which the UI thread's events reach over a
+//! channel.
 
+use crate::core_thread::{CoreEvent, CoreSender, QuitShellOnDrop};
 use crate::logger;
-use crate::single_instance::{self, Instance, InstanceNames};
+use crate::single_instance::{self, Instance, InstanceLock, InstanceNames};
 use futures::FutureExt;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -32,8 +38,27 @@ pub fn config_dir() -> PathBuf {
 /// Run the app. `argv` is the whole command line, program included.
 pub fn run_host(argv: Vec<String>) -> ExitCode {
     let args = argv.get(1..).unwrap_or_default();
+    // `--show-console` (reopenAppWithConsole): start again in a new console
+    // window, and end this copy
+    if has_switch(args, "show-console") {
+        match crate::worker_process::app_exe() {
+            Ok(exe) => {
+                if let Err(e) = crate::desktop::reopen_with_console(&exe, args) {
+                    eprintln!("Couldn't open a console: {e}");
+                }
+            }
+            Err(e) => eprintln!("Couldn't find this executable: {e}"),
+        }
+        return ExitCode::SUCCESS;
+    }
     let dev = has_switch(args, "dev");
-    logger::install(dev || has_switch(args, "console"));
+    let console = dev || has_switch(args, "console");
+    // A Windows program has no console of its own; show the log in the
+    // terminal it was started from
+    if console {
+        crate::desktop::attach_parent_console();
+    }
+    logger::install(console);
     logger::install_panic_hook();
 
     let names = match InstanceNames::for_current_user(dev) {
@@ -45,7 +70,13 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
     };
     let lock = match single_instance::acquire(names) {
         Ok(Instance::Primary(lock)) => lock,
-        Ok(Instance::Secondary(names)) => return hand_over(&names, &argv),
+        Ok(Instance::Secondary(names)) => {
+            // Print the running instance's reply where the command was typed
+            if !console {
+                crate::desktop::attach_parent_console();
+            }
+            return hand_over(&names, &argv);
+        }
         Err(e) => {
             eprintln!("Couldn't take the single-instance lock: {e}");
             return ExitCode::FAILURE;
@@ -105,6 +136,97 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // This thread is the UI thread from here on
+    let (events, events_rx) = tokio::sync::mpsc::unbounded_channel::<CoreEvent>();
+    let shell_events = events.clone();
+    let tray = tt_shell::TrayOptions {
+        tooltip: format!("Twinkle Tray{}", if dev { " (Dev)" } else { "" }),
+        icon: crate::platform::tray_icon(
+            tt_shell::system::read_personalize()
+                .ok()
+                .and_then(|p| p.system_uses_light_theme)
+                .is_some_and(|light| light != 0),
+            &settings.get("icon").to_js_string(),
+        ),
+        // The core fills it in once it's ready
+        menu: Vec::new(),
+    };
+    let (shell, message_loop) =
+        match tt_shell::create(tt_shell::ShellOptions { tray: Some(tray) }, move |event| {
+            let _ = shell_events.send(CoreEvent::Shell(event));
+        }) {
+            Ok(created) => created,
+            Err(e) => {
+                log::error!("Couldn't create the helper window: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+
+    let ui_closed = events.clone();
+    let core = CoreSetup {
+        exe,
+        opts,
+        // JavaScript-like values stay on one thread; the core rebuilds them
+        settings: settings.to_json().unwrap_or_default(),
+        load_report,
+        shell: shell.clone(),
+        events,
+        events_rx,
+    };
+    let core_ok = std::thread::scope(|scope| {
+        let core = std::thread::Builder::new()
+            .name("core".into())
+            .spawn_scoped(scope, || run_core(core, &lock));
+        let core = match core {
+            Ok(core) => core,
+            Err(e) => {
+                log::error!("Couldn't start the core thread: {e}");
+                return false;
+            }
+        };
+        message_loop.run();
+        // The loop also ends when the helper window is closed from outside
+        // (`taskkill` without /F, an installer closing the app): the core
+        // then quits as it would for the end of the session
+        let _ = ui_closed.send(CoreEvent::Shell(tt_shell::ShellEvent::EndSession));
+        core.join().is_ok()
+    });
+
+    drop(lock);
+    logger::close();
+    if core_ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// What the core thread starts from.
+struct CoreSetup {
+    exe: PathBuf,
+    opts: tt_host::Options,
+    settings: serde_json::Value,
+    load_report: tt_settings::LoadReport,
+    shell: tt_shell::Shell,
+    events: CoreSender,
+    events_rx: tokio::sync::mpsc::UnboundedReceiver<CoreEvent>,
+}
+
+/// The core thread: the app, the command transports, and the loop that
+/// hands the UI thread's events to the app until it quits.
+fn run_core(setup: CoreSetup, instance_lock: &InstanceLock) {
+    let CoreSetup {
+        exe,
+        opts,
+        settings,
+        load_report,
+        shell,
+        events,
+        mut events_rx,
+    } = setup;
+    // However this thread ends, the UI thread's loop ends with it
+    let _quit_shell = QuitShellOnDrop(shell.clone());
+    crate::win::init_com_multithreaded();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -112,17 +234,21 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         Ok(runtime) => runtime,
         Err(e) => {
             log::error!("Couldn't start the runtime: {e}");
-            return ExitCode::FAILURE;
+            return;
         }
     };
     let local = tokio::task::LocalSet::new();
-    let instance_lock = &lock;
     local.block_on(&runtime, async move {
-        let platform = std::rc::Rc::new(crate::platform::AppPlatform::new(exe));
+        let platform = std::rc::Rc::new(crate::platform::AppPlatform::new(
+            exe,
+            shell.clone(),
+            events,
+        ));
         let epoch = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0.0, |d| d.as_millis() as f64);
-        let app = tt_host::App::new(platform, opts, settings, epoch);
+        let settings = tt_jsval::Js::from_json(&settings);
+        let app = tt_host::App::new(platform.clone(), opts, settings, epoch);
         app.apply_load_report(&load_report);
 
         // Second launches hand their command line to this instance
@@ -148,25 +274,49 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         let _pipe = crate::pipe::PipeServer::start(crate::pipe::PIPE_NAME, pipe_handler)
             .inspect_err(|e| log::error!("Couldn't start the command pipe: {e}"));
 
-        app.on_ready().await;
-        // Phase 5 adds the tray's Quit; until then Ctrl+C, closing the
-        // console, signing out or shutting down ends the host. Each runs the
-        // quit steps, which put the gamma ramps back and save settings.
-        wait_for_quit_signal().await;
+        // electron.js registers these with the panel window, unless turned off
+        if !app.settings().get("disablePowerNotifications").truthy()
+            && !shell.register_power_notifications()
+        {
+            log::info!("Couldn't register for power notifications.");
+        }
+
+        // The tray icon was added with the shell; give it its menu
+        app.tray_created();
+        app.spawn(|app| async move { app.on_ready().await });
+        // Electron processed the settings when the flyout first asked for
+        // them (`request-settings`), moments after start-up. Until the
+        // flyout exists (phase 5c), ask here: it applies the start-up entry,
+        // the tray menu, UDP and the usage ping.
+        app.get_settings();
+
+        // Events until the app quits: the tray's Quit, Ctrl+C or the console
+        // closing, or Windows ending the session
+        let quit = platform.quit_requested();
+        let mut signals = std::pin::pin!(wait_for_quit_signal());
+        loop {
+            tokio::select! {
+                event = events_rx.recv() => match event {
+                    None | Some(CoreEvent::Shell(tt_shell::ShellEvent::EndSession)) => break,
+                    Some(event) => crate::core_thread::dispatch(&app, &shell, event),
+                },
+                () = quit.notified() => break,
+                () = &mut signals => break,
+            }
+        }
         log::info!("Quitting");
         app.before_quit();
         app.on_quit();
+        platform.shut_down();
         tokio::time::sleep(Duration::from_millis(300)).await;
     });
-
-    drop(lock);
-    logger::close();
-    ExitCode::SUCCESS
 }
 
 /// Waits for Ctrl+C or Ctrl+Break, the console closing, sign-out or
-/// shutdown. Windows ends the process soon after the last three, so the quit
-/// steps that follow must be quick.
+/// shutdown. The last three reach a console program only: as a Windows
+/// program the app hears of sign-out and shutdown through `WM_ENDSESSION`
+/// ([`tt_shell::ShellEvent::EndSession`]). Windows ends the process soon
+/// after, so the quit steps that follow must be quick.
 async fn wait_for_quit_signal() {
     use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_logoff, ctrl_shutdown};
     // tokio holds the console handler open for the last three until the

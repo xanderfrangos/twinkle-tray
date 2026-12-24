@@ -205,6 +205,8 @@ pub struct State {
     pub automation: crate::automation::AutomationState,
     /// Hardware and power events, outside interfaces (`events`).
     pub events: crate::events::EventsState,
+    /// The tray, mouse hook, theme, updates and usage ping (`shell`).
+    pub shell: crate::shell::ShellState,
 }
 
 impl State {
@@ -266,6 +268,7 @@ impl State {
             last_time_event: Some(crate::time_of_day::initial_last_time_event()),
             automation: Default::default(),
             events: Default::default(),
+            shell: Default::default(),
         }
     }
 }

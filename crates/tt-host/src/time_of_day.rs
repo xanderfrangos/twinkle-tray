@@ -379,8 +379,8 @@ impl App {
         }
 
         // Ignore when forced update, since it should just be about fixing brightness.
-        if !force && let Some(p) = self.events_platform() {
-            p.check_for_updates(false);
+        if !force {
+            self.check_for_updates(false);
         }
         // Port: the JavaScript ran `global.gc()` a second later; Rust has no
         // collector to nudge.

@@ -42,9 +42,8 @@ pub struct GeoResponse {
 /// What automation needs from Windows and the windows: idle time, the
 /// foreground window, media status, sensors, hotkey registration, the
 /// overlay, HTTP. Implemented by tt-app (Windows services) and tt-shell
-/// (windows, phase 5); absent on a headless host. (`panelState` and
-/// `checkForUpdates` are `EventsPlatform::panel_state` and
-/// `EventsPlatform::check_for_updates`.) Every method has a body
+/// (windows, phase 5); absent on a headless host. (`panelState` is
+/// `EventsPlatform::panel_state`.) Every method has a body
 /// that behaves as if the service were unavailable, which is also what the
 /// core does when there's no platform at all.
 ///
@@ -121,8 +120,15 @@ pub trait AutomationPlatform {
         false
     }
 
+    /// Whether the window raw input is registered against exists. In
+    /// Electron that was the panel window (`!!mainWindow`); the Rust shell
+    /// uses its helper window, which is always there once the shell runs.
+    fn has_raw_input_window(&self) -> bool {
+        self.has_panel_window()
+    }
+
     /// `BrightnessKeys.register(getMainWindowHandle())`: start raw input for
-    /// the keyboard's brightness keys (Consumer Control) on the panel
+    /// the keyboard's brightness keys (Consumer Control) on the raw input
     /// window. Each report goes to `App::handle_native_brightness_key(key)`
     /// with `BrightnessKeys.getKey`'s answer: `"up"`, `"down"` or
     /// `"release"`. `Ok(false)` if raw input isn't available.
@@ -169,8 +175,11 @@ pub trait AutomationPlatform {
     /// acrylic with native animation is on.
     fn hotkey_overlay_hide(&self) {}
 
-    /// `pauseMouseEvents(paused)`: pause or resume the global mouse hook
-    /// (scroll-to-adjust and click-outside detection).
+    /// `mouseEvents.pauseMouseEvents()` or `resumeMouseEvents()`: pause or
+    /// resume the global mouse hook (scroll-to-adjust and click-outside
+    /// detection) that `ShellPlatform::enable_mouse_events` started. The
+    /// core keeps whether it's paused (`App::pause_mouse_events`) and calls
+    /// this only on a change.
     fn pause_mouse_events(&self, _paused: bool) {}
 
     // --- Background updates (electron.js 6133) ---

@@ -230,6 +230,26 @@ fn the_hotkey_overlay_shows_for_3_s() {
 // --- Brightness keys ---
 
 #[test]
+fn brightness_keys_need_only_the_raw_input_window() {
+    // Port: Electron registered raw input on the panel window; the Rust
+    // shell uses its helper window, so the keys work before any panel exists
+    run(|| async {
+        let h = harness(script_with(vec![keyed("UID1", 0.0)]), json!({}));
+        started(&h).await;
+        let a = &h.platform.automation;
+        set_hotkeys(
+            &h,
+            json!([offset_hotkey("up", "BrightnessUp", "brightness", 1)]),
+        );
+        assert!(!a.brightness_keys.get(), "no window to register on");
+        a.has_raw_input_window.set(true);
+        assert!(h.app.sync_native_brightness_keys(true));
+        assert!(a.brightness_keys.get());
+        assert!(!a.has_panel_window.get());
+    });
+}
+
+#[test]
 fn brightness_keys_repeat_every_120_ms_after_400_ms_and_stop_after_10_s() {
     run(|| async {
         let h = harness(script_with(vec![keyed("UID1", 0.0)]), json!({}));
@@ -820,16 +840,17 @@ fn the_background_tick_asks_for_an_ordinary_update_check() {
     run(|| async {
         let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
         started(&h).await;
-        let e = &h.platform.events;
-        let (forced, background) = (e.update_checks.get(), e.background_update_checks.get());
+        let gets = || h.platform.shell.gets.borrow().len();
+        let before = gets();
         h.app.handle_background_update(false);
-        assert_eq!(e.update_checks.get(), forced);
-        assert_eq!(e.background_update_checks.get(), background + 1);
+        assert_eq!(gets(), before + 1);
+        // At most once a day
+        h.app.handle_background_update(false);
+        assert_eq!(gets(), before + 1);
+        h.app.st().shell.last_check = None;
         h.app.handle_background_update(true);
-        assert_eq!(
-            e.background_update_checks.get(),
-            background + 1,
-            "not when forced"
-        );
+        assert_eq!(gets(), before + 1, "not when forced");
+        h.app.handle_background_update(false);
+        assert_eq!(gets(), before + 2);
     });
 }

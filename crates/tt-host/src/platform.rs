@@ -3,7 +3,8 @@
 //! the tests implement it with fakes.
 //!
 //! Every method with a default body is something the headless host can do
-//! without (the tray, the windows, dialogs). Phase 5 fills them in.
+//! without (the tray, the windows, dialogs). Phase 5 fills them in; the
+//! shell's services are [`crate::shell::ShellPlatform`].
 
 use crate::emitter::Emitter;
 use std::rc::Rc;
@@ -95,8 +96,15 @@ pub trait Platform {
     /// `logger.setLoggingEnabled(enabled)`.
     fn set_logging_enabled(&self, _enabled: bool) {}
 
-    /// The window and shell half of `processSettings`: theme, accent,
-    /// start-up entry, tray icon and menu, panel restart, updates, analytics.
+    /// The window half of `processSettings` (`electron.js` 1356). With the
+    /// flyout open (`mainWindow`): close it when `killWhenIdle` is set and
+    /// it isn't always on top, and restart it (`restartPanel()`) when
+    /// `order`, `windowsStyle` or `useAcrylic` changed. On a `windowsStyle`
+    /// or `useAcrylic` change, update the settings window's material
+    /// (`updateSettingsWindowMaterial`); when `useAcrylic` turned on, send
+    /// the Mica wallpaper again (`currentWallpaperTime = false;
+    /// sendMicaWallpaper()`). The core does the rest: theme, accent,
+    /// start-up entry, tray icon and menu, updates, analytics.
     /// `new_settings` holds only the keys that changed.
     fn settings_processed(&self, _new_settings: &Js, _settings: &Js) {}
 
@@ -107,6 +115,12 @@ pub trait Platform {
 
     /// Services for events and the outside interfaces (`crate::events`).
     fn events(&self) -> Option<&dyn crate::events::EventsPlatform> {
+        None
+    }
+
+    /// Services for the tray, theme, start-up entry, updates and the usage
+    /// ping (`crate::shell`).
+    fn shell(&self) -> Option<&dyn crate::shell::ShellPlatform> {
         None
     }
 }

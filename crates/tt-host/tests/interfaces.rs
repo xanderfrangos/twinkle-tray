@@ -448,8 +448,10 @@ fn window_requests_get_answers() {
             updates - 1,
             "forceUpdate sends once more"
         );
+        h.platform.clear();
         h.app.handle_ui_message("request-colors", &Js::Undefined);
-        assert_eq!(h.platform.events.accent_sends.get(), 1);
+        assert_eq!(h.platform.window_messages("update-colors").len(), 1);
+        assert_eq!(h.platform.window_messages("theme-settings").len(), 2);
     });
 }
 
@@ -479,7 +481,11 @@ fn settings_from_the_windows() {
             h.app.settings().get("dismissedUpdate").to_js_string(),
             "v1.19.0"
         );
-        assert_eq!(h.platform.events.update_notices_hidden.get(), 1);
+        assert_eq!(
+            h.platform.window_messages("latest-version"),
+            [json!(false)],
+            "no update was found"
+        );
     });
 }
 

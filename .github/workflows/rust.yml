@@ -36,7 +36,7 @@ jobs:
           npm run fixtures
           git diff --exit-code -- fixtures/ || { echo "::error::Fixtures are out of date. Run 'npm run fixtures' and commit the result."; exit 1; }
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.101.0 # keep in step with rust-toolchain.toml
         with:
           components: clippy, rustfmt
           targets: aarch64-pc-windows-msvc
@@ -70,7 +70,7 @@ jobs:
         target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.101.0 # keep in step with rust-toolchain.toml
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2

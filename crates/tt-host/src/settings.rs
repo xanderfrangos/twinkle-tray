@@ -3,9 +3,9 @@
 //! and 2434–2437.
 //!
 //! Loading and the upgrades from older files are `tt-settings`. The parts of
-//! `processSettings` that touch windows, the tray, the theme, start-up
-//! registration, updates and analytics go to the platform
-//! (`Platform::settings_processed`), for phase 5.
+//! `processSettings` that touch windows go to the platform
+//! (`Platform::settings_processed`); the theme, tray, start-up entry,
+//! updates and analytics are here, through `crate::shell`.
 
 use crate::app::App;
 use log::info;
@@ -84,15 +84,26 @@ impl App {
     /// `processSettings(newSettings, sendUpdate)`: react to changed settings.
     pub fn process_settings(&self, new_settings: &Js, send_update: bool) {
         let settings = self.settings();
+        let mut rebuild_tray = false;
         let mut should_refresh_monitors = false;
         let mut should_read_brightness = false;
         let changed = |key: &str| !new_settings.get(key).is_undefined();
+        let is_bool = |key: &str| matches!(new_settings.get(key), Js::Bool(_));
 
         settings.put("settingsVer", format!("v{}", self.opts.app_version));
         settings.put(
             "settingsBuild",
             self.opts.app_build.clone().map_or(Js::Undefined, Js::from),
         );
+
+        if settings.get("theme").truthy() {
+            self.apply_native_theme();
+            self.send_to_all_windows("theme-settings", &self.last_theme());
+        }
+
+        self.handle_accent_change();
+
+        self.update_startup_option(settings.get("openAtLogin").truthy());
 
         let monitors = self.monitors();
         self.apply_order(&monitors);
@@ -101,6 +112,7 @@ impl App {
         if changed("adjustmentTimes") {
             self.st().last_time_event = None;
             self.restart_background_update();
+            rebuild_tray = true;
         }
 
         if changed("hotkeys") {
@@ -109,6 +121,7 @@ impl App {
 
         if changed("language") {
             self.get_localization();
+            rebuild_tray = true;
         }
 
         if changed("monitorFeatures") {
@@ -167,6 +180,10 @@ impl App {
                 .set_logging_enabled(settings.get("logging").truthy());
         }
 
+        if is_bool("detectIdleTimeEnabled") {
+            rebuild_tray = true;
+        }
+
         if changed("windowsStyle") {
             let style = new_settings.get("windowsStyle");
             let is_win11 = match style.as_str() {
@@ -176,6 +193,33 @@ impl App {
             };
             settings.put("isWin11", is_win11);
             new_settings.put("useAcrylic", settings.get("useAcrylic"));
+            self.send_to_all_windows("theme-settings", &self.last_theme());
+        }
+
+        if changed("useAcrylic") {
+            let last_theme = self.last_theme();
+            last_theme.put("UseAcrylic", new_settings.get("useAcrylic"));
+            self.send_to_all_windows("theme-settings", &last_theme);
+        }
+
+        if changed("icon") {
+            self.update_tray_icon();
+        }
+
+        if changed("checkForUpdates") {
+            if new_settings
+                .get("checkForUpdates")
+                .strict_eq(&Js::Bool(false))
+            {
+                self.st().shell.latest_version = Js::Bool(false);
+                self.send_latest_version();
+            } else {
+                self.st().shell.last_check = None;
+            }
+        }
+
+        if is_bool("isDev") {
+            rebuild_tray = true;
         }
 
         if changed("useSoftwareBrightnessFallback") {
@@ -205,6 +249,7 @@ impl App {
         self.st().last_gamma_opt_ins = Some(opt_ins);
 
         if settings.get("profiles").truthy() {
+            rebuild_tray = true;
             if settings.get("profiles").get("length").to_number() > 0.0 {
                 if !self.focus_tracking_active() {
                     self.start_focus_tracking();
@@ -214,12 +259,24 @@ impl App {
             }
         }
 
+        if new_settings.get("branch").truthy() {
+            self.st().shell.last_check = None;
+            settings.put("dismissedUpdate", false);
+            self.check_for_updates(false);
+        }
+
         let light_sensor = new_settings.get("lightSensor");
         if light_sensor.truthy() {
             self.light_sensor_change_settings(&light_sensor);
         }
 
-        // The windows, tray, theme, start-up entry, updates and analytics
+        self.apply_analytics_setting();
+
+        if rebuild_tray {
+            self.set_tray_menu();
+        }
+
+        // The windows: panel restart, materials, Mica, killWhenIdle
         self.platform.settings_processed(new_settings, &settings);
 
         if self.st().monitors_thread_ready {

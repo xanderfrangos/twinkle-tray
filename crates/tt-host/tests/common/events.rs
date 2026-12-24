@@ -21,10 +21,7 @@ pub struct FakeEvents {
     pub panel_state: Cell<PanelState>,
     pub tray_toggles: RefCell<Vec<(bool, bool)>>,
     pub listeners_added: Cell<usize>,
-    pub accent_sends: Cell<usize>,
-    pub update_checks: Cell<usize>,
-    pub background_update_checks: Cell<usize>,
-    pub update_notices_hidden: Cell<usize>,
+    pub settings_windows: Cell<usize>,
     pub uuids: Cell<usize>,
 }
 
@@ -75,19 +72,7 @@ impl EventsPlatform for FakeEvents {
     fn event_listeners_added(&self) {
         self.listeners_added.set(self.listeners_added.get() + 1);
     }
-    fn send_accent_colors(&self) {
-        self.accent_sends.set(self.accent_sends.get() + 1);
-    }
-    fn check_for_updates(&self, force: bool) {
-        if force {
-            self.update_checks.set(self.update_checks.get() + 1);
-        } else {
-            self.background_update_checks
-                .set(self.background_update_checks.get() + 1);
-        }
-    }
-    fn hide_update_notice(&self) {
-        self.update_notices_hidden
-            .set(self.update_notices_hidden.get() + 1);
+    fn open_settings_window(&self) {
+        self.settings_windows.set(self.settings_windows.get() + 1);
     }
 }

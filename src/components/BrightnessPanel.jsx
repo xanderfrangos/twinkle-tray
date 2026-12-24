@@ -12,6 +12,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     // The preload may receive monitor data before this component registers
     // its event listener, so begin with the latest available snapshot.
     monitors: window.allMonitors || {},
+    displayMode: window.displayMode || "normal",
+    overlayItems: window.overlayItems || null,
     hideDisplays: window.settings?.hideDisplays || {},
     linkedLevelsActive: false,
     names: {},
@@ -198,6 +200,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
   const handleSlidersLockedUpdate = (e) => setState(prev => ({ ...prev, slidersLocked: e.detail }))
   const handleUpdateProgress = (e) => setState(prev => ({ ...prev, updateProgress: e.detail.progress }))
+  const handleDisplayModeUpdated = (e) => setState(prev => ({ ...prev, displayMode: e.detail }))
+  const handleOverlayItemsUpdated = (e) => setState(prev => ({ ...prev, overlayItems: e.detail }))
 
   useEffect(() => {
     resetBrightnessInterval()
@@ -225,6 +229,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     window.addEventListener("updateUpdated", handleUpdateUpdated)
     window.addEventListener("sleepUpdated", handleSleepUpdated)
     window.addEventListener("slidersLocked", handleSlidersLockedUpdated)
+    window.addEventListener("displayModeUpdated", handleDisplayModeUpdated)
+    window.addEventListener("overlayItemsUpdated", handleOverlayItemsUpdated)
 
     if (window.isAppX === false) {
       window.addEventListener("updateProgress", handleProgressUpdated)
@@ -247,6 +253,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       window.removeEventListener("updateUpdated", handleUpdateUpdated)
       window.removeEventListener("sleepUpdated", handleSleepUpdated)
       window.removeEventListener("slidersLocked", handleSlidersLockedUpdated)
+      window.removeEventListener("displayModeUpdated", handleDisplayModeUpdated)
+      window.removeEventListener("overlayItemsUpdated", handleOverlayItemsUpdated)
       window.removeEventListener("updateProgress", handleProgressUpdated)
     }
   }, [])
@@ -258,6 +266,41 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       window.sendHeight(height)
     }
   })
+
+  // Rows for a hotkey overlay that changed something other than brightness
+  // (contrast, volume, SDR or a custom VCP code). The main process sends the
+  // level for each display it changed, so this works even when the feature's
+  // slider isn't enabled in the panel.
+  const getOverlayItems = () => {
+    return state.overlayItems.map((item) => {
+      const monitor = state.monitors[item.monitorKey]
+      let icon
+      if (item.target === "contrast") {
+        icon = (<span className="icon vfix">&#xE793;</span>)
+      } else if (item.target === "volume") {
+        icon = (<span className="icon vfix">&#xE767;</span>)
+      } else if (item.target === "sdr") {
+        icon = (<span className="text vfix">SDR</span>)
+      } else {
+        const featureSettings = window.settings?.monitorFeaturesSettings?.[monitor?.hwid?.[1]]?.[item.target]
+        if (featureSettings?.iconType === "windows" && featureSettings?.icon) {
+          icon = (<span className="icon vfix" dangerouslySetInnerHTML={{ __html: `&#x${featureSettings.icon};` }}></span>)
+        } else if (featureSettings?.iconType === "text" && featureSettings?.iconText) {
+          icon = (<span className="icon icon-text vfix">{featureSettings.iconText}</span>)
+        } else {
+          icon = (<span className="icon vfix">&#xe897;</span>)
+        }
+      }
+      return (
+        <div className="monitor-sliders extended" key={item.monitorKey + "_" + item.target}>
+          <div className="feature-row feature-overlay">
+            <div className="feature-icon">{icon}</div>
+            <Slider type={item.target} monitorID={monitor?.id} level={item.level} min={0} max={100} monitorName={monitor?.name} monitortype={monitor?.type} />
+          </div>
+        </div>
+      )
+    })
+  }
 
   const getMonitors = () => {
     if (!state.monitors || numMonitors == 0) {
@@ -431,7 +474,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
           <div title={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</div>
         </div>
       </div>
-      {state.sleeping ? (<div></div>) : getMonitors()}
+      {state.sleeping ? (<div></div>) : (state.displayMode === "overlay" && state.overlayItems?.length ? getOverlayItems() : getMonitors())}
       {
         (state.update && state.update.show)
           ?

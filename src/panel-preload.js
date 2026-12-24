@@ -240,8 +240,21 @@ ipc.on('taskbar', (event, taskbar) => {
 
 // Set display mode (overlay or normal)
 ipc.on('display-mode', (event, mode) => {
+    window.displayMode = mode
     window.document.getElementById("root").dataset["mode"] = mode
+    window.dispatchEvent(new CustomEvent('displayModeUpdated', {
+        detail: mode
+    }))
     shouldSendHeightUpdate()
+})
+
+// Rows for a non-brightness overlay (contrast, volume, SDR, custom VCP).
+// Null means the plain brightness overlay.
+ipc.on('overlay-items', (event, items) => {
+    window.overlayItems = items
+    window.dispatchEvent(new CustomEvent('overlayItemsUpdated', {
+        detail: items
+    }))
 })
 
 ipc.on('request-height', () => {
@@ -442,6 +455,8 @@ window.panelAnimationDone = panelAnimationDone
 window.setPanelVisibility = setPanelVisibility
 window.turnOffDisplays = turnOffDisplays
 window.allMonitors = []
+window.displayMode = "normal"
+window.overlayItems = null
 window.lastUpdate = Date.now()
 window.showPanel = false
 window.isAcrylic = false

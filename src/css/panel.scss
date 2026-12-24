@@ -610,7 +610,7 @@ body[data-is-win11="true"] {
             .name-row, .feature-row {
                 display: none;
             }
-            .feature-row.feature-brightness {
+            .feature-row.feature-brightness, .feature-row.feature-overlay {
                 display: flex;
                 height: 28px;
                 margin: 0;

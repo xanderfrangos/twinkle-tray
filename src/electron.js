@@ -18,8 +18,8 @@ const isAppX = (app.name == "twinkle-tray-appx" ? true : false)
 const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 
 const Utils = require("./Utils")
-const { scaleVolume } = require("./volume-utils")
-const { scaleFeature } = require("./feature-utils")
+const { scaleVolume, unscaleVolume } = require("./volume-utils")
+const { scaleFeature, unscaleFeature } = require("./feature-utils")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -772,7 +772,7 @@ function enableMouseEvents() {
 
           // If panel isn't open, use the overlay
           if (panelState !== "visible") {
-            hotkeyOverlayStart(undefined, true)
+            hotkeyOverlayStart(undefined, true, null)
           }
 
           pauseMonitorUpdates() // Pause monitor updates to prevent judder
@@ -1866,6 +1866,30 @@ let hotkeyOverlayTimeout
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
+
+// The overlay row for a hotkey action that doesn't change brightness, or
+// null when the action has no level to show. Levels are percentages, scaled
+// the same way the corresponding panel slider scales them, so the overlay
+// works even when that feature's slider isn't enabled in the panel.
+function hotkeyOverlayItem(monitor, target, value) {
+  if (!monitor || !Number.isFinite(parseFloat(value))) return null
+  if (target === "sdr") {
+    return { target, monitorKey: monitor.key, level: minMax(parseInt(value)) }
+  }
+  // Contrast, volume and custom VCP codes only reach DDC/CI displays.
+  // Power state is a discrete value, not a level, so it gets no row.
+  if (monitor.type !== "ddcci" || target === "brightness" || target === "powerState") return null
+  const vcpCode = (target === "contrast" ? "0x12" : target === "volume" ? "0x62" : target)
+  if (!Number.isFinite(parseInt(vcpCode))) return null
+  const code = vcpStr(parseInt(vcpCode))
+  const feature = monitor.features?.[code]
+  const featureSettings = settings.monitorFeaturesSettings?.[monitor.hwid?.[1]]?.[code]
+  const level = (target === "volume"
+    ? unscaleVolume(value, feature, featureSettings)
+    : unscaleFeature(value, feature, featureSettings))
+  return { target: (target === "contrast" || target === "volume" ? target : code), monitorKey: monitor.key, level }
+}
+
 async function doHotkey(hotkey, options = {}) {
   const now = Date.now()
   if (!doingHotkey && (hotkeyThrottle[hotkey.id] === undefined || now > hotkeyThrottle[hotkey.id] + 100)) {
@@ -1874,6 +1898,7 @@ async function doHotkey(hotkey, options = {}) {
 
     hotkeyThrottle[hotkey.id] = now
     let showOverlay = false
+    let overlayItems = null
     doingHotkey = true
     setRecentlyInteracted(true)
 
@@ -1891,9 +1916,11 @@ async function doHotkey(hotkey, options = {}) {
 
         if (action.type === "off") {
           showOverlay = false
+          overlayItems = null
           sleepDisplays(settings.sleepAction, 500)
         } else if (action.type === "refresh") {
           showOverlay = false
+          overlayItems = null
           await refreshMonitors(true, true)
         } else if (action.type === "set" || action.type === "offset" || action.type === "cycle") {
 
@@ -1995,6 +2022,7 @@ async function doHotkey(hotkey, options = {}) {
 
           // Apply change
           if (hotkeyMonitors?.length) {
+            const actionOverlayItems = []
             for (const hotkeyMonitor of hotkeyMonitors) {
               const { monitor, value } = hotkeyMonitor
               if (action.target === "brightness") {
@@ -2010,8 +2038,11 @@ async function doHotkey(hotkey, options = {}) {
                   writeSettings({ linkedLevelsActive: false })
                 }
                 showOverlay = true
+                overlayItems = null
               } else if(action.target === "sdr") {
                 updateBrightnessThrottle(monitor.id, parseInt(value), false, true, "sdr")
+                const overlayItem = hotkeyOverlayItem(monitor, action.target, value)
+                if (overlayItem) actionOverlayItems.push(overlayItem)
               } else {
                 let vcpCode = action.target
                 if (action.target === "contrast") {
@@ -2023,17 +2054,24 @@ async function doHotkey(hotkey, options = {}) {
                 }
                 updateBrightnessThrottle(monitor.id, parseInt(value), false, true, parseInt(vcpCode))
                 sendToAllWindows('monitors-updated', monitors);
+                const overlayItem = hotkeyOverlayItem(monitor, action.target, value)
+                if (overlayItem) actionOverlayItems.push(overlayItem)
               }
+            }
+            if (actionOverlayItems.length) {
+              showOverlay = true
+              overlayItems = actionOverlayItems
             }
           }
 
         }
 
 
-        // Show brightness overlay, if applicable
+        // Show the overlay for the level that changed, if applicable.
+        // Brightness uses the plain overlay; other targets pass their rows.
         // If panel isn't open, use the overlay
         if (showOverlay && panelState !== "visible") {
-          hotkeyOverlayStart(undefined, true)
+          hotkeyOverlayStart(undefined, true, overlayItems)
         }
 
       } catch (e) {
@@ -2045,9 +2083,21 @@ async function doHotkey(hotkey, options = {}) {
   }
 }
 
-function hotkeyOverlayStart(timeout = 3000, force = true) {
+// Rows for the overlay currently on screen. Null means the plain
+// brightness overlay. Callers that only extend the overlay's time keep
+// the current rows; brightness callers pass null explicitly.
+let currentOverlayItems = null
+function hotkeyOverlayStart(timeout = 3000, force = true, overlayItems = currentOverlayItems) {
   if (currentOverlayType() === "disabled") return false;
-  if (canReposition) {
+  // Only a different set of rows needs the window resized. A new level for
+  // the same rows updates in place through the overlay-items message.
+  const overlayShape = items => items?.map(item => `${item.target}:${item.monitorKey}`) ?? null
+  const overlayItemsChanged = JSON.stringify(overlayShape(overlayItems)) !== JSON.stringify(overlayShape(currentOverlayItems))
+  currentOverlayItems = overlayItems
+  // Send the rows before showing the overlay, so it opens on the level
+  // that changed instead of the previous one.
+  sendToAllWindows("overlay-items", currentOverlayItems)
+  if (canReposition || overlayItemsChanged) {
     hotkeyOverlayShow()
   }
   // Resume mouse events if disabled
@@ -2069,12 +2119,17 @@ async function hotkeyOverlayShow() {
   sendToAllWindows("display-mode", "overlay")
   panelState = "overlay"
   let monitorCount = 0
-  Object.values(monitors).forEach((monitor) => {
-    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
-  })
+  if (currentOverlayItems?.length) {
+    // One row per display the hotkey changed
+    monitorCount = currentOverlayItems.length
+  } else {
+    Object.values(monitors).forEach((monitor) => {
+      if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
+    })
 
-  if (monitorCount && settings.linkedLevelsActive) {
-    monitorCount = 1
+    if (monitorCount && settings.linkedLevelsActive) {
+      monitorCount = 1
+    }
   }
 
   canReposition = false
@@ -6232,7 +6287,7 @@ function handleCommandLine(event, argv, directory, additionalData) {
 
         // Show overlay
         if (arg.indexOf("--overlay") === 0 && panelState !== "visible") {
-          hotkeyOverlayStart()
+          hotkeyOverlayStart(undefined, true, null)
         }
 
         // Show panel

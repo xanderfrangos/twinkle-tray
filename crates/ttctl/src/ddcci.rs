@@ -184,9 +184,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 
 /// Reads only. The same calls, in the same order, as compare/ddcci.cjs.
+/// Displays matching `--exclude` are never probed or read, so a display
+/// that stalls the bus can be left out of a report.
 fn report(d: &mut Ddcci, excluded: &[String]) -> Value {
     let mut out = Map::new();
-    d.refresh(Method::Accurate, true, true, &[]);
+    d.refresh(Method::Accurate, true, true, excluded);
     out.insert("accurate".into(), monitors_json(d));
     out.insert("list".into(), json!(d.monitor_list()));
 
@@ -194,7 +196,7 @@ fn report(d: &mut Ddcci, excluded: &[String]) -> Value {
     let mut vcp = Map::new();
     let mut inputs = Map::new();
     let mut caps = Map::new();
-    for key in &keys {
+    for key in keys.iter().filter(|k| !tt_ddcci::is_excluded(k, excluded)) {
         let read = |c: u8| {
             d.get_vcp(key, c)
                 .map_or_else(|e| err_json(&e), |(a, b)| json!([a, b]))
@@ -223,7 +225,7 @@ fn report(d: &mut Ddcci, excluded: &[String]) -> Value {
     );
 
     // A second refresh reuses the previous results and handles
-    d.refresh(Method::Accurate, true, true, &[]);
+    d.refresh(Method::Accurate, true, true, excluded);
     out.insert("again".into(), monitors_json(d));
 
     // Fast detection from scratch, with the first monitor blocked by its instance part
@@ -240,7 +242,7 @@ fn report(d: &mut Ddcci, excluded: &[String]) -> Value {
     out.insert("fastWithBlock".into(), monitors_json(d));
     out.insert("listAfterBlock".into(), json!(d.monitor_list()));
 
-    d.refresh(Method::Legacy, false, false, &[]);
+    d.refresh(Method::Legacy, false, false, excluded);
     out.insert("legacy".into(), monitors_json(d));
     Value::Object(out)
 }

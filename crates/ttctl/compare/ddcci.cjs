@@ -8,6 +8,8 @@
 //
 //   cargo build -p ddcci-node && node crates/ttctl/compare/ddcci.cjs --binding
 //
+// Pass --exclude <key part> (repeatable) to leave a display out of both.
+//
 // Nothing is written to the monitors. Each side takes 10-30 seconds; they run
 // one after the other so they don't compete for the DDC/CI bus.
 const path = require('node:path')
@@ -32,17 +34,20 @@ function monitors() {
 }
 const error = e => ({ error: String(e.message).split('\n')[0], win32Code: e.win32Code ?? null })
 const attempt = f => { try { return f() } catch (e) { return error(e) } }
+// --exclude <key part>, as ttctl takes it: those displays are never probed or read
+const excluded = process.argv.flatMap((a, i, all) => (a === '--exclude' && all[i + 1] ? [all[i + 1]] : []))
+const isExcluded = key => excluded.some(part => part && key.includes(part))
 
 function nodeReport(extra = false) {
     const out = {}
-    native.refresh('accurate', true, true, [])
+    native.refresh('accurate', true, true, excluded)
     out.accurate = monitors()
     out.list = native.getMonitorList()
     const keys = native.getMonitorList()
     out.vcp = {}
     out.inputs = {}
     out.capabilitiesRaw = {}
-    for (const key of keys) {
+    for (const key of keys.filter(k => !isExcluded(k))) {
         const read = code => attempt(() => native.getVCP(key, code))
         out.vcp[key] = { '0x10': read(0x10), '0x12': read(0x12), '0x60': read(0x60), '0x02': read(0x02) }
         out.inputs[key] = attempt(() => native.getMonitorInputs(key))
@@ -52,7 +57,7 @@ function nodeReport(extra = false) {
     if (extra) {
         // Error objects, high-level reads and the input list with a known current value
         out.extra = {}
-        for (const key of keys) {
+        for (const key of keys.filter(k => !isExcluded(k))) {
             out.extra[key] = {
                 code00: attempt(() => native.getVCP(key, 0x00)),
                 codeFE: attempt(() => native.getVCP(key, 0xFE)),
@@ -67,15 +72,15 @@ function nodeReport(extra = false) {
         out.extra.capsMissing = attempt(() => native.getCapabilitiesString('nothing'))
         out.extra.saveMissing = attempt(() => native.saveCurrentSettings('nothing'))
     }
-    native.refresh('accurate', true, true, [])
+    native.refresh('accurate', true, true, excluded)
     out.again = monitors()
     native.clearDisplayCache()
-    const block = keys.length ? [keys[0].split('#').pop()] : []
+    const block = excluded.length ? excluded : keys.length ? [keys[0].split('#').pop()] : []
     native.refresh('fast', false, false, block)
     out.blocked = block
     out.fastWithBlock = monitors()
     out.listAfterBlock = native.getMonitorList()
-    native.refresh('legacy', false, false, [])
+    native.refresh('legacy', false, false, excluded)
     out.legacy = monitors()
     return out
 }
@@ -105,7 +110,7 @@ const node = nodeReport()
 console.log(`node-ddcci: ${((Date.now() - t) / 1000).toFixed(1)} s`)
 t = Date.now()
 const ttctl = process.env.TTCTL || path.join(root, 'target/debug/ttctl.exe')
-const rust = JSON.parse(execFileSync(ttctl, ['ddcci', 'report'], { encoding: 'utf8', maxBuffer: 1 << 26 }))
+const rust = JSON.parse(execFileSync(ttctl, ['ddcci', 'report', ...excluded.flatMap(e => ['--exclude', e])], { encoding: 'utf8', maxBuffer: 1 << 26 }))
 console.log(`tt-ddcci:   ${((Date.now() - t) / 1000).toFixed(1)} s`)
 
 // The legacy method leaves handleIsValid uninitialized in the C++

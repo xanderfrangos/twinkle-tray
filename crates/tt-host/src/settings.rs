@@ -12,15 +12,36 @@ use log::info;
 use serde_json::Value;
 use std::path::Path;
 use tt_jsval::{Js, obj};
-use tt_settings::{Env, SettingsFile};
+use tt_settings::{Env, LoadReport, SettingsFile};
 
 /// `readSettings(false)`: defaults, the file, the upgrades, as a live object.
-pub fn load_settings(path: &Path, env: &mut Env) -> Js {
+/// The report says what loading found; [`App::apply_load_report`] acts on it.
+pub fn load_settings(path: &Path, env: &mut Env) -> (Js, LoadReport) {
     let (file, report) = SettingsFile::load(path, env);
     if let Some(error) = &report.read_error {
         log::error!("Couldn't load settings {error}");
+        if let Some(aside) = &report.kept_aside {
+            log::error!(
+                "The unreadable settings file was kept as {}",
+                aside.display()
+            );
+        }
+        if report.from_backup {
+            log::error!("Using the settings from the last good save instead.");
+        }
     }
-    Js::from_json(&Value::Object(file.doc().clone()))
+    (Js::from_json(&Value::Object(file.doc().clone())), report)
+}
+
+impl App {
+    /// The parts of loading that reach past the settings themselves.
+    pub fn apply_load_report(&self, report: &LoadReport) {
+        // `lastKnownDisplays = {}`: settings from before 1.16 drop the old
+        // known displays, which earlier versions recorded wrongly
+        if report.reset_known_displays {
+            self.st().last_known_displays = Some(Js::obj());
+        }
+    }
 }
 
 impl App {

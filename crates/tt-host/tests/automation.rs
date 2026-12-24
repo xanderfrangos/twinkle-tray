@@ -767,3 +767,69 @@ fn light_sensor_settings_missing_parts_are_filled_in_and_saved() {
         assert_eq!(healed["enabled"], false);
     });
 }
+
+#[test]
+fn without_a_panel_window_the_overlay_does_not_keep_rescheduling() {
+    run(|| async {
+        let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
+        started(&h).await;
+        let a = &h.platform.automation;
+        assert!(!h.app.hotkey_overlay_start(3000.0, true));
+        assert!(!h.app.hotkey_overlay_active());
+
+        // A window that goes away while the overlay shows ends it
+        a.has_panel_window.set(true);
+        assert!(h.app.hotkey_overlay_start(3000.0, true));
+        a.has_panel_window.set(false);
+        advance(3100).await;
+        assert!(!h.app.hotkey_overlay_active());
+        let calls = a.mouse_paused.borrow().len();
+        advance(5000).await;
+        assert_eq!(a.mouse_paused.borrow().len(), calls, "nothing runs again");
+    });
+}
+
+#[test]
+fn with_idle_dimming_off_brightness_is_not_reapplied_while_still_idle() {
+    // Fix (plan section 11): between 3 minutes (when the check starts) and
+    // the 5-minute setting, it re-applied brightness every few seconds
+    run(|| async {
+        let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
+        started(&h).await;
+        h.app.start_idle_monitor();
+        let a = &h.platform.automation;
+        a.idle_seconds.set(181.0);
+        advance(5500).await;
+        assert!(h.app.st().is_user_idle);
+        let before = brightness_writes(&h, "UID1").len();
+        advance(30000).await;
+        assert!(h.app.st().is_user_idle, "still idle");
+        assert_eq!(brightness_writes(&h, "UID1").len(), before);
+
+        // Back: brightness is applied again, and idle ends after the restore
+        a.idle_seconds.set(0.0);
+        advance(6000).await;
+        assert!(!h.app.st().is_user_idle);
+        assert!(brightness_writes(&h, "UID1").len() > before);
+    });
+}
+#[test]
+fn the_background_tick_asks_for_an_ordinary_update_check() {
+    // The forced check is only for the settings window's button; the tick's
+    // check follows the checkForUpdates setting and runs at most daily
+    run(|| async {
+        let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
+        started(&h).await;
+        let e = &h.platform.events;
+        let (forced, background) = (e.update_checks.get(), e.background_update_checks.get());
+        h.app.handle_background_update(false);
+        assert_eq!(e.update_checks.get(), forced);
+        assert_eq!(e.background_update_checks.get(), background + 1);
+        h.app.handle_background_update(true);
+        assert_eq!(
+            e.background_update_checks.get(),
+            background + 1,
+            "not when forced"
+        );
+    });
+}

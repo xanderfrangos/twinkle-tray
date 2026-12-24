@@ -142,11 +142,32 @@ fn save_is_atomic_and_keeps_a_backup() {
     let backup = std::fs::read_to_string(tt_settings::backup_path(&path)).unwrap();
     assert!(backup.contains("\"theme\": \"default\""));
 
-    // A broken file falls back to the backup instead of the defaults
+    // A broken file falls back to the backup instead of the defaults, and is
+    // kept aside
     std::fs::write(&path, "{ broken").unwrap();
     let (loaded, report) = SettingsFile::load(&path, &mut env_for(case));
     assert!(report.from_backup && report.read_error.is_some());
     assert_eq!(loaded.get("theme"), Some(&Value::from("default")));
+    let aside = tt_settings::corrupt_path(&path);
+    assert_eq!(aside.file_name().unwrap(), "settings.corrupt.json");
+    assert_eq!(report.kept_aside.as_deref(), Some(aside.as_path()));
+    assert_eq!(std::fs::read_to_string(&aside).unwrap(), "{ broken");
+
+    // Saving over a broken file doesn't replace the good backup with it
+    loaded.save(&path).unwrap();
+    let backup = std::fs::read_to_string(tt_settings::backup_path(&path)).unwrap();
+    assert!(backup.contains("\"theme\": \"default\""));
+
+    // A deleted file resets the settings; the backup isn't brought back
+    std::fs::remove_file(&path).unwrap();
+    let (loaded, report) = SettingsFile::load(&path, &mut env_for(case));
+    assert!(report.file_missing && !report.from_backup && report.read_error.is_none());
+    assert_eq!(loaded.get("theme"), Some(&Value::from("default")));
+    let (loaded, _) = {
+        std::fs::write(tt_settings::backup_path(&path), "{\"theme\": \"dark\"}").unwrap();
+        SettingsFile::load(&path, &mut env_for(case))
+    };
+    assert_ne!(loaded.get("theme"), Some(&Value::from("dark")));
 
     // A byte-order mark doesn't reset the settings
     std::fs::write(&path, "\u{feff}{\"theme\": \"light\"}").unwrap();

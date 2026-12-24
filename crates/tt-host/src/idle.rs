@@ -176,8 +176,17 @@ impl App {
             let s = self.st();
             (s.is_user_idle, s.automation.idle.last_idle_time)
         };
-        if is_user_idle && (idle_time < last_idle_time || idle_time < self.get_idle_setting_value())
-        {
+        // Fix (plan section 11): with dimming off, the long check starts this
+        // at 3 minutes but the JavaScript compared against the idle setting
+        // (5 minutes by default), so it "woke" at once and re-applied
+        // brightness every few seconds until the setting's time passed. Use
+        // the threshold the long check used.
+        let wake_threshold = if detect_enabled {
+            self.get_idle_setting_value()
+        } else {
+            180.0
+        };
+        if is_user_idle && (idle_time < last_idle_time || idle_time < wake_threshold) {
             // Wake up
             info!("User no longer idle after {last_idle_time} seconds.");
             if let Some(timer) = self.st().automation.idle.not_idle_monitor.take() {

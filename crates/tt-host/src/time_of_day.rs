@@ -62,7 +62,7 @@ impl App {
 
     /// `new Date()` as `(getHours() * 60 + getMinutes(), getDate())`.
     pub fn local_minutes_and_date(&self) -> (f64, f64) {
-        let now = self.now();
+        let now = self.wall_now();
         let local = now + (self.utc_offset_minutes(now) * 60_000) as f64;
         let days = (local / DAY_MS).floor();
         let minutes = ((local - days * DAY_MS) / 60_000.0).floor();
@@ -75,7 +75,7 @@ impl App {
     pub fn get_sun_calc_time(&self, time_name: &Value, offset_minutes: &Value) -> String {
         let settings = self.settings();
         let times = suncalc::get_times(
-            self.now(),
+            self.wall_now(),
             settings.get("adjustmentTimeLatitude").to_number(),
             settings.get("adjustmentTimeLongitude").to_number(),
         );
@@ -88,7 +88,7 @@ impl App {
         // `parseInt(offsetMinutes) || 0`
         let offset = tt_settings::js::parse_int(offset_minutes);
         let offset = if offset.is_nan() { 0 } else { offset as i64 };
-        let utc_offset = time.map_or(0, |t| self.utc_offset_minutes(t + (offset * 60_000) as f64));
+        let utc_offset = time.map_or(0, |t| self.utc_offset_minutes(t + offset as f64 * 60_000.0));
         suncalc::format_sun_time(time, utc_offset, offset)
     }
 
@@ -99,7 +99,7 @@ impl App {
     pub fn get_sun_calc_times(&self) -> Js {
         let settings = self.settings();
         let times = suncalc::get_times(
-            self.now(),
+            self.wall_now(),
             settings.get("adjustmentTimeLatitude").to_number(),
             settings.get("adjustmentTimeLongitude").to_number(),
         );
@@ -380,7 +380,7 @@ impl App {
 
         // Ignore when forced update, since it should just be about fixing brightness.
         if !force && let Some(p) = self.events_platform() {
-            p.check_for_updates();
+            p.check_for_updates(false);
         }
         // Port: the JavaScript ran `global.gc()` a second later; Rust has no
         // collector to nudge.

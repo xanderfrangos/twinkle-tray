@@ -196,27 +196,38 @@ impl App {
         }
     }
 
+    /// No worker is running, none is starting and no recovery will start one,
+    /// so waiting for "ready" would wait forever.
+    fn worker_cannot_become_ready(&self) -> bool {
+        let s = self.st();
+        let running = s.monitors_thread_real.as_ref().is_some_and(|t| t.alive());
+        s.is_app_quitting
+            || (!running
+                && !s.monitors_thread_starting
+                && !s.monitors_thread_ready
+                && s.monitor_thread_recovery_promise.is_none())
+    }
+
     /// `monitorsThread.sendNow`.
     pub async fn send_now(&self, data: &Js) -> bool {
         let thread = self.st().monitors_thread_real.clone();
         if !thread.as_ref().is_some_and(|t| t.alive()) {
-            let started = self.start_monitor_thread(false);
-            // Fix (plan section 11): the JavaScript waited forever here when
-            // the start was refused because Windows reports the user away.
-            let nothing_coming = {
-                let s = self.st();
-                started.is_none()
-                    && !s.monitors_thread_starting
-                    && !s.monitors_thread_ready
-                    && s.monitor_thread_recovery_promise.is_none()
-            };
-            if nothing_coming {
-                info!(
-                    "Couldn't communicate with Monitor thread. The thread can't start right now."
-                );
+            // Fix (plan section 11): never start a worker while quitting; it
+            // could undo the gamma ramps the quit just restored
+            if self.st().is_app_quitting {
                 return false;
             }
+            self.start_monitor_thread(false);
+            // Fix (plan section 11): the JavaScript waited forever here when
+            // the start was refused because Windows reports the user away,
+            // or when the worker it waited for died before it was ready.
             while !self.st().monitors_thread_ready {
+                if self.worker_cannot_become_ready() {
+                    info!(
+                        "Couldn't communicate with Monitor thread. The thread can't start right now."
+                    );
+                    return false;
+                }
                 wait(50.0).await;
             }
         }
@@ -360,6 +371,7 @@ impl App {
             if s.monitors_thread_real.as_ref().is_some_and(|t| t.alive())
                 || s.monitors_thread_starting
                 || (s.is_windows_user_idle && !allow_while_windows_idle)
+                || s.is_app_quitting
             {
                 return None;
             }
@@ -415,6 +427,15 @@ impl App {
                 info.get("code").to_js_string(),
                 info.get("signal").to_js_string()
             );
+            // Fix (plan section 11): a worker that dies before it's ready is
+            // no longer starting. The JavaScript left the flag set, which
+            // refused every later start until a resume.
+            {
+                let mut s = app.st();
+                if same_thread(&s.monitors_thread_real, &thread) && !s.monitors_thread_ready {
+                    s.monitors_thread_starting = false;
+                }
+            }
             app.recover_then_rebuild_inventory(thread, error);
         });
         Some(thread)

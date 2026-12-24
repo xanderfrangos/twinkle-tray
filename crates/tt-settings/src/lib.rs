@@ -45,28 +45,36 @@ impl SettingsFile {
         (Self { doc }, report)
     }
 
-    /// Loads `path`. A missing or unreadable file falls back to the `.bak`
-    /// copy the last save kept, and then to the defaults.
+    /// Loads `path`. A missing file gives the defaults, so deleting the file
+    /// still resets the app. A file that can't be read or parsed is copied
+    /// aside (see [`corrupt_path`]) and the `.bak` copy the last save kept is
+    /// used instead, or the defaults when there is none.
     pub fn load(path: &Path, env: &mut Env) -> (Self, LoadReport) {
-        let main = read(path);
-        let text = match &main {
-            Ok(Some(text)) if parse(text).is_ok() => Some(text.clone()),
-            _ => match read(&backup_path(path)) {
-                Ok(Some(text)) if parse(&text).is_ok() => {
-                    let (file, mut report) = Self::from_text(Some(&text), env);
-                    report.from_backup = true;
-                    report.read_error = main
-                        .err()
-                        .or_else(|| Some("settings file could not be parsed".into()));
-                    return (file, report);
-                }
-                _ => main.as_ref().ok().cloned().flatten(),
+        let error = match read(path) {
+            Ok(None) => return Self::from_text(None, env),
+            Ok(Some(text)) => match parse(&text) {
+                Ok(_) => return Self::from_text(Some(&text), env),
+                Err(e) => e,
             },
+            Err(e) => e,
         };
-        let (file, mut report) = Self::from_text(text.as_deref(), env);
-        if let Err(e) = main {
-            report.read_error = Some(e);
-        }
+        // Keep the broken file so the user can get their settings back
+        let aside = corrupt_path(path);
+        let kept_aside = fs::copy(path, &aside).is_ok().then_some(aside);
+        let (file, mut report) = match read(&backup_path(path)) {
+            Ok(Some(text)) if parse(&text).is_ok() => {
+                let (file, mut report) = Self::from_text(Some(&text), env);
+                report.from_backup = true;
+                (file, report)
+            }
+            _ => {
+                let (file, mut report) = Self::from_text(None, env);
+                report.file_missing = false;
+                (file, report)
+            }
+        };
+        report.read_error = Some(error);
+        report.kept_aside = kept_aside;
         (file, report)
     }
 
@@ -142,7 +150,9 @@ impl SettingsFile {
             f.write_all(self.to_json().as_bytes())?;
             f.sync_all()?;
         }
-        if path.exists() {
+        // Only a good file becomes the backup: a broken one would replace the
+        // copy that could still restore it
+        if read(path).is_ok_and(|text| text.is_some_and(|text| parse(&text).is_ok())) {
             // A copy, not a rename, so `path` exists throughout
             fs::copy(path, backup_path(path))?;
         }
@@ -153,6 +163,16 @@ impl SettingsFile {
 /// Where [`SettingsFile::save`] keeps the previous file.
 pub fn backup_path(path: &Path) -> PathBuf {
     sibling(path, ".bak")
+}
+
+/// Where [`SettingsFile::load`] copies a file it couldn't read or parse:
+/// `settings.json` becomes `settings.corrupt.json`.
+pub fn corrupt_path(path: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    match path.extension() {
+        Some(ext) => path.with_file_name(format!("{stem}.corrupt.{}", ext.to_string_lossy())),
+        None => path.with_file_name(format!("{stem}.corrupt")),
+    }
 }
 
 fn sibling(path: &Path, suffix: &str) -> PathBuf {

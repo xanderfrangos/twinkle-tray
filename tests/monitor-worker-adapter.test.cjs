@@ -31,6 +31,10 @@ test('sends ready, round-trips messages and passes the arguments', async () => {
     assert.equal(worker.send({ type: 'echo', data: { a: [1, 'b'] } }), true)
     assert.deepEqual(await nextMessage(worker, 'echo'), { type: 'echo', data: { a: [1, 'b'] } })
     worker.send({ type: 'log', text: 'hello' })
+    // Killing at once could end the fake before it writes the line
+    for (let waited = 0; !/log: hello/.test(logs()) && waited < 5000; waited += 20) {
+        await new Promise(resolve => setTimeout(resolve, 20))
+    }
     worker.kill()
     await once(worker, 'close')
     assert.match(logs(), /fake worker started with --monitor-worker --isdev=false --datapath=x/)

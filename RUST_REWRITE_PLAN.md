@@ -1154,7 +1154,9 @@ Design points:
 
 Fixed from section 11 in this phase: the worker send that could wait forever, the settings save not flushed at quit, the hotkey power-state code, the "Faster" transition speed, the pre-profile levels being overwritten, the light sensor's lux range, the UDP port setting, `reloadFlyout`/`recreateFlyout`, pipe and UDP `get` for features, the UDP key in the log, the client's arguments under `data`, and `set` on all displays ignoring `vcp`.
 
-Not done: the Windows services automation needs beyond idle time and the time zone (foreground window, media status, light sensors, global hotkeys, raw input, geolocation) wait for phase 2 step 4 and phase 5, and report unavailable until then. The flyout and tray hooks are phase 5. The hosted app still uses the Electron build's command pipe name, so it can't run beside a running Electron Twinkle Tray.
+An audit after the phase 4 commit fixed, in the port: the Rust host running beside the installed app and both saving one settings file (it now refuses to start while the command pipe is served, unless `--user-data-dir` points elsewhere); a deleted settings file bringing back an old `.bak`, and a broken one being lost after two saves (it is now kept as `settings.corrupt.json`, and a broken file never replaces a good backup); closing the console skipping the quit steps; `--Overlay` rescheduling itself every 333 ms without a panel window; the schedule reading a clock fixed at start, so it missed clock changes; the app language following the regional format instead of the display language; `isWin11` written as true on Windows 10; a sun-time offset large enough to overflow; the background tick asking for a forced update check; the pre-1.16 known-displays reset never applied; and a missing laptop-panel level becoming 50%. In the Electron app's beta wiring: the fallback to Monitors.js only firing before "ready", which the worker sends before touching hardware (two stops now also fall back), and release builds not requiring the Rust parts. The section 11 rows marked "found in the audit" were fixed at the same time.
+
+Not done: the Windows services automation needs beyond idle time and the time zone (foreground window, media status, light sensors, global hotkeys, raw input, geolocation) wait for phase 2 step 4 and phase 5, and report unavailable until then. The flyout and tray hooks are phase 5. The hosted app shares the Electron build's command pipe name, so it won't start while the Electron Twinkle Tray runs, except with a separate `--user-data-dir`.
 
 ### Phase 5: Shell and UI (swap C)
 
@@ -1354,6 +1356,13 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | Going to sleep clears the two display-change timers but leaves them set, so later metrics-change re-applies skip themselves until another display change completes (found in phase 4; ported as is) | `electron.js:4169` |
 | A display-change timer that ends resets `handleChangeTimeout2` even when a newer event replaced it, so resume and presence can no longer cancel the newer one (found in phase 4; ported as is) | `electron.js:5563` |
 | A volume hotkey offset below 0 is sent as a negative value, which a DDC/CI u16 wraps to full volume (fixed in the port) | `electron.js:1944` |
+| A worker that dies before it is ready leaves "starting" set, so no worker starts again until a resume, and every send waits for it forever (found in the audit; fixed in the port) | `electron.js:248`, `:368` |
+| A write in the moment after quit can start a new worker, which could undo the gamma ramps quit just restored (found in the audit; fixed in the port) | `electron.js:248`, `:368` |
+| Writing a linked feature cancels the transition that moved brightness, so it stops after one step (found in the audit; fixed in the port) | `electron.js:3285` |
+| A full refresh asked for while the queued one runs is merged into it and then dropped, and the running refresh's result is discarded, so the display list stays stale (found in the audit; fixed in the port) | `electron.js:2720` |
+| With idle dimming off, the short idle check starts at 3 minutes but "wakes" against the 5-minute setting, so brightness is re-applied every few seconds until 5 minutes (found in the audit; fixed in the port) | `electron.js:5741`, `:5783` |
+| `--Set`/`--Offset` or pipe and UDP `set` with a value that isn't a number stores NaN as the brightness (found in the audit; fixed in the port) | `electron.js:6203`, `:2194` |
+| Legacy `{ id, order }` display order entries without a number sort inconsistently (found in the audit; fixed in the port: they go last) | `electron.js:1018` |
 
 **Decide (behaviour change users may notice)**
 

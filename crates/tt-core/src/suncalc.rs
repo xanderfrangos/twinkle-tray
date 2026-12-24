@@ -249,7 +249,13 @@ pub fn format_sun_time(
     let Some(time) = time_ms else {
         return "NaN:NaN".to_owned();
     };
-    let local_ms = time + ((utc_offset_minutes + offset_minutes) * 60_000) as f64;
+    // In floats, as the JavaScript did: a huge offset gives a time past
+    // `Date`'s range, which is "NaN:NaN", not an overflow
+    let moved = time + offset_minutes as f64 * 60_000.0;
+    if moved.is_nan() || moved.abs() > 8.64e15 {
+        return "NaN:NaN".to_owned();
+    }
+    let local_ms = moved + utc_offset_minutes as f64 * 60_000.0;
     let minute_of_day = (local_ms / 60_000.0).floor().rem_euclid(1440.0) as i64;
     format!("{}:{}", minute_of_day / 60, minute_of_day % 60)
 }
@@ -272,5 +278,12 @@ mod tests {
         assert_eq!(js_date(-1.9), Some(-1.0));
         assert_eq!(js_date(f64::NAN), None);
         assert_eq!(js_date(9e15), None);
+    }
+
+    #[test]
+    fn a_huge_offset_is_no_time_rather_than_an_overflow() {
+        assert_eq!(format_sun_time(Some(0.0), 60, i64::MAX), "NaN:NaN");
+        assert_eq!(format_sun_time(Some(0.0), 60, i64::MIN), "NaN:NaN");
+        assert_eq!(format_sun_time(Some(0.0), 60, 5), "1:5");
     }
 }

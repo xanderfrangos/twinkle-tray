@@ -200,3 +200,34 @@ fn a_fast_transition_steps_three_times_as_far() {
         }
     });
 }
+
+#[test]
+fn a_transition_keeps_going_on_a_display_with_a_linked_feature() {
+    // Fix (plan section 11): writing the linked feature cancelled the
+    // transition after its first step
+    run(|| async {
+        let h = harness(
+            Script::default(),
+            json!({
+                "updateInterval": 100,
+                "monitorFeatures": { "GBT2729": { "0x12": true } },
+                "monitorFeaturesSettings": { "GBT2729": { "0x12": { "linked": true } } },
+            }),
+        );
+        boot(&h).await;
+        h.app.transition_brightness(80.0, Js::obj(), 1.0);
+        advance(1000).await;
+        let level = h.app.monitors().get("UID1").get("brightness").to_number();
+        assert!(level > 55.0, "still moving: {level}");
+        let contrast = h
+            .platform
+            .sent("vcp")
+            .into_iter()
+            .filter(|s| s.message["code"] == 0x12)
+            .count();
+        assert!(contrast > 1, "the linked feature follows each step");
+        if let Some(t) = h.app.st().current_transition.take() {
+            t.clear();
+        }
+    });
+}

@@ -252,6 +252,11 @@ impl App {
             }
         }
 
+        // Fix (plan section 11): `--Set=abc` stored NaN as the brightness
+        if brightness.is_some_and(|b| !b.is_finite()) {
+            info!("Ignoring a brightness that isn't a number.");
+            brightness = None;
+        }
         // If value input, update brightness
         if let (true, Some(kind), Some(brightness)) = (display.truthy(), kind, brightness) {
             if display.strict_eq(&Js::from("all")) {
@@ -453,6 +458,11 @@ impl App {
                 return Err("Missing parameters!".into());
             }
             let value = arg("value").parse_int();
+            // Fix (plan section 11): a non-numeric value stored NaN as the
+            // brightness of every display
+            if !value.is_finite() {
+                return Err("Invalid value!".into());
+            }
             let mode = arg("mode");
             let is_brightness = vcp.strict_eq(&Js::from("brightness"));
 

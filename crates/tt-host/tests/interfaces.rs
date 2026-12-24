@@ -506,3 +506,34 @@ fn reset_settings_restores_the_defaults_and_forgets_known_displays() {
         assert_eq!(known, "{}");
     });
 }
+
+#[test]
+fn levels_that_are_not_numbers_change_nothing() {
+    // Fix (plan section 11): they stored NaN as every display's brightness
+    run(|| async {
+        let h = harness(two_monitors(), json!({}));
+        started(&h).await;
+        h.app.handle_command_line(&argv(&["--all", "--set=abc"]));
+        h.app
+            .handle_command_line(&argv(&["--MonitorNum=1", "--offset=abc"]));
+        pipe(
+            &h,
+            json!({ "type": "set", "monitor": "all", "vcp": "brightness", "value": "abc" }),
+        )
+        .await;
+        pipe(
+            &h,
+            json!({ "type": "set", "monitor": "UID1", "vcp": "brightness", "value": "abc" }),
+        )
+        .await;
+        advance(1000).await;
+        assert!(writes(&h, "brightness").is_empty());
+        for (uid, level) in [("UID1", 50.0), ("UID2", 60.0)] {
+            assert_eq!(
+                h.app.monitors().get(uid).get("brightness").to_number(),
+                level,
+                "{uid}"
+            );
+        }
+    });
+}

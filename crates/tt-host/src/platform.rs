@@ -81,6 +81,12 @@ pub trait Platform {
     /// The "turn off displays" broadcast (`SC_MONITORPOWER` to every window).
     fn turn_off_displays(&self) {}
 
+    /// The system clock in milliseconds since the Unix epoch, for the time of
+    /// day. `None` (the default, and the tests) uses [`crate::App::now`].
+    fn wall_clock_ms(&self) -> Option<f64> {
+        None
+    }
+
     /// `app.getLocale()`.
     fn locale(&self) -> String {
         "en-US".into()

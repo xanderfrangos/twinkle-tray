@@ -181,3 +181,55 @@ fn a_reading_that_began_before_a_write_never_overwrites_it() {
         );
     });
 }
+
+#[test]
+fn a_replacement_that_dies_before_it_is_ready_does_not_block_later_starts() {
+    // Fix (plan section 11): the "starting" flag stayed set, so no worker
+    // started again and every send waited for one forever
+    run(|| async {
+        let h = harness(Script::default(), json!({}));
+        started(&h).await;
+        let p = &h.platform;
+        p.script.borrow_mut().ready_after = None;
+        p.worker().crash(1);
+        advance(1500).await;
+        assert_eq!(
+            p.rec.spawns.borrow().len(),
+            2,
+            "recovery started a replacement"
+        );
+        p.worker().crash(1);
+        advance(100).await;
+        assert!(!h.app.st().monitors_thread_starting);
+
+        // The next send starts a worker and gets through
+        p.script.borrow_mut().ready_after = Some(10);
+        let sent = h
+            .app
+            .send_now(&Js::from_json(&json!({ "type": "flushvcp" })))
+            .await;
+        assert!(sent);
+        assert_eq!(p.rec.spawns.borrow().len(), 3);
+        assert_eq!(p.sent("flushvcp").last().unwrap().worker, 2);
+    });
+}
+
+#[test]
+fn nothing_starts_a_worker_once_the_app_is_quitting() {
+    run(|| async {
+        let h = harness(Script::default(), json!({}));
+        started(&h).await;
+        h.app.before_quit();
+        h.app.on_quit();
+        advance(100).await;
+        let spawns = h.platform.rec.spawns.borrow().len();
+        assert!(h.app.start_monitor_thread(true).is_none());
+        let sent = h
+            .app
+            .send_now(&Js::from_json(&json!({ "type": "flushvcp" })))
+            .await;
+        assert!(!sent);
+        advance(2000).await;
+        assert_eq!(h.platform.rec.spawns.borrow().len(), spawns);
+    });
+}

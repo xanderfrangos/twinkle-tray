@@ -279,7 +279,7 @@ impl App {
     /// `check-for-updates`.
     pub fn on_check_for_updates(&self) {
         if let Some(platform) = self.events_platform() {
-            platform.check_for_updates();
+            platform.check_for_updates(true);
         }
     }
 

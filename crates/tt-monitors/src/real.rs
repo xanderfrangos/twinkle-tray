@@ -254,8 +254,15 @@ impl Hardware for RealHardware {
                 Err(e) => wmi_failure(e),
             })),
             ("wmi-bridge", "setBrightness") => {
-                let level = arg(args, 0).and_then(Value::as_f64).unwrap_or(50.0);
-                Ok(Some(json!(tt_wmi::set_brightness(level))))
+                // wmi-bridge's default of 50 is for a missing level. A NaN
+                // level reaches here as null, and the C++ refused NaN rather
+                // than setting the panel to 50%.
+                match arg(args, 0) {
+                    None => Ok(Some(json!(tt_wmi::set_brightness(50.0)))),
+                    Some(level) => Ok(Some(json!(
+                        level.as_f64().is_some_and(tt_wmi::set_brightness)
+                    ))),
+                }
             }
             ("windows-hdr", "getDisplays") => serde_json::to_value(tt_hdr::get_displays())
                 .map(Some)

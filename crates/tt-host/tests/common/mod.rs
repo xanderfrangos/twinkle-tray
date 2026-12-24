@@ -545,7 +545,7 @@ pub fn harness(script: Script, settings: Value) -> Harness {
         is_really_win11: true,
         new_uuid: Box::new(|| "test-uuid".into()),
     };
-    let live = tt_host::settings::load_settings(&dir.join("settings.json"), &mut env);
+    let (live, _) = tt_host::settings::load_settings(&dir.join("settings.json"), &mut env);
     live.assign(&Js::from_json(&settings));
     let opts = Options {
         config_dir: dir.clone(),

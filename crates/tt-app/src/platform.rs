@@ -47,6 +47,13 @@ impl Platform for AppPlatform {
         win::turn_off_displays();
     }
 
+    fn wall_clock_ms(&self) -> Option<f64> {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|d| d.as_millis() as f64)
+    }
+
     fn locale(&self) -> String {
         win::user_locale()
     }

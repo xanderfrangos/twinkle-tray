@@ -354,9 +354,12 @@ function getDDCCIBackend() {
 
 // Beta: the Rust port of Monitors.js (plan phase 3). "rust" or "node".
 let monitorsThreadKind = false
-// Set when the Rust worker couldn't start or stopped before it was ready. The
-// rest of the session uses Monitors.js, so a broken worker can't loop.
+// Set when the Rust worker couldn't start, stopped before it was ready, or
+// stopped twice. The rest of the session uses Monitors.js, so a broken worker
+// can't loop.
 let rustWorkerFailedReason = false
+// Unexpected stops of the Rust worker this session
+let rustWorkerStops = 0
 function getMonitorWorkerKind() {
   if (settings.useRustMonitorWorker !== true) return { kind: "node", reason: false }
   if (rustWorkerFailedReason) return { kind: "node", reason: rustWorkerFailedReason }
@@ -432,13 +435,25 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   logger.attachChild(monitorsThreadReal, "MON")
   const monitorThread = monitorsThreadReal
   let monitorThreadWasReady = false
-  // A Rust worker that fails before it is ready is replaced by Monitors.js
-  // without the failure dialog: the beta shouldn't alarm anyone.
-  const failedBeforeReady = (error) => {
-    if (!monitorThread.isRustWorker || monitorThreadWasReady) return false
-    rustWorkerFailedReason = `it stopped before it was ready (${error?.message || error})`
-    console.log(`Rust monitor worker failed: ${rustWorkerFailedReason}. Using Monitors.js for the rest of this session.`)
-    return true
+  // A Rust worker that stops before it is ready, or stops a second time, is
+  // replaced by Monitors.js without the failure dialog: the beta shouldn't
+  // alarm anyone. The worker says "ready" before it touches any hardware, so
+  // a crash in the first scan comes after it. Decided once per worker, since
+  // a crash can report both "error" and "exit".
+  let rustWorkerVerdict
+  const rustWorkerGivesUp = (error) => {
+    if (!monitorThread.isRustWorker) return false
+    // A deliberate stop or quitting isn't a failure
+    if (isAppQuitting || monitorsThreadStopTarget === monitorThread) return false
+    if (rustWorkerVerdict !== undefined) return rustWorkerVerdict
+    rustWorkerStops++
+    rustWorkerVerdict = !monitorThreadWasReady || rustWorkerStops >= 2
+    if (rustWorkerVerdict) {
+      const detail = error?.message || error
+      rustWorkerFailedReason = (monitorThreadWasReady ? `it stopped ${rustWorkerStops} times (${detail})` : `it stopped before it was ready (${detail})`)
+      console.log(`Rust monitor worker failed: ${rustWorkerFailedReason}. Using Monitors.js for the rest of this session.`)
+    }
+    return rustWorkerVerdict
   }
   monitorThread.on("message", (data) => {
     if (data?.type) {
@@ -478,7 +493,7 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
     }
   })
   monitorThread.on("error", error => {
-    const showDialog = !failedBeforeReady(error)
+    const showDialog = !rustWorkerGivesUp(error)
     recoverMonitorThread(monitorThread, error, { showDialog }).then(recovered => {
       if (recovered && !activeCapabilitiesEnrichmentPromise) {
         scheduleMonitorInventoryRecovery()
@@ -487,7 +502,7 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   })
   monitorThread.once("exit", (code, signal) => {
     const error = new Error(`Monitor thread exited (code: ${code}, signal: ${signal}).`)
-    const showDialog = !failedBeforeReady(error)
+    const showDialog = !rustWorkerGivesUp(error)
     recoverMonitorThread(monitorThread, error, { showDialog }).then(recovered => {
       if (recovered && !activeCapabilitiesEnrichmentPromise) {
         scheduleMonitorInventoryRecovery()

@@ -272,22 +272,41 @@ impl App {
                     rt::tick().await;
                     app.wait_for_active_monitor_work().await;
                     app.flush_queued_monitor_commands(true).await;
-                    let request = app.st().queued_refresh_request;
-                    let result = match request {
-                        Some(r) => {
-                            app.refresh_monitors(
-                                r.full_refresh,
-                                r.bypass_rate_limit,
-                                r.bypass_windows_idle,
-                                r.wait_for_feature_enrichment,
-                                true,
-                                Some(r.generation),
-                            )
-                            .await
-                        }
-                        None => app.monitors(),
+                    // Fix (plan section 11): a request merged in while the
+                    // refresh ran makes that refresh's result stale, and the
+                    // JavaScript then cleared the slot without running it.
+                    // Run the merged request too.
+                    let mut result = app.monitors();
+                    let mut ran = None;
+                    let not_yet_run = |app: &App, ran: Option<u64>| {
+                        app.st()
+                            .queued_refresh_request
+                            .filter(|r| ran != Some(r.generation))
                     };
-                    rt::tick().await;
+                    loop {
+                        if let Some(r) = not_yet_run(&app, ran) {
+                            if ran.is_some() {
+                                // Like a new slot: after the work in progress
+                                app.wait_for_active_monitor_work().await;
+                            }
+                            ran = Some(r.generation);
+                            result = app
+                                .refresh_monitors(
+                                    r.full_refresh,
+                                    r.bypass_rate_limit,
+                                    r.bypass_windows_idle,
+                                    r.wait_for_feature_enrichment,
+                                    true,
+                                    Some(r.generation),
+                                )
+                                .await;
+                            continue;
+                        }
+                        rt::tick().await;
+                        if not_yet_run(&app, ran).is_none() {
+                            break;
+                        }
+                    }
                     {
                         let mut s = app.st();
                         s.queued_refresh_request = None;

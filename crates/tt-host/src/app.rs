@@ -121,6 +121,9 @@ pub struct ThrottledUpdate {
     pub vcp: Js,
     pub raw: bool,
     pub send_update: bool,
+    /// Whether the write cancels a running transition. Linked features
+    /// follow a transition's steps, so theirs don't.
+    pub clear_transition: bool,
 }
 
 /// The module-level variables of `electron.js`, grouped by the part that
@@ -304,10 +307,17 @@ impl App {
         self.me.upgrade().expect("the app outlives its tasks")
     }
 
-    /// `Date.now()`: the start time plus the runtime's clock, so tests with
-    /// paused time see time move only when they move it.
+    /// `Date.now()` for measuring time: the start time plus the runtime's
+    /// steady clock, so a clock change can't stall a throttle or a timeout,
+    /// and tests with paused time see time move only when they move it.
     pub fn now(&self) -> f64 {
         self.epoch_at_start + self.started.elapsed().as_millis() as f64
+    }
+
+    /// `new Date()` for the time of day: the system clock when the platform
+    /// has one, so the schedule follows clock changes and corrections.
+    pub fn wall_now(&self) -> f64 {
+        self.platform.wall_clock_ms().unwrap_or_else(|| self.now())
     }
 
     /// `settings` (the live object).

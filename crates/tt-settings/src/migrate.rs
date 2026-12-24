@@ -17,6 +17,8 @@ pub struct LoadReport {
     pub read_error: Option<String>,
     /// The settings came from the `.bak` copy because the file was unreadable.
     pub from_backup: bool,
+    /// Where the unreadable file was copied before anything could overwrite it.
+    pub kept_aside: Option<std::path::PathBuf>,
     /// `showConsole` is on outside dev mode: the old app relaunched itself
     /// with a console window.
     pub show_console: bool,

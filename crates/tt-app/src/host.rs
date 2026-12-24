@@ -54,7 +54,17 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
 
     log::info!("Starting Twinkle Tray...");
     // `--user-data-dir` is Electron's switch for another config folder
-    let config = switch_value(args, "user-data-dir").map_or_else(config_dir, PathBuf::from);
+    let custom_config = switch_value(args, "user-data-dir").map(PathBuf::from);
+    // The installed Electron app takes a different lock but serves the same
+    // command pipe. Running beside it would mean two apps saving one
+    // settings file over each other, so only a separate folder may.
+    if custom_config.is_none() && crate::win::pipe_exists(crate::pipe::PIPE_NAME) {
+        log::error!(
+            "Twinkle Tray is already running. Quit it first, or pass --user-data-dir=<folder> to run with separate settings."
+        );
+        return ExitCode::FAILURE;
+    }
+    let config = custom_config.unwrap_or_else(config_dir);
     if let Err(e) = std::fs::create_dir_all(&config) {
         log::error!("Couldn't create {}: {e}", config.display());
     }
@@ -69,8 +79,7 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         monitor_rules: serde_json::from_str(include_str!("../../../src/monitor-rules.json"))
             .unwrap_or_default(),
         localization_dir: localization_dir(),
-        // Port: the Windows build number is read in phase 5 with the theme
-        is_really_win11: true,
+        is_really_win11: crate::win::windows_build_number() >= 22000,
     };
     let mut env = tt_settings::Env {
         is_dev: dev,
@@ -79,7 +88,7 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         is_really_win11: opts.is_really_win11,
         new_uuid: Box::new(crate::win::new_uuid),
     };
-    let settings = tt_host::settings::load_settings(&opts.settings_path(), &mut env);
+    let (settings, load_report) = tt_host::settings::load_settings(&opts.settings_path(), &mut env);
 
     // Open the session log now that the `logging` preference is known
     logger::init_session(&config, dev, settings.get("logging").truthy());
@@ -114,6 +123,7 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0.0, |d| d.as_millis() as f64);
         let app = tt_host::App::new(platform, opts, settings, epoch);
+        app.apply_load_report(&load_report);
 
         // Second launches hand their command line to this instance
         let me = std::rc::Rc::downgrade(&app);
@@ -139,8 +149,10 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
             .inspect_err(|e| log::error!("Couldn't start the command pipe: {e}"));
 
         app.on_ready().await;
-        // Phase 5 adds the tray's Quit; until then Ctrl+C ends the host
-        let _ = tokio::signal::ctrl_c().await;
+        // Phase 5 adds the tray's Quit; until then Ctrl+C, closing the
+        // console, signing out or shutting down ends the host. Each runs the
+        // quit steps, which put the gamma ramps back and save settings.
+        wait_for_quit_signal().await;
         log::info!("Quitting");
         app.before_quit();
         app.on_quit();
@@ -150,6 +162,37 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
     drop(lock);
     logger::close();
     ExitCode::SUCCESS
+}
+
+/// Waits for Ctrl+C or Ctrl+Break, the console closing, sign-out or
+/// shutdown. Windows ends the process soon after the last three, so the quit
+/// steps that follow must be quick.
+async fn wait_for_quit_signal() {
+    use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_logoff, ctrl_shutdown};
+    // tokio holds the console handler open for the last three until the
+    // process exits, which gives the quit steps their time
+    macro_rules! listen {
+        ($signal:expr, $name:literal) => {
+            async {
+                match $signal {
+                    Ok(mut signal) => {
+                        signal.recv().await;
+                    }
+                    Err(e) => {
+                        log::error!("Couldn't listen for {}: {e}", $name);
+                        std::future::pending::<()>().await;
+                    }
+                }
+            }
+        };
+    }
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = listen!(ctrl_break(), "Ctrl+Break") => {}
+        _ = listen!(ctrl_close(), "the console closing") => {}
+        _ = listen!(ctrl_logoff(), "sign-out") => {}
+        _ = listen!(ctrl_shutdown(), "shutdown") => {}
+    }
 }
 
 /// `--name=value`, ignoring the name's case.

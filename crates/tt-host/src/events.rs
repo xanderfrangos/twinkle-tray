@@ -182,9 +182,11 @@ pub trait EventsPlatform {
     /// (`getAccentColors()`) to every window.
     fn send_accent_colors(&self) {}
 
-    /// `check-for-updates`: `latestVersion.error = false`, send
-    /// `latest-version`, and `checkForUpdates(true)`.
-    fn check_for_updates(&self) {}
+    /// `checkForUpdates(force)`. Forced is the `check-for-updates` message:
+    /// `latestVersion.error = false`, send `latest-version`, and check now.
+    /// Not forced is the background tick's, which checks only when the
+    /// `checkForUpdates` setting is on and at most once a day.
+    fn check_for_updates(&self, _force: bool) {}
 
     /// `ignore-update` and `clear-update`: `latestVersion.show = false` and
     /// send `latest-version` to every window.

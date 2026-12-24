@@ -303,8 +303,15 @@ pub fn utc_offset_minutes(epoch_ms: f64) -> i64 {
     use windows::Win32::System::Time::{
         FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
     };
-    // 100 ns ticks since 1601
-    let ticks = (epoch_ms.max(0.0) as u64) * 10_000 + 116_444_736_000_000_000;
+    // 100 ns ticks since 1601. Out-of-range times (a huge sun-time offset)
+    // have no offset rather than overflowing.
+    let Some(ticks) = (epoch_ms.max(0.0) as u64)
+        .checked_mul(10_000)
+        .and_then(|t| t.checked_add(116_444_736_000_000_000))
+        .filter(|t| *t <= i64::MAX as u64)
+    else {
+        return 0;
+    };
     let utc_file = FILETIME {
         dwLowDateTime: ticks as u32,
         dwHighDateTime: (ticks >> 32) as u32,
@@ -384,8 +391,29 @@ pub fn new_uuid() -> String {
         guid.data1, guid.data2, guid.data3, d4[0], d4[1], d4[2], d4[3], d4[4], d4[5], d4[6], d4[7]
     )
 }
-/// `app.getLocale()`, from the user's default locale (`en-US`, `zh-CN`, …).
+/// `app.getLocale()`: the user's first display language (`en-US`, `zh-CN`,
+/// …), as Chromium reads it. Not the regional format, which can differ (an
+/// English Windows set to German dates).
 pub fn user_locale() -> String {
+    use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    let mut count = 0u32;
+    let mut buffer = [0u16; 512];
+    let mut len = buffer.len() as u32;
+    // SAFETY: the buffer is writable and `len` holds its length in characters.
+    let ok = unsafe {
+        GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            Some(PWSTR(buffer.as_mut_ptr())),
+            &mut len,
+        )
+    }
+    .is_ok();
+    // A list of NUL-terminated names; the first is the one in use
+    let first = buffer.split(|c| *c == 0).next().unwrap_or_default();
+    if ok && count > 0 && !first.is_empty() {
+        return String::from_utf16_lossy(first);
+    }
     let mut buffer = [0u16; 85]; // LOCALE_NAME_MAX_LENGTH
     // SAFETY: the buffer is writable and its length is passed with it.
     let len = unsafe { windows::Win32::Globalization::GetUserDefaultLocaleName(&mut buffer) };
@@ -393,6 +421,47 @@ pub fn user_locale() -> String {
         return "en-US".into();
     }
     String::from_utf16_lossy(&buffer[..(len as usize - 1)])
+}
+
+/// The Windows build number (`os.release()`'s third part): 22000 and up is
+/// Windows 11. 0 when it can't be read.
+pub fn windows_build_number() -> u32 {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    let mut buffer = [0u16; 32];
+    let mut size = (buffer.len() * 2) as u32;
+    // SAFETY: the buffer is writable and `size` holds its length in bytes.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            windows::core::w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"),
+            windows::core::w!("CurrentBuildNumber"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buffer.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if status.is_err() {
+        return 0;
+    }
+    let text = buffer.split(|c| *c == 0).next().unwrap_or_default();
+    String::from_utf16_lossy(text).trim().parse().unwrap_or(0)
+}
+
+/// Whether some process serves the pipe `name`: the installed Electron app
+/// serves the command pipe whenever it runs.
+pub fn pipe_exists(name: &str) -> bool {
+    use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, GetLastError};
+    use windows::Win32::System::Pipes::WaitNamedPipeW;
+    // SAFETY: the name is a NUL-terminated wide string that outlives the call.
+    // Waiting doesn't connect, so the server sees nothing.
+    if unsafe { WaitNamedPipeW(&HSTRING::from(name), 1) }.as_bool() {
+        return true;
+    }
+    // A pipe whose instances are all busy times out; a missing one is "not found"
+    // SAFETY: no preconditions.
+    let error = unsafe { GetLastError() };
+    error != ERROR_FILE_NOT_FOUND
 }
 
 /// The "turn off displays" broadcast: `SC_MONITORPOWER` with 2 (off) to
@@ -446,5 +515,40 @@ mod tests {
         assert!(second.existed);
         drop((first, second));
         assert!(!create_mutex(&name).unwrap().existed);
+    }
+}
+
+#[cfg(test)]
+mod system_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_windows_build_and_display_language() {
+        assert!(windows_build_number() >= 10240, "Windows 10 or later");
+        let locale = user_locale();
+        assert!(locale.len() >= 2 && !locale.contains('\0'), "{locale:?}");
+    }
+
+    #[test]
+    fn finds_a_served_pipe_and_not_a_missing_one() {
+        let name = format!(r"\\.\pipe\tt-app-test-{}", std::process::id());
+        assert!(!pipe_exists(&name));
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let _server = tokio::net::windows::named_pipe::ServerOptions::new()
+                .first_pipe_instance(true)
+                .create(&name)
+                .unwrap();
+            assert!(pipe_exists(&name));
+        });
+    }
+
+    #[test]
+    fn a_time_too_far_out_has_no_offset() {
+        assert_eq!(utc_offset_minutes(f64::MAX), 0);
+        assert_eq!(utc_offset_minutes(1e30), 0);
     }
 }

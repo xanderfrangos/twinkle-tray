@@ -553,3 +553,40 @@ fn a_stale_sliders_lock_is_cleared_when_the_flyout_reads_brightness() {
         assert!(p.sent("refreshMonitors").is_empty());
     });
 }
+
+#[test]
+fn a_full_refresh_asked_for_while_the_queued_one_runs_still_happens() {
+    // Fix (plan section 11): it was merged into the running slot, which
+    // then threw its own result away and never ran the merged request
+    run(|| async {
+        let h = harness(Script::default(), json!({}));
+        boot(&h).await;
+        {
+            let mut script = h.platform.script.borrow_mut();
+            script.refresh_after = 500;
+            script.monitors = monitors(&[("UID1", 30.0)]);
+        }
+        let quick = tokio::task::spawn_local(
+            h.app
+                .refresh_monitors(false, true, false, false, false, None),
+        );
+        advance(10).await;
+        let first = tokio::task::spawn_local(
+            h.app
+                .refresh_monitors(true, true, false, false, false, None),
+        );
+        // The quick refresh ends and the queued one is now with the worker
+        advance(600).await;
+        assert!(h.app.st().queued_refresh_promise.is_some());
+        h.platform.script.borrow_mut().monitors = monitors(&[("UID1", 70.0)]);
+        let second = tokio::task::spawn_local(
+            h.app
+                .refresh_monitors(true, true, false, false, false, None),
+        );
+        quick.await.unwrap();
+        first.await.unwrap();
+        second.await.unwrap();
+        assert_eq!(brightness(&h, "UID1"), 70.0);
+        assert!(h.app.st().queued_refresh_promise.is_none());
+    });
+}

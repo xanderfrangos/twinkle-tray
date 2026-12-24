@@ -21,10 +21,15 @@ pub fn normalize_monitor_order(order: &Js) -> Vec<String> {
         .into_iter()
         .filter(|e| e.truthy() && e.get("id").is_string())
         .collect();
-    // Array.prototype.sort is stable; NaN comparisons keep the order
+    // Port: Array.prototype.sort treats a NaN comparison as equal, which isn't
+    // a consistent order (and can make Rust's sort panic). Entries without a
+    // numeric order go last instead; the sort is stable, like the JavaScript.
     legacy.sort_by(|a, b| {
-        let (a, b) = (a.get("order").to_number(), b.get("order").to_number());
-        a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
+        let key = |e: &Js| {
+            let n = e.get("order").to_number();
+            if n.is_nan() { f64::INFINITY } else { n }
+        };
+        key(a).total_cmp(&key(b))
     });
     let mut seen = std::collections::HashSet::new();
     legacy

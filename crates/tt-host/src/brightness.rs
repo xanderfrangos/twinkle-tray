@@ -373,6 +373,22 @@ impl App {
         vcp: &Js,
         raw: bool,
     ) -> bool {
+        self.throttled_update(id, level, use_cap, send_update, vcp, raw, true)
+    }
+
+    /// [`Self::update_brightness_throttle`], choosing whether the write
+    /// cancels a running transition.
+    #[allow(clippy::too_many_arguments)]
+    fn throttled_update(
+        &self,
+        id: &Js,
+        level: &Js,
+        use_cap: bool,
+        send_update: bool,
+        vcp: &Js,
+        raw: bool,
+        clear_transition: bool,
+    ) -> bool {
         let vcp_key = match vcp.as_str() {
             Some("brightness") => "brightness".to_owned(),
             Some("sdr") => "sdr".to_owned(),
@@ -396,7 +412,7 @@ impl App {
         };
         if can_write_now {
             state.borrow_mut().last_time = now;
-            self.update_brightness(id, level, use_cap, vcp, true, raw);
+            self.update_brightness(id, level, use_cap, vcp, clear_transition, raw);
             if send_update {
                 self.send_to_all_windows("monitors-updated", &self.monitors());
             }
@@ -409,6 +425,8 @@ impl App {
         let needs_timer = {
             let mut st = state.borrow_mut();
             let send_update = send_update || st.pending.as_ref().is_some_and(|p| p.send_update);
+            let clear_transition =
+                clear_transition || st.pending.as_ref().is_some_and(|p| p.clear_transition);
             st.pending = Some(ThrottledUpdate {
                 id: id.clone(),
                 level: level.clone(),
@@ -416,6 +434,7 @@ impl App {
                 vcp: vcp.clone(),
                 raw,
                 send_update,
+                clear_transition,
             });
             st.timeout.is_none()
         };
@@ -443,7 +462,7 @@ impl App {
             &update.level,
             update.use_cap,
             &update.vcp,
-            true,
+            update.clear_transition,
             update.raw,
         );
         if update.send_update {
@@ -510,24 +529,28 @@ impl App {
             if vcp == tt_core::features::VOLUME {
                 // Scale volume the same way the volume sliders do
                 let raw = tt_core::features::scale_volume(capped, &feature, &fs);
-                self.update_brightness_throttle(
+                // Fix (plan section 11): a linked feature follows a
+                // transition's steps; the JavaScript's write cancelled it
+                self.throttled_update(
                     &monitor.get("id"),
                     &Js::Num(raw),
                     use_cap,
                     false,
                     &Js::from("volume-raw"),
                     false,
+                    false,
                 );
             } else {
                 // Scale the same way the feature sliders do, so Min/Max are respected
                 let raw = tt_core::features::scale_feature(capped, &feature, &fs);
-                self.update_brightness_throttle(
+                self.throttled_update(
                     &monitor.get("id"),
                     &Js::Num(raw),
                     use_cap,
                     false,
                     &Js::from(vcp.as_str()),
                     true,
+                    false,
                 );
             }
         }

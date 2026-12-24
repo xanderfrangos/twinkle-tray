@@ -666,10 +666,14 @@ impl App {
             return false;
         }
         // Port: without windows there's no overlay. The JavaScript always
-        // had a window here, or retried every 333 ms until it did.
+        // had a window here, or retried every 333 ms until it did; without
+        // one that retry would run for good.
         let Some(platform) = self.automation_platform() else {
             return false;
         };
+        if !platform.has_panel_window() {
+            return false;
+        }
         if self.st().automation.hotkeys.can_reposition {
             self.hotkey_overlay_show();
         }
@@ -729,7 +733,10 @@ impl App {
             return false;
         };
         if !platform.has_panel_window() {
-            self.hotkey_overlay_start(333.0, true);
+            // The window went away: nothing is showing, so stop here
+            if let Some(timer) = self.st().automation.hotkeys.hotkey_overlay_timeout.take() {
+                timer.clear();
+            }
             return false;
         }
         if !force && platform.panel_window_focused() {

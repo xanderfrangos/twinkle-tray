@@ -22,25 +22,26 @@ Contents:
 
 ## 1. Summary
 
-The rewrite is planned as four swaps, each of which ships and can be rolled back on its own. It is not a single big-bang replacement.
+The rewrite is planned as three swaps, each of which ships and can be rolled back on its own. It is not a single big-bang replacement.
 
 | Swap | What changes | What stays |
 |---|---|---|
 | A | The C++ addons in `src/modules` become Rust crates. `node-ddcci` is also shipped to current users through a thin Node binding. | Electron app, `Monitors.js`, UI |
 | B | `Monitors.js` and the four hardware modules become one Rust worker executable that speaks today's message protocol. | Electron main process, UI |
-| C | The Electron main process becomes a Rust host (tray, windows, hotkeys, settings, automation). | The React UI, now in WebView2 |
-| D (optional) | The React UI is rewritten in Rust. | — |
+| C | The Electron main process becomes a Rust host (tray, hotkeys, settings, automation), and the React UI is redrawn in Rust with GPUI. | Settings files, identifiers and outside interfaces (section 13) |
+
+Earlier drafts kept the React UI in WebView2 for swap C and left a Rust UI as an optional fourth swap. On 2026-12-24 the plan changed to a native Rust UI after the GPUI flyout experiment (section 4.5).
 
 The main decisions, with reasons given in the sections named:
 
 - **Keep the modules, port them to Rust.** Each module in `src/modules` becomes a crate of the same name and scope. Section 5 names an off-the-shelf alternative for each and says where it is the better choice (it is for two small pieces: WMI plumbing and the acrylic call).
 - **Keep the monitor worker as a separate process.** DDC/CI calls can hang inside the graphics driver or take the process down. A thread cannot be cancelled in that state, a process can. The current code depends on this and the Rust version should too (section 4.2).
-- **Keep the React UI for the first Rust release**, hosted in WebView2. The UI is about 5,000 lines of JSX and SCSS with 38 translations, and it is not where the stability problems are. Section 4.5 covers this and swap D.
-- **Build the window shell directly on the `windows` crate and `webview2-com`**, not on Tauri. The flyout, raw input, power notifications, Store packaging and portable mode all need control that Tauri would have to be worked around to give (section 4.4).
-- **The flyout is a window that never moves, with the backdrop and the slide drawn inside it.** That keeps it on one display and off the taskbar by construction, with real Acrylic or Mica. This is the research result in section 7. Five experiments have passed on this machine: the card never reached a real second display or the taskbar (experiment 1), the slide showed no skipped frames on 240 Hz and 60 Hz displays even with the app's main thread busy (experiment 3), a small effect graph matched the colour and grain of the real Quick Settings to within a few levels in dark and light mode (experiment 4), the real React panel ran inside the card with mouse, wheel, keyboard, touch, focus and the accessibility tree all working (experiment 5), and 200 scripted open-and-close cycles by tray click, hotkey, Esc and clicking away ended cleanly every time, including across a real Explorer restart (experiment 6). Five experiments are still open, and section 7 keeps two fallbacks.
+- **Redraw the UI in Rust with GPUI**, not React in WebView2. In the GPUI flyout experiment the panel was ready to show in about 0.2 s against 5.5 s for WebView2, used 61 MB in one process against 96 MB in six, and drew nothing while idle. It also removes WebView2 as a dependency and puts the whole app in one language. The cost is rewriting about 5,000 lines of JSX and SCSS, and depending on a young framework. Section 4.5 covers this.
+- **Build the window shell directly on the `windows` crate, with GPUI drawing the windows**, not on Tauri. The flyout, raw input, power notifications, Store packaging and portable mode all need control that Tauri would have to be worked around to give (section 4.4).
+- **The flyout is a window that never moves, with the backdrop and the slide drawn inside it.** That keeps it on one display and off the taskbar by construction, with real Acrylic or Mica. This is the research result in section 7. Six experiments have passed on this machine: the card never reached a real second display or the taskbar (experiment 1), the slide showed no skipped frames on 240 Hz and 60 Hz displays even with the app's main thread busy (experiment 3), a small effect graph matched the colour and grain of the real Quick Settings to within a few levels in dark and light mode (experiment 4), the real React panel ran inside the card in WebView2 (experiment 5), 200 scripted open-and-close cycles ended cleanly every time, including across a real Explorer restart (experiment 6), and a GPUI-drawn panel ran inside the same card with slide, drag, wheel, keys and the accessibility tree working (experiment 11). Five experiments are still open, and section 7 keeps two fallbacks.
 - **Existing users must be able to update in place.** Settings files, monitor identifiers, the command line, the named pipe, the UDP protocol and the installer upgrade path are compatibility surfaces. They are listed in section 13 and tested in section 9.
 
-**Where it stands (2026-11-25):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. Phase 3 has started: the monitor worker is ported to Rust, replays every recorded session of the JavaScript worker identically, and is wired into the app behind a second beta setting. Phase 4 is written: the rest of `electron.js` except its windows runs in a Rust host that is tested rule by rule against section 10 and survives a scripted soak, and runs headless on this machine. The CI workflow has not run on GitHub yet. Details in section 8.
+**Where it stands (2026-12-24):** phase 1 is done and committed. The pure logic, the settings file and every message type are in Rust and checked against about 8,900 fixtures generated from the JavaScript; settings files from every era load and save exactly as the old app writes them. Phase 2 has started: the five hardware crates and the DDC/CI Node binding are written and give the same results as the C++ modules on a machine with three DDC/CI monitors. The binding is wired into the app behind a beta setting, off by default. Phase 3 has started: the monitor worker is ported to Rust, replays every recorded session of the JavaScript worker identically, and is wired into the app behind a second beta setting. Phase 4 is written: the rest of `electron.js` except its windows runs in a Rust host that is tested rule by rule against section 10 and survives a scripted soak, and runs headless on this machine. On 2026-12-24 the UI plan changed from React in WebView2 to GPUI (section 4.5), which reshapes phase 5 and removes phase 8. The CI workflow has not run on GitHub yet. Details in section 8.
 
 ---
 
@@ -136,7 +137,7 @@ Things about the current design that shape the plan:
 
 - **The worker boundary is already a message protocol.** The main process and `Monitors.js` exchange 14 message types as plain objects (section 13.2). This is the cleanest place to cut.
 - **The main process is single-threaded and leans on that.** Much of `electron.js` is ordering logic: refresh generations, held writes, busy flags, debounces. It is correct because only one thing runs at a time. The Rust design keeps that property on purpose (section 4.3).
-- **The pages run with Node enabled** and with web security off. They call `require`, read `window.ipc` directly and load local files. Moving to WebView2 means giving them a real, narrow bridge.
+- **The pages run with Node enabled** and with web security off. They call `require`, read `window.ipc` directly and load local files. The Rust UI replaces them, so none of this is carried over.
 - **There is one automated test file** (`tests/volume-values.test.cjs`) and no test step in CI. The rewrite needs its own safety net (section 9).
 - **Some code is dead.** The native panel animation, `killWhenIdle`, `forcedFocusID` and a few others do nothing today (section 11). They should not be ported.
 
@@ -148,7 +149,8 @@ Things about the current design that shape the plan:
 
 ```
 twinkle-tray.exe  (host)
-├─ UI thread ........ Win32 message loop: tray, windows, WebView2, hotkeys,
+├─ UI thread ........ GPUI's message loop: the flyout, overlay, settings and intro
+│                     windows, plus a hidden helper window for the tray, hotkeys,
 │                     raw input, power and session notifications
 ├─ core thread ...... single-threaded async loop that owns all app state
 ├─ hook thread ...... low-level mouse hook (tray scroll, click-outside)
@@ -189,42 +191,80 @@ Why this shape:
 
 Rules:
 
-- The UI thread never blocks on the core, and the core never calls Win32 window functions. They exchange messages. The UI thread is woken with `PostMessage`.
+- The UI thread never blocks on the core, and the core never calls Win32 window functions. They exchange messages over channels. The UI side waits on its channel in GPUI's own task runner, so a message from the core wakes the UI thread like any other event; the helper window's messages use `PostMessage`.
 - Nothing on the core thread blocks. Slow work goes to the worker process or to `spawn_blocking`.
 - App logic is in a crate with `#![forbid(unsafe_code)]` and no Windows imports, so it builds and tests anywhere.
-- The UI thread's own state must allow re-entry. Win32 calls such as `ShowWindow` and `SetForegroundWindow` send messages back into the window procedure before they return; hiding the active flyout delivers `WM_ACTIVATE` in the middle of the hide. A plain `RefCell` borrow held across such a call panics. Experiment 6 hit this at once; the fix is to post a message that arrives while the state is in use back to the queue and handle it after the current step [T].
+- The UI thread's own state must allow re-entry. Win32 calls such as `ShowWindow` and `SetForegroundWindow` send messages back into the window procedure before they return; hiding the active flyout delivers `WM_ACTIVATE` in the middle of the hide. A plain `RefCell` borrow held across such a call panics. Experiment 6 hit this at once; the fix is to post a message that arrives while the state is in use back to the queue and handle it after the current step [T]. GPUI adds a second case: its views are borrowed while GPUI handles an event, so show and hide requests from inside a view go to the helper window with `PostMessage` and run after GPUI has finished (experiment 11) [T].
 
 ### 4.4 The window shell
 
-Build on the `windows` crate for Win32 and WinRT and on `webview2-com` for WebView2. Do not use Tauri.
+Build on the `windows` crate for Win32 and WinRT, with GPUI drawing the contents of the windows. Do not use Tauri.
 
 | Need | Why a general framework gets in the way |
 |---|---|
-| The flyout (section 7) | Needs exact control of window styles, backdrop, clipping and how WebView2 is hosted |
+| The flyout (section 7) | Needs exact control of window styles, backdrop and clipping, and of where GPUI's drawing goes |
 | Brightness keys | Needs `WM_INPUT` delivered to our own window procedure |
 | Power, presence and session events | Needs `WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`, `WM_DISPLAYCHANGE` on our window |
 | Tray scroll and tray icon rectangle | Needs `Shell_NotifyIconGetRect` and our own hook |
 | Store package, startup task, portable mode | Tauri's bundler does not produce MSIX and assumes its own layout |
-| WebView2 lifetime | We want to create it lazily and drop it when idle to keep memory low |
 
-The cost is writing a small amount of shell code that Tauri would give for free: a tray icon, a popup menu, a window class, a message loop and the WebView2 controller setup. That is a few hundred lines and it is the part of the app we most need to control.
+GPUI owns the UI thread's message loop and the window procedures of the windows it draws. Everything else the shell needs (the tray icon, the popup menu, hotkeys, raw input, power and session notifications) lives on a hidden helper window created on the same thread. Windows delivers its messages through GPUI's loop like any other window's; experiment 11 ran the tray icon and a hotkey this way [T]. The flyout's composition tree (section 7.3) is attached to GPUI's flyout window by the shell, through a small patch to GPUI's renderer (section 4.5).
+
+The cost is writing a small amount of shell code that Tauri would give for free: a tray icon, a popup menu, the helper window and the composition card. That is a few hundred lines and it is the part of the app we most need to control.
 
 The Tauri team's standalone crates remain available for pieces we do not want to own. `tray-icon`, `muda` (menus) and `global-hotkey` can be used without Tauri. The plan writes these directly on Win32 because each is small and has app-specific needs, but they are a reasonable fallback.
 
 ### 4.5 The UI
 
-**First Rust release: keep the React UI, host it in WebView2.**
+**Decision (2026-12-24): all four windows are drawn natively with GPUI.** GPUI is the UI framework of the Zed editor, published on crates.io (version 0.3.0 at the time of writing). On Windows it draws with Direct3D 11 and DirectWrite. The React UI is not carried over; it stays the reference for how each window looks and behaves until the Rust UI replaces it.
 
-- The pages stop using Node. A small script replaces the three preload files and gives the pages the same `window.ipc.send` and `window.ipc.on` they use now, carried over `chrome.webview.postMessage`.
-- `suncalc`, `stackblur-canvas` and `volume-utils` are bundled into the pages, or their work moves to the host.
-- Page files are compiled into the executable and served through a WebView2 resource handler, so nothing is read from disk and web security stays on.
-- The host creates the flyout's WebView2 at startup, hidden, and the settings and intro WebView2s only when first opened. Starting WebView2 took 5.2 s on this machine, the first panel load 0.1 s after that (experiment 5), so the flyout cannot wait for a tray click to start it. An option drops the flyout's WebView2 after it has been hidden for a while, which is what the dead `killWhenIdle` setting was meant to do.
-- Serve pages from a host name under `.example` (for example `https://twinkle-tray.example/`). With a made-up `.local` name, every page load waited 2 s for a network lookup before WebView2 served the local files [T].
-- Replace Parcel 1 with Vite while doing this. Parcel 1 is unmaintained and the build config is three lines.
+Why, from experiment 11 (section 7.8), on the same machine as experiment 5:
 
-WebView2 is part of Windows 11. On Windows 10 it is normally present through Edge, and the installer adds the Evergreen bootstrapper as a fallback.
+| | GPUI | React in WebView2 |
+|---|---|---|
+| Ready to show | about 0.2 s (0.47 s on the first run) | 5.5 s |
+| Private memory | 61 MB in one process | 96 MB in six WebView2 processes, plus the host |
+| While idle | no redraws | not measured |
 
-**Swap D, optional: the UI in Rust.** If an all-Rust codebase is the goal, the practical route is a Rust front-end compiled to WebAssembly (Leptos or Dioxus) running in the same WebView2 and reusing the existing SCSS. It keeps the look, the translations and the bridge, and it can be done one window at a time, starting with the flyout. A native Rust toolkit (Slint, egui, iced) would mean redrawing the Windows 10 and 11 styles by hand and is not recommended. WinUI 3 from Rust is not practical today.
+Also:
+
+- No WebView2 dependency, so no bootstrapper, no missing-runtime case on Windows 10, and no browser process to keep warm or drop when idle.
+- No bridge between page and host, no page bundler, no embedded web files, no input forwarding into a visual-hosted WebView2.
+- The whole app is in one language, and the UI can be tested in Rust: GPUI has a test harness that drives views without a screen, and experiment 11 drove the real window with scripted messages.
+
+What it costs:
+
+- **The UI is rewritten, not reused.** About 5,000 lines of JSX and SCSS: the flyout panel and its feature sliders (about 1,200 lines of JSX), the settings window (about 2,100), the intro window, and the styles. Experiment 11 already draws the main panel. Every small behaviour of the React UI has to be found and kept, which is why the feature checklist (phase 0 step 6) must exist before the UI port starts.
+- **The Windows 10 and 11 styles are drawn by hand.** Earlier drafts ruled native toolkits out for this reason. Experiment 11 drew the Windows 11 panel inside the real material; a person's side-by-side look against the React panel is still to do.
+- **Controls GPUI does not provide.** GPUI has text layout, text input with IME support, scrolling, lists, focus and animated images, but few ready-made controls. The settings window needs text boxes, dropdowns, toggles, a hotkey recorder, time pickers, reorderable lists (today `react-beautiful-dnd`) and simple formatted text (today `markdown-to-jsx`). Either write them in `tt-ui`, or take them from a GPUI component library. Decide before the settings window is started (check G2 below).
+- **A young framework.** GPUI is before 1.0 and changes between releases. Pin it with `=`, upgrade on purpose, and keep the renderer patch small.
+- **A patched renderer.** The flyout needs GPUI's drawing inside the composition card, not straight on the window. A 60-line patch to `gpui_renderer_d3d11` lets the app take the swap chain (`experiments/flyout-gpui/gpui.patch`). Vendor the patched crate in the workspace, and offer the hook upstream.
+- **A newer compiler.** GPUI 0.3.0 needs Rust 1.100. The experiment makes 1.98.1 accept it with `RUSTC_BOOTSTRAP`, which must never reach a release build. GPUI enters the workspace once 1.100 is stable, or once the vendored copy no longer needs the newer feature (check G1).
+- **More dependencies.** The experiment's lock file has 577 crates and three versions of the `windows` crate (0.57, 0.61 and 0.62). Our code keeps using only 0.62.2; the swap chain crosses between versions as a COM pointer. `cargo deny`, already planned for CI in phase 1, checks their licences and security advisories.
+
+How it is built:
+
+- **`tt-ui`** holds the views: panel, overlay, settings and intro. It has no Win32 code of its own; `tt-shell` creates the windows and the composition card.
+- **The boundary with the core stays the UI messages** that `tt-host` already sends and receives (section 13.4): host-to-page events arrive as values on a channel and update a view model, and user actions go back as page-to-host messages. `tt-host` is tested against these, so nothing there changes. The messages are no longer a compatibility surface, so they can become typed structs one at a time later.
+- **Translations:** the 38 JSON files in `src/localization` are used as they are, compiled into the executable. The host already loads them (phase 4); the UI looks strings up the same way `src/Translate.js` and `TranslateReact.js` do, with the same English fallback.
+- **Theme and accent** reach the UI as one value (light or dark, Windows 10 or 11, accent colours, transparency on or off) instead of today's `body` attributes and CSS variables.
+- **Fonts and icons:** Segoe UI Variable on Windows 11 and Segoe UI on Windows 10, Segoe Fluent Icons or Segoe MDL2 Assets for icons, all through DirectWrite.
+- **Settings and intro** are ordinary GPUI windows with a custom title bar and GPUI's DWM Mica backdrop (`WindowBackgroundAppearance::MicaBackdrop`) on Windows 11 22H2 and later.
+- **Accessibility:** GPUI exposes its elements to UI Automation through AccessKit. In experiment 11 the accessibility tree listed the sliders and buttons and could set a slider; a real screen reader is still to be tried (check G5).
+
+Checks to run before the UI port depends on them:
+
+| # | Check | Pass when |
+|---|---|---|
+| G1 | Build GPUI with stable Rust and without `RUSTC_BOOTSTRAP` | The workspace builds it with the same static C runtime and release settings as the rest |
+| G2 | Settings controls: text box, dropdown, toggle, hotkey recorder, time picker, reorderable list | Each works with mouse, keyboard and a screen reader; decide between our own and a component library |
+| G3 | Right-to-left languages (Arabic, Hebrew, Persian, Kurdish) and complex scripts (Bengali, Hindi, Tamil, Thai) | Text shapes and reads in the right order, as it does in Chromium today. The React UI does not mirror its layout for these languages, so neither must the first Rust UI |
+| G4 | Windows 10 (1809 and 22H2), arm64, 125% to 200% scaling, mixed DPI | The panel draws, slides and takes input on each |
+| G5 | Narrator and NVDA on the panel and the settings window | Every control is reachable and named, and its value can be read and changed |
+| G6 | Graphics device lost (driver update or GPU reset) while hidden and while open | The window recovers without restarting the app |
+| G7 | The intro video | Decide between Media Foundation, an animated image (GPUI plays GIFs) or a still |
+
+**Fallback:** if the settings window takes much longer than the flyout, it alone can be shown in an ordinary WebView2 window for a release or two. That brings back the page bridge, the embedded page files and the WebView2 check in the installer for one window, all of which would be thrown away later, so it is an escape hatch and not the plan. Experiment 5 showed the React pages work in WebView2 (section 7.8). WinUI 3 from Rust is still not practical, and other native Rust toolkits (Slint, egui, iced) were not tried.
 
 ### 4.6 Workspace layout
 
@@ -246,16 +286,16 @@ crates/
   tt-studio-display/    replaces studio-display-control
   tt-mouse-hook/        replaces global-mouse-events
   tt-monitors/          port of Monitors.js (the worker's logic)
-  tt-shell/             windows, tray, WebView2 host, hotkeys, flyout
+  tt-shell/             windows, tray, helper window, hotkeys, the flyout's composition card
+  tt-ui/                GPUI views: panel, overlay, settings, intro
   tt-app/               the executable: wires everything together
   ttctl/                diagnostic command-line tool for the hardware crates
 bindings/
   ddcci-node/           napi-rs binding so Electron can load tt-ddcci (swap A)
 fixtures/               JSON fixtures generated from the JavaScript, and the generator
-ui/                     the React front-end, moved from src/
 ```
 
-The workspace's `Cargo.toml` is at the repository root. It excludes `experiments/`, whose prototypes keep their own lock files.
+The workspace's `Cargo.toml` is at the repository root. It excludes `experiments/`, whose prototypes keep their own lock files. The patched GPUI renderer goes in `vendor/gpui_renderer_d3d11` with its patch beside it. The React front-end stays in `src/` until phase 7 removes it.
 
 Pin one version of the `windows` crate for the whole workspace (`0.62` at the time of writing). The flyout depends on composition APIs that are reported to move in later versions (section 7.5).
 
@@ -369,7 +409,7 @@ A small command-line tool over these crates: list displays, read and write a VCP
 
 | Today | In Rust | Notes |
 |---|---|---|
-| `electron` app, windows, tray, menu | `tt-shell` on `windows` + `webview2-com` | Section 4.4 |
+| `electron` app, windows, tray, menu | `tt-shell` on `windows`, with `tt-ui` on GPUI | Sections 4.4 and 4.5 |
 | `globalShortcut` | `RegisterHotKey` | Needs a parser for the saved accelerator strings (`Super+Shift+Up`, `num0`, `Plus`, …) |
 | `powerMonitor` | `WM_POWERBROADCAST`, `WTSRegisterSessionNotification`, `GetLastInputInfo` | Suspend, resume, lock, unlock, idle time |
 | `screen` | `EnumDisplayMonitors`, `GetDpiForMonitor`, `MONITORINFO` | |
@@ -387,8 +427,8 @@ A small command-line tool over these crates: list displays, read and write a VCP
 | `ga4-mp` | One HTTPS POST | Same measurement ID and payload |
 | `fetch` (updates, geolocation) | `ureq` or `reqwest` with rustls | |
 | `dgram`, `net` | `tokio` UDP and named pipe | |
-| `stackblur-canvas` | Stays in the page, or `image` + a blur in the host | Only for the fake-Mica path; may go away (section 7) |
-| `react`, `react-beautiful-dnd`, `markdown-to-jsx` | Stay in `ui/` | |
+| `stackblur-canvas` | Dropped | Only for the fake-Mica path, which the composition material replaces (section 7.7) |
+| `react`, `react-beautiful-dnd`, `markdown-to-jsx` | `tt-ui` on GPUI: views, a reorderable list, a small formatted-text view | Section 4.5, check G2 |
 | PowerShell call to turn displays off | `SendNotifyMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2)` | No child process |
 | `notepad.exe` for the settings file | `ShellExecuteW` | |
 
@@ -407,7 +447,7 @@ Evidence tags used below:
 | **[T]** | Tested on this machine (build 26300.10075) |
 | **[I]** | Inference, not verified |
 
-**How far the evidence goes.** The recommendation came from documentation and other projects' code. Five experiments have since been run on this machine (results in 7.8). Experiment 1: the card slides and is clipped by the window, nothing is drawn on the taskbar or on the real display to the right, the material is live blur, and there is no flash. Experiment 3: the slide moves on every frame, with no skipped frames on the 240 Hz main display, and it keeps running while the app's main thread is busy. Experiment 4: a host backdrop plus one Color blend and a grey layer comes within 7 levels (of 255) of Quick Settings in dark mode and 1.7 in light mode, with the same faint grain. Experiment 5: the built React panel runs inside the card as a WebView2 visual, and mouse, wheel, keyboard, touch, cursor, focus, dismissal, the accessibility tree and scale changes all work. Experiment 6: 200 open-and-close cycles driven by real input ended in the right state every time. A real Explorer restart was also survived. Experiments 2 and 7 to 10 are still open.
+**How far the evidence goes.** The recommendation came from documentation and other projects' code. Five experiments have since been run on this machine (results in 7.8). Experiment 1: the card slides and is clipped by the window, nothing is drawn on the taskbar or on the real display to the right, the material is live blur, and there is no flash. Experiment 3: the slide moves on every frame, with no skipped frames on the 240 Hz main display, and it keeps running while the app's main thread is busy. Experiment 4: a host backdrop plus one Color blend and a grey layer comes within 7 levels (of 255) of Quick Settings in dark mode and 1.7 in light mode, with the same faint grain. Experiment 5: the built React panel runs inside the card as a WebView2 visual, and mouse, wheel, keyboard, touch, cursor, focus, dismissal, the accessibility tree and scale changes all work. Experiment 6: 200 open-and-close cycles driven by real input ended in the right state every time. A real Explorer restart was also survived. Experiment 11: a panel drawn by GPUI runs inside the same card, with slide, drag, wheel, keys, linked levels and the accessibility tree working; this is now the plan (section 4.5), and experiment 5 is kept as the record for the WebView2 fallback. Experiments 2 and 7 to 10 are still open.
 
 ### 7.1 Recommendation
 
@@ -418,7 +458,7 @@ Evidence tags used below:
 - Everything visible is a Windows.UI.Composition visual tree attached to the window:
   - the material, from `CreateHostBackdropBrush` (Acrylic) or `TryCreateBlurredWallpaperBackdropBrush` (Mica), plus tint and noise layers;
   - our own rounded-corner clip, border and shadow;
-  - the content: WebView2 in "visual hosting" mode, so the React panel is one visual in the same tree.
+  - the content: GPUI's drawing, handed to the tree as a swap chain, so the panel is one visual in the same tree (experiment 11). Experiment 5 did the same with WebView2 in "visual hosting" mode.
 - The slide is a composition animation on the card. The card starts beyond the window's edge and moves in.
 - The window's own bounds clip the card. Since the window never leaves one monitor's work area, no pixel can reach another display or the taskbar. This holds by construction, in any monitor layout, and it does not depend on timing.
 - The material is part of the card, so it slides with the content. DWM runs the animation off the UI thread [D], at the display's refresh rate, with no timers in the app.
@@ -469,7 +509,7 @@ An open-source project already builds a Windows 11 tray flyout this way from C#:
 
 **Window**
 
-- One host window, created at startup and reused.
+- One host window, created at startup and reused. GPUI creates it as a pop-up window that is hidden, cannot be moved or resized, and has a transparent background; the shell then sets the styles below on it (experiment 11).
 - Style `WS_POPUP`. Extended style `WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`.
 - No `WS_EX_NOACTIVATE` for the panel: it needs keyboard focus, and losing focus is how it is dismissed. The hotkey overlay uses a no-activate variant.
 - DWM attributes: corners `DWMWCP_DONOTROUND`, border colour none, system backdrop none, `DWMWA_USE_HOSTBACKDROPBRUSH` on (Windows 11 22000 and later), transitions disabled, cloaked while hidden.
@@ -493,32 +533,29 @@ root (scale = dpi / 96)
    ├─ shadow
    └─ clipped (rounded rectangle, radius 8)
       ├─ material (host backdrop or blurred wallpaper, then tint and noise; or a solid colour)
-      ├─ content (WebView2 visual)
+      ├─ content (GPUI's swap chain)
       └─ border (1 px stroke)
 ```
 
 The shadow must be cast by a plain sprite placed behind the card. Do not wrap the card in a `LayerVisual` to cast it: on this machine that turned the whole card solid black, backdrop and content included [T].
 
-**Hosting the page** (all tested in experiment 5 [T]; code in `experiments/flyout-exp5`)
+**Hosting GPUI's drawing** (tested in experiment 11 [T]; code in `experiments/flyout-gpui`)
 
-- Create the WebView2 with `CreateCoreWebView2CompositionController` on the flyout window and point `SetRootVisualTarget` at the content visual inside the card.
-- Set the controller's bounds to the card's resting rectangle in window coordinates, not to `(0, 0)`. Position the visual yourself; the bounds only tell WebView2 where it is, which the accessibility tree and popups use. With this, the accessibility tree reported the slider exactly where it was drawn.
-- Background colour fully transparent. Transparent page pixels then show the card material unchanged, opaque ones are exact, and part-transparent ones blend with the material.
-- Turn off WebView2's own scale detection and set the rasterization scale from the host on every DPI change. The page relayouts at once (`devicePixelRatio` and the CSS width follow).
-- Input the host forwards, mapped to the card's position:
-  - Mouse and wheel messages through `SendMouseInput`. Capture the mouse on button down and track mouse-leave.
-  - Touch and pen `WM_POINTER*` messages through `SendPointerInput`, filling the pointer info from `GetPointerTouchInfo`.
-  - Cursor: on `CursorChanged`, load the standard cursor from `SystemCursorId` and apply it at once if the pointer is over the flyout. `WM_SETCURSOR` alone leaves the old shape until the pointer moves.
-  - `WM_GETOBJECT` with `UiaRootObjectId`: return the controller's `AutomationProvider` through `UiaReturnRawElementProvider`.
-- Keyboard needs no forwarding. WebView2 creates a hidden child window (`Chrome_WidgetWin_0`) in the host's own process. A click in the card gives it focus while the flyout stays the active window.
-- Esc reaches the host through the controller's `AcceleratorKeyPressed` event, and the page sees it too.
-- Losing activation arrives as a normal `WM_ACTIVATE`, and the page gets its `blur` event, so dismiss-on-deactivate works as for any window.
+- Before the first window opens, the app gives the patched renderer a callback (`SWAP_CHAIN_HOST`). GPUI then creates no composition target of its own on the window and hands each new swap chain to the callback: once when the window opens, and again if the graphics device is lost.
+- The shell wraps the swap chain with `ICompositorInterop::CreateCompositionSurfaceForSwapChain` and puts it on the content visual through a surface brush, with no stretch and aligned to the top left.
+- GPUI draws the whole window, the size of the window. The panel view reports where its card is, and the shell sizes the card, clip, material and shadow to match. The content is a sibling of the card that slides with it, not a child of the clip, so GPUI's own rounding and clipping draw the panel's edge.
+- GPUI clips children to plain rectangles, so a part of the panel that touches the card's rounded corner, such as the bar at the bottom, needs rounded corners of its own.
+- Input needs no forwarding: GPUI's window receives mouse, wheel, keyboard and focus messages directly. Its hit testing must match where the card is drawn during and after the slide.
+- The accessibility tree comes from GPUI through AccessKit, at the positions GPUI laid out.
+- Esc and losing activation arrive at GPUI's window as usual. The view asks the shell to hide by posting to the helper window, so the hide runs after GPUI has finished with the event (section 4.3).
+
+Experiment 5 hosted the React panel the same way with a WebView2 composition controller: `SetRootVisualTarget` on the content visual, bounds set to the card's resting rectangle, the host's own rasterization scale, and mouse, pointer and cursor forwarding through `SendMouseInput` and `SendPointerInput`. That code stays in `experiments/flyout-exp5` for the fallback in section 4.5.
 
 **Show**
 
 1. The window is already cloaked. Position it without activating.
 2. Put the card fully beyond the clip edge.
-3. Wait for one commit and the page's first paint, then uncloak.
+3. Wait for one commit and GPUI's first frame, then uncloak.
 4. Take foreground. A tray click or a hotkey grants the right to: `SetForegroundWindow` succeeded in all 200 cycles of experiment 6 [T].
 5. Animate the offset over about 250 to 270 ms, with an optional 80 ms fade-in. Starting the animation only queues it: return to the message loop right after, before any other work. If the thread stays busy, the slide does not start until it is free (it waited the full 400 ms in experiment 3). Once started, the slide no longer needs the thread [T].
 
@@ -607,7 +644,7 @@ clipped.SetSize(card_size)?;
 clipped.SetClip(&compositor.CreateGeometricClipWithGeometry(&geom)?)?;
 clipped.Children()?.InsertAtTop(&material)?;
 clipped.Children()?.InsertAtTop(&tint)?;
-// content visual (WebView2 target) goes here, then the border ShapeVisual
+// then the border ShapeVisual; GPUI's content visual sits beside `clipped` (section 7.3)
 let card = compositor.CreateContainerVisual()?;
 card.SetSize(card_size)?;
 card.Children()?.InsertAtTop(&clipped)?;
@@ -657,35 +694,36 @@ let win = RECT { left: (card.left - m).max(work.left), top: (card.top - m).max(w
                  bottom: clip_y };       // bottom edge == taskbar edge
 ```
 
-WebView2 in the visual tree:
+GPUI's drawing in the visual tree:
 
 ```rust
-// TESTED in experiments/flyout-exp5 with webview2-com 0.39.1 and windows 0.62.2.
-let (tx, rx) = mpsc::channel();
-CreateCoreWebView2CompositionControllerCompletedHandler::wait_for_async_operation(
-    Box::new(move |h| env3.CreateCoreWebView2CompositionController(hwnd, &h).map_err(webview2_com::Error::WindowsError)),
-    Box::new(move |hr, cc| { hr?; let _ = tx.send(cc.unwrap()); Ok(()) }),
-)?;
-let comp: ICoreWebView2CompositionController = rx.recv()?;
-let ctrl3: ICoreWebView2Controller3 = comp.cast()?;
-ctrl3.SetShouldDetectMonitorScaleChanges(false)?;           // the host owns the scale
-ctrl3.SetBoundsMode(COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS)?;
-ctrl3.SetRasterizationScale(dpi as f64 / 96.0)?;
-comp.cast::<ICoreWebView2Controller2>()?
-    .SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 0, R: 0, G: 0, B: 0 })?;   // alpha must be 0 or 255 [D]
-comp.cast::<ICoreWebView2Controller>()?.SetBounds(card_rect_in_window)?;      // where the card rests
-comp.SetRootVisualTarget(&content_visual.cast::<IUnknown>()?)?;              // ContainerVisual inside the card
+// TESTED in experiments/flyout-gpui with gpui 0.3.0 (renderer patched) and windows 0.62.2.
+// Before gpui_platform::application().run(...):
+let _ = gpui_renderer_d3d11::SWAP_CHAIN_HOST.set(host_swap_chain);
 
-// In the window procedure (mouse; WM_POINTER* goes to SendPointerInput the same way):
-let pt = POINT { x: client.x - card.x, y: client.y - card.y };
-comp.SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND(msg as i32),
-    COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS(loword(wparam) as i32),
-    if is_wheel { hiword(wparam) as i16 as i32 as u32 } else { 0 }, pt)?;
+fn host_swap_chain(hwnd: HWND, swap_chain: &IDXGISwapChain1) {
+    // Called on the UI thread when the window opens, and again after a lost device.
+    let surface = unsafe { compositor.cast::<ICompositorInterop>()?.CreateCompositionSurfaceForSwapChain(swap_chain)? };
+    let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;
+    brush.SetStretch(CompositionStretch::None)?;
+    brush.SetHorizontalAlignmentRatio(0.0)?;
+    brush.SetVerticalAlignmentRatio(0.0)?;
+    content.SetBrush(&brush)?;                 // SpriteVisual beside the card, slides with it
+}
+
+// The window itself:
+let options = WindowOptions {
+    titlebar: None, focus: false, show: false, kind: WindowKind::PopUp,
+    is_movable: false, is_resizable: false, is_minimizable: false,
+    window_background: WindowBackgroundAppearance::Transparent,
+    ..Default::default()
+};
 ```
 
 ### 7.5 What this costs
 
-- **WebView2 visual hosting means forwarding input ourselves.** In this mode the host passes mouse, wheel, touch, pen and cursor changes to WebView2 [D]. Experiment 5 showed this is about 150 lines and works, including focus and the accessibility tree [T]. IME is still untested. `wry` and Tauri do not support this mode yet (an open pull request [S]), which is another reason the shell uses `webview2-com` directly.
+- **GPUI needs a small renderer patch.** Without it GPUI puts its drawing straight on the window, where the card's material and clip cannot reach it. The patch is about 60 lines (section 4.5) and must be carried across GPUI upgrades until something like it is upstream.
+- **The panel's look is ours too.** GPUI draws no Windows controls, so the sliders, buttons and text follow the Windows 11 and Windows 10 styles by hand. Experiment 11 drew the Windows 11 panel; Windows 10 is still to do.
 - **The material recipe is ours.** Experiment 4 matched the colour and the grain by measurement in both themes.
 - **The `windows` crate version matters.** The research found the composition APIs under `windows` 0.62, and reports that the crate's development branch moves them into separate crates that lack the backdrop brushes [S]. Pin `windows = "0.62"` for the whole workspace and check before upgrading.
 - **Auto-hide taskbars stay awkward.** Keeping an auto-hide taskbar revealed while the flyout is open relies on an undocumented message [S]. Without it the taskbar may slide away once the flyout takes focus.
@@ -694,17 +732,19 @@ comp.SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND(msg as i32),
 
 If the experiments show a step is not good enough, drop to the next. Every step keeps the flyout on one display.
 
-1. Composition material, WebView2 as a visual, the whole card slides. (Recommended.)
-2. DWM Acrylic backdrop on a still window, WebView2 in normal mode, content slides with CSS. (Runner-up.) Experiment 4 found this backdrop looks clearly different from Quick Settings: much lighter and more see-through (mid-grey 100 where Quick Settings is 45; bright red where it is dark red), and the app cannot change its recipe.
-3. Today's behaviour unchanged: transparent still window, CSS slide, fake Mica image in the page. It needs nothing new from the page and is the safe baseline for a first Rust release if experiments are still open.
+1. Composition material, GPUI's drawing as a visual, the whole card slides. (Recommended; experiment 11.)
+2. DWM Acrylic backdrop (`DWMSBT_TRANSIENTWINDOW`, set by the shell) on a still window, GPUI drawing straight on the window with no renderer patch, the content slides inside the window. (Runner-up.) Experiment 4 found this backdrop looks clearly different from Quick Settings: much lighter and more see-through (mid-grey 100 where Quick Settings is 45; bright red where it is dark red), and the app cannot change its recipe.
+3. A still window with a solid background, the content sliding inside it. Needs nothing from DWM or composition, and is the safe baseline if the material misbehaves somewhere (remote desktop, a broken driver).
+
+Earlier drafts had today's behaviour (a transparent still window with a CSS slide and a fake Mica image) as step 3. That needs the React UI in WebView2, so it is no longer on the ladder.
 
 ### 7.7 Changes to the rest of this plan if step 1 holds
 
 - `tt-displayconfig` no longer needs the refresh-rate lookup. Composition paces the animation (confirmed in experiment 3).
 - `tt-acrylic` is used only on Windows 10.
 - The fake-Mica pipeline (`checkMicaWallpaper`, `mica-wallpaper-*` channels, `stackblur-canvas`) is removed for the flyout. The settings window uses the normal DWM Mica backdrop, which works well for an ordinary window.
-- The panel's CSS show and hide transitions are removed. The page only reports its height.
-- The panel stops painting its own background. Today it draws a dark fill (and the fake Mica image) because the window behind it is plain; inside the card that fill hides the real material. Experiment 5 showed the panel otherwise renders unchanged in the card.
+- The GPUI panel has no show and hide transitions of its own. It only reports where its card is (experiment 11 does this).
+- The GPUI panel paints no background of its own, so the card's material shows through. Today's React panel draws a dark fill (and the fake Mica image) because the window behind it is plain; experiment 5 showed that fill hides the material in the card.
 - The `useNativeAnimation` setting has no meaning and is ignored.
 
 ### 7.8 Experiments, in priority order
@@ -723,8 +763,9 @@ Run these with the displays awake. With both physical monitors on, this machine 
 | 8 | Runner-up baseline: does the `WM_NCACTIVATE` trick keep a DWM backdrop live when inactive; does a region or layering break it. | Decides whether step 2 of the ladder is viable. |
 | 9 | Windows 10 (1809, 21H2, 22H2): composition host with solid material; host backdrop through the undocumented accent state; whole-window acrylic. | Stable, no lag while open, correct fallbacks. |
 | 10 | Odd environments: remote desktop, HDR, battery saver, virtual display drivers. | Material degrades to the solid colour without corruption. |
+| 11 | GPUI in place of WebView2: the panel drawn by GPUI inside the card; slide, drag, wheel, keys, linked levels, show and hide cycles, idle cost, accessibility tree. | The panel is usable and starts and runs lighter than WebView2. Decides the UI framework (section 4.5). |
 
-Experiments 1 to 5 decide between steps 1 and 2 of the ladder. They need no other part of the rewrite and should run during phases 1 and 2.
+Experiments 1 to 5 decide between steps 1 and 2 of the ladder. They need no other part of the rewrite and should run during phases 1 and 2. Experiment 11 replaced WebView2 with GPUI in step 1; experiments 2 and 7 to 10 now run against the GPUI panel.
 
 **Experiment 1 result: passed, including against a real second display (2026-11-25).**
 
@@ -877,7 +918,7 @@ A second run of 48 cycles (6 per scenario) stopped the taskbar's Explorer proces
 
 Not covered:
 
-- **The real panel in WebView2.** Experiment 5 showed clicks in the page keep the flyout active and clicking away delivers the deactivation, so the same results are expected; phase 5 re-runs this against the real panel.
+- **The real panel.** Experiment 5 (WebView2) and experiment 11 (GPUI) both showed clicks in the panel keep the flyout active and clicking away delivers the deactivation, so the same results are expected; phase 5 re-runs this against the real GPUI panel.
 - Clicking the desktop or the taskbar's empty space to dismiss. Section 10 keeps the mouse hook for cases where activation loss is not reported.
 
 To re-run (about 4 minutes; it moves the pointer and clicks the tray area):
@@ -890,7 +931,7 @@ Add `--restart-explorer` to stop the taskbar's Explorer once halfway through. Th
 
 The test icon must be shown on the taskbar, not in the hidden-icons overflow; the test stops with a message if it is not.
 
-**Experiment 5 result (2026-11-25): passed, except IME, which needs a person.**
+**Experiment 5 result (2026-11-25): passed, except IME, which needs a person.** This is the WebView2 route, which the plan no longer takes (section 4.5). The results stay as the record for the settings-window fallback.
 
 The test is in `experiments/flyout-exp5`. It loads the app's built panel (`build/index.html`, unchanged) into a WebView2 hosted as a visual inside the experiment 1 card. A small script, `panel-shim.js`, stands in for `panel-preload.js`: it carries the panel's `ipc` messages over `chrome.webview.postMessage` and answers with two test displays. That script is a first draft of the bridge in section 4.5. The test drives the panel with real Windows input (it moves the pointer, clicks, types and injects touch) and checks the result inside the page and in the messages the panel sends to the host. Same three-display layout as above, card entering from the right.
 
@@ -932,6 +973,36 @@ cd experiments\flyout-exp5; cargo run -- right shots
 
 Use `inset` instead of `right` when there is no display to the right. It needs `build/` from the Parcel build.
 
+**Experiment 11 result (2026-12-24): passed. GPUI is now the plan (section 4.5).**
+
+The test is in `experiments/flyout-gpui`. It draws a copy of the panel with GPUI 0.3.0 inside the card from experiments 1 and 4, with made-up displays, so no monitor is touched. It has a tray icon and a hotkey on a helper window, as section 4.4 describes. The scripted run sends messages to its own window only: it never moves the pointer, types or takes focus. One PC, main display at 239 Hz, HDR on, 100% scaling.
+
+| Check | Result |
+|---|---|
+| Ready to show | about 0.2 s (0.47 s on the first run); WebView2 took 5.5 s in experiment 5 |
+| Private memory | 61 MB in one process; WebView2 used 96 MB in six processes, plus the host |
+| Slide | Passed: the card moves on every frame and the text is in place at rest |
+| Drag on a slider, also off the end of the slider | Passed |
+| Mouse wheel, arrow keys and Home | Passed |
+| Linked levels | Passed: one slider moves both displays |
+| Show and hide | 15 cycles, none stuck |
+| Idle, open and hidden | No redraws |
+| Accessibility tree | Lists the sliders and buttons, and can set a slider |
+
+Notes:
+
+- **The renderer patch.** GPUI 0.3.0 puts its swap chain straight on the window. `gpui.patch` adds a hook that hands it to the app instead (section 7.3).
+- **The newer compiler.** GPUI 0.3.0 needs Rust 1.100; the experiment makes 1.98.1 accept it with `RUSTC_BOOTSTRAP` (check G1 in section 4.5).
+- **Rounded corners.** GPUI clips children to rectangles, so the bar at the bottom of the panel needs rounded corners of its own.
+
+Not tested: Windows 10, other scaling, a real screen reader, touch, typing a level into the number, and losing the graphics device. Section 4.5 lists these as checks G4 to G6.
+
+To re-run (the scripted run writes captures and `RESULT` lines):
+
+```powershell
+cd experiments\flyout-gpui; cargo run --release -- --test shots
+```
+
 ### 7.9 Open questions from the research
 
 - Whether a raw host-backdrop brush is tied to window activation. Answered for build 26300: it is not [T]. Still to check on Windows 11 22H2 and 24H2.
@@ -943,8 +1014,8 @@ Use `inset` instead of `right` when there is no display to the right. It needs `
 - Whether composition animations run at the native rate of a non-primary monitor with mixed refresh rates. Answered for this machine: Windows composes every display at the fastest display's rate (240 Hz here), so a 60 Hz display gets a fresh position on each of its refreshes [T].
 - Material behaviour under HDR and remote desktop.
 - When `DWMWA_BORDER_MARGINS` ships. If it does, a DWM-native clipped reveal may become possible and is worth re-testing.
-- Why WebView2's environment creation takes exactly 5 seconds on this machine (experiment 5).
-- Whether IME composition and the candidate window work in visual hosting mode, and appear next to the text box. The controller bounds are set to the card's position for this, but it needs a person with an IME to check.
+- Why WebView2's environment creation takes exactly 5 seconds on this machine (experiment 5). Matters only for the settings-window fallback now.
+- Whether IME composition and the candidate window work in visual hosting mode, and appear next to the text box. No longer needed for the flyout; for GPUI, IME is part of check G2. The controller bounds are set to the card's position for this, but it needs a person with an IME to check.
 
 ### 7.10 Main sources
 
@@ -963,6 +1034,8 @@ Use `inset` instead of `right` when there is no display to the right. It needs `
 - wry visual-hosting pull request: https://github.com/tauri-apps/wry/pull/1762
 - `webview2-com` composition controller: https://docs.rs/webview2-com/latest/webview2_com/Microsoft/Web/WebView2/Win32/struct.ICoreWebView2CompositionController.html
 - Window bands: https://blog.adeltax.com/window-z-order-in-windows-10/
+- GPUI on crates.io: https://crates.io/crates/gpui
+- GPUI source, in the Zed repository: https://github.com/zed-industries/zed/tree/main/crates/gpui
 
 ---
 
@@ -985,7 +1058,7 @@ Each phase ends with something that runs and a check that says it is done. Phase
 3. Write a script that runs each of these over a table of inputs and saves the results as JSON fixtures in `fixtures/`. These are the reference the Rust code is tested against.
 4. Collect real data for fixtures: saved diagnostics reports, capabilities strings from GitHub issues, settings files from each era (before 1.15, before 1.16, 1.17, 1.18).
 5. Record worker traffic: add an opt-in switch that logs every message between the main process and `Monitors.js` to a file. A few recorded sessions (startup, hot-plug, sleep and wake) become replay tests in phase 3.
-6. Write the feature checklist from section 2 as a table with one row per behaviour. Every later phase ticks rows off.
+6. Write the feature checklist from section 2 as a table with one row per behaviour. Every later phase ticks rows off. Since the UI is redrawn in GPUI rather than reused (section 4.5), the checklist also lists each visible behaviour of the panel, overlay, settings and intro windows: states, animations, keyboard use, wording, and what each control sends. It is needed before the UI port starts.
 
 Done when: fixtures exist and CI runs the existing test.
 
@@ -1032,7 +1105,7 @@ Found while porting:
 
 Not checked yet: `cargo deny` (not installed here) and the arm64 build (target not installed here); CI does both.
 
-**In parallel with phases 1 and 2: the flyout experiments.** Run experiments 1 to 5 from section 7.8 as a standalone prototype. They need nothing else from the rewrite, and their result decides how WebView2 is hosted in phase 5. Settle which step of the fallback ladder (section 7.6) is the target before phase 5 starts.
+**In parallel with phases 1 and 2: the flyout experiments.** Run experiments 1 to 5 from section 7.8 as a standalone prototype. They need nothing else from the rewrite, and their result decides which step of the fallback ladder (section 7.6) is the target. Done; experiment 11 later moved the panel from WebView2 to GPUI (section 4.5).
 
 ### Phase 2: Hardware crates (swap A)
 
@@ -1132,7 +1205,7 @@ At this point the app is usable from the command line and the pipe with no UI.
 
 Done when: every rule in section 10 has a passing test, and the headless app survives a scripted soak of sleep, wake, hot-plug and lock cycles.
 
-**Status (2026-11-25): steps 1 to 9 written; every section 10 rule outside the windows has a test; the scripted soak passes. Not run with real power events yet: those reach the host through phase 5's message window.**
+**Status (2026-11-25): steps 1 to 9 written; every section 10 rule outside the windows has a test; the scripted soak passes. Not run with real power events yet: those reach the host through phase 5's helper window.**
 
 | Crate | What it has |
 |---|---|
@@ -1160,17 +1233,37 @@ Not done: the Windows services automation needs beyond idle time and the time zo
 
 ### Phase 5: Shell and UI (swap C)
 
-1. Message-only window for notifications: display change, power settings, session changes, raw input, taskbar-created.
+With the UI in GPUI (section 4.5) this is the largest phase: the UI is rewritten, not hosted. It is split so the parts that do not depend on the UI can start now, and so the flyout, the part users see most, comes first.
+
+**5a. The shell, without windows.** None of this depends on GPUI, so it can start straight after phase 4, alongside the phase 2 step 4 crates (`tt-active-window`, `tt-ambient-sensor`, `tt-mouse-hook`, `tt-studio-display`), which the host needs for the automation that reports unavailable today.
+
+1. Helper window for notifications: display change, power settings, session changes, raw input, taskbar-created. Until GPUI is in the workspace it runs its own message loop; afterwards it moves onto GPUI's UI thread (section 4.4).
 2. Tray icon: the three icon sets in light and dark, tooltip with percentage, left click, the menu, re-creation when Explorer restarts, the icon rectangle for scroll detection.
-3. Hotkeys: accelerator parser, `RegisterHotKey`, all action types, the 100 ms throttle; brightness keys with the 400 ms delay, 120 ms repeat and 10 s cap; recording mode for the settings window.
-4. WebView2 host: environment under the config directory, lazy creation, embedded page files, the message bridge, theme and accent pushed as today's `body` attributes and CSS variables.
-5. Front-end changes in `ui/`: replace the preload files with the bridge script, remove `require` from components, bundle `suncalc` and `volume-utils`, move the build to Vite.
-6. The flyout and overlay, following section 7.3 at the ladder step chosen from the experiments. Then run experiments 6 to 10 against the real panel.
-7. Settings window: frameless with the custom title bar (drag regions through WebView2's non-client region support), Mica, min and max sizes, external links opened in the browser.
-8. Intro window with the video.
-9. Theme and accent: registry reads, change notifications, the 2 s debounce.
-10. Start with Windows: Run key for installed and portable, startup task for the Store build. Keep the Run value name `electron.app.Twinkle Tray`, so the on/off choice a user made in Task Manager carries over.
-11. Updates, diagnostics report, usage ping, console and logging switches.
+3. Hotkeys: accelerator parser, `RegisterHotKey`, all action types, the 100 ms throttle; brightness keys with the 400 ms delay, 120 ms repeat and 10 s cap.
+4. Theme and accent: registry reads, change notifications, the 2 s debounce. The result is one value for the UI (section 4.5).
+5. Start with Windows: Run key for installed and portable, startup task for the Store build. Keep the Run value name `electron.app.Twinkle Tray`, so the on/off choice a user made in Task Manager carries over.
+6. Updates, diagnostics report, usage ping, console and logging switches.
+
+Done when: the host from phase 4 runs with real power, session and display events, the tray and hotkeys, and no windows, on Windows 10 and 11.
+
+**5b. GPUI checks.** Run checks G1 to G7 from section 4.5. G1 (stable Rust, no `RUSTC_BOOTSTRAP`) gates GPUI entering the workspace. G2 and G3 must pass before the settings window starts; G4 and G5 before the flyout ships. Bring the patched renderer into `vendor/` and `tt-ui` into the workspace once G1 passes.
+
+**5c. The flyout and overlay in GPUI.**
+
+1. Port the panel in `tt-ui`, starting from `experiments/flyout-gpui`: sliders per display, link toggle, turn-off and settings buttons, feature sliders (contrast, volume, power, input, custom VCP), the SDR slider, the update banner, Windows 10 and 11 styles, light and dark, the accent colour, translations.
+2. Wire it to the host through the UI messages (section 13.4), replacing the made-up displays.
+3. The flyout and overlay window, following section 7.3 at the ladder step chosen from the experiments. Then run experiments 2 and 6 to 10 against the real panel.
+4. A screenshot comparison against the React panel in each theme and style, using the captures the experiment already writes.
+
+Done when: the flyout and overlay rows of the feature checklist are ticked.
+
+**5d. The settings and intro windows in GPUI.**
+
+1. The controls chosen in check G2.
+2. Settings window: frameless with the custom title bar, Mica, min and max sizes, external links opened in the browser. Port page by page: General, Monitors, Features, Time, Hotkeys and profiles (with recording mode for hotkeys), Light sensor, Updates, and the hidden Debug page.
+3. Intro window, with the video as decided in check G7.
+
+If the settings window falls far behind the flyout, section 4.5 describes a WebView2 fallback for that window alone.
 
 Done when: every row of the feature checklist is ticked on Windows 10 and Windows 11, x64 and arm64.
 
@@ -1180,7 +1273,7 @@ Done when: every row of the feature checklist is ticked on Windows 10 and Window
 2. **Upgrade from the Electron build.** The current updater downloads the first asset of a GitHub release and runs it, and the current uninstaller deletes app data. The new installer must remove the Electron files and uninstall entry without running that data-deleting step. Test this from at least three older versions.
 3. Portable zip with settings in a `config` folder beside the executable.
 4. MSIX for the Store: manifest with full trust, the startup task, the `Twinkle-Tray.exe` alias, same identity name and publisher; built with `makeappx` in CI for x64 and arm64.
-5. WebView2 check: bootstrapper in the installer, a clear message with a link in portable.
+5. No WebView2 check is needed: the UI does not use it. (If the settings-window fallback in section 4.5 is used, add the Evergreen bootstrapper and a message with a link in portable.)
 6. Code signing for the installer and executable. An unsigned Rust build will meet SmartScreen with no reputation.
 7. Check the winget, Chocolatey and Scoop manifests still install the new build.
 
@@ -1192,11 +1285,11 @@ Done when: a clean install, an upgrade from Electron and an uninstall all work f
 2. Keep both builds reading and writing the same settings format until the Rust build is the default, so a user can go back.
 3. Compare usage-ping counts and issue reports between the two for one or two beta rounds.
 4. Promote to `master`. Keep the last Electron release available for one cycle.
-5. Remove `src/electron.js`, `src/Monitors.js`, the C++ modules, the napi binding and the Electron build.
+5. Remove `src/electron.js`, `src/Monitors.js`, the React UI and its build, the C++ modules, the napi binding and the Electron build. Keep `src/localization`, which the Rust app reads.
 
-### Phase 8 (optional): UI in Rust (swap D)
+### Phase 8: removed
 
-Port the flyout first, then intro, then settings, to a Rust front-end in WebAssembly reusing the SCSS. See section 4.5.
+Earlier drafts had an optional phase 8 that moved the UI to Rust after the first Rust release. With the UI in GPUI from the start (section 4.5), that work is in phase 5.
 
 ---
 
@@ -1226,14 +1319,14 @@ These are not in the current app, or are there only informally. Each is cheap ne
 
 ### Operations
 
-11. **Threading rules written down and enforced**: WebView2 and windows on the UI thread; WMI and WinRT calls on background threads with the right COM apartment; the mouse hook alone on its thread; state only on the core thread.
+11. **Threading rules written down and enforced**: GPUI, the helper window and all windows on the UI thread; WMI and WinRT calls on background threads with the right COM apartment; the mouse hook alone on its thread; state only on the core thread.
 12. **A handle and memory soak test** in CI or before release: run refresh cycles for an hour against the fake backend and against one real monitor, and check handle and memory counts stay flat.
 13. **A manual release checklist** for what cannot be automated: sleep and wake, lid close, dock and undock, remote desktop, fast user switching, lock screen, Explorer restart, taskbar on each edge, auto-hide, mixed DPI, HDR on and off.
 14. **Log format and retention kept** (session files, three kept, 50 MB cap, same tags) so existing support habits still work.
 
 ### Security
 
-15. **The page loses Node access.** It can only send the listed messages.
+15. **No page with Node access.** The UI is Rust in the same process, so there is no web page to lock down. Should the settings-window fallback in section 4.5 be used, that page gets no Node access and can only send the listed messages.
 16. **Restrict the named pipe to the current user.** It is always on and has no key today.
 17. **Stop logging the UDP key.**
 18. **Verify updates before running them**: check the Authenticode signature of the downloaded installer matches the running app's publisher. Today only the file size is checked.
@@ -1389,19 +1482,20 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | DDC/CI behaves differently in the port | Monitors and drivers are fragile, and matching handles to devices has no documented rule | Literal port, comparison scripts, the napi beta in phase 2 |
 | Monitor identifiers change format | Every per-display setting is keyed by them | Byte-for-byte comparison in phase 2 |
 | The upgrade from Electron loses settings | The old uninstaller deletes app data | Phase 6 step 2, tested from several old versions |
-| The flyout does not look or move right | It is the face of the app; experiments 1, 3, 4 and 5 passed | A person's side-by-side look before phase 5; the fallback ladder in 7.6, whose last step is today's behaviour |
-| WebView2 visual hosting has input, focus or accessibility gaps | The recommended flyout needs it | Experiment 5 found none except IME, which is untested; fall back to normal WebView2 hosting (ladder step 2) if IME fails |
+| The flyout does not look or move right | It is the face of the app; experiments 1, 3, 4, 5 and 11 passed | A person's side-by-side look before phase 5c; the screenshot comparison against the React panel; the fallback ladder in 7.6, whose last step is a solid background |
+| The rewritten UI misses behaviour the React UI had | Nothing from the React UI is reused | The feature checklist (phase 0 step 6) before the port; the React UI as the reference while porting; screenshot comparisons |
+| GPUI changes or stalls | It is before 1.0, and the whole UI depends on it | Pin the exact version; keep the renderer patch small and offer it upstream; keep app logic out of `tt-ui` so another renderer stays possible |
+| GPUI needs a newer compiler than stable Rust | Release builds cannot use `RUSTC_BOOTSTRAP` | Check G1 gates GPUI entering the workspace; 5a needs no GPUI and can go first |
+| GPUI gaps on Windows: right-to-left text, screen readers, Windows 10, arm64, a lost graphics device | Users in those groups lose the UI or parts of it | Checks G3 to G6 before the flyout ships |
 | The `windows` crate moves the composition APIs | The flyout is built on them | Pin the version; check before upgrading |
-| WebView2 missing or broken on some Windows 10 machines | The app would have no UI | Installer bootstrapper, a plain message box fallback, tray menu still works without it |
-| WebView2 cold start is slower than the current flyout | The flyout should open at once. Starting WebView2 took 5.2 s on this machine | Create the flyout's WebView2 at startup and keep it warm by default; make dropping it an option; find the cause of the 5 s (7.9) |
 | Timing logic changes subtly | Much of the stability logic is timing | Core tests with controlled time, replay tests |
 | Studio Display and Yoctopuce cannot be tested without hardware | Small user groups, easy to break | Ask for beta testers with the hardware; keep `disableAppleStudio` |
 | arm64 | Fewer testers | Build in CI from phase 1; test on a real device before release |
-| Scope | 9,000 lines of JS logic plus 4,300 of C++ | The four swaps ship separately; phases 1 to 3 give value even if the shell is never replaced |
+| Scope | 9,000 lines of JS logic plus 4,300 of C++, and now 5,000 of UI | The three swaps ship separately; phases 1 to 3 give value even if the shell is never replaced; phase 5 is split so the flyout comes before the settings window |
 
 Open questions:
 
-1. Is an all-Rust UI (swap D) a goal, or is "no Electron, React UI in WebView2" enough? It changes nothing before phase 8.
+1. Answered 2026-12-24: the UI is all Rust, drawn with GPUI (section 4.5).
 2. Is code signing available? It affects phase 6 and the update check in section 9.
 3. Should the first Rust release keep exact settings compatibility both ways (so users can go back), or only forwards? The plan assumes both ways until the Rust build is the default.
 4. Are the pipe and UDP protocols used by third parties in ways beyond the documented commands? If so they need the same care as the command line.
@@ -1470,7 +1564,7 @@ In Rust, give `getVCP` a request id like the others, and keep the old reply name
 
 ### 13.4 UI channels
 
-The page-to-host and host-to-page channel names stay as they are so the React code changes as little as possible. The full list is in `src/electron.js` (`ipcMain.on` calls) and the three preload files: 44 page-to-host channels and about 25 host-to-page events. `tt-protocol` defines one enum variant per channel.
+The full list is in `src/electron.js` (`ipcMain.on` calls) and the three preload files: 44 page-to-host channels and about 25 host-to-page events. `tt-protocol` defines one enum variant per channel, and `tt-host` sends and receives them (phase 4). With the UI in GPUI (section 4.5) these are no longer something outside code depends on: they stay as the boundary between `tt-host` and `tt-ui` to start with, and can become typed messages one at a time.
 
 ### 13.5 Outside services
 

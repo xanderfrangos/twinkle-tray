@@ -34,7 +34,7 @@ pub use material::Material;
 pub use screen::Monitor;
 #[cfg(windows)]
 pub use window::Flyout;
-pub use window::borderless;
+pub use window::{borderless, dark_frame};
 
 /// How the flyout looks.
 #[cfg(windows)]

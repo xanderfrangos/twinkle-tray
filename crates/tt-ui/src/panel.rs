@@ -11,13 +11,14 @@ use std::time::{Duration, Instant};
 use accesskit::ActionData;
 use gpui::prelude::*;
 use gpui::{
-    AccessibleAction, Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, BoxShadow,
-    CursorStyle, Div, FocusHandle, FontWeight, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Role, ScrollDelta, ScrollEvent, SharedString, Stateful,
-    Task, Toggled, Window, canvas, div, ease_in_out, point, px, relative, rgb, rgba,
+    AccessibleAction, Anchor, AnyElement, App, Bounds, CursorStyle, Div, FocusHandle, FontWeight,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Role,
+    ScrollDelta, ScrollEvent, SharedString, Stateful, Task, Toggled, Window, canvas, div, px,
+    relative, rgb, rgba,
 };
 use serde_json::Value;
 
+use crate::fluent::{self, SliderColors};
 use crate::model::{
     Block, DisplayMode, FeatureRow, Icon, Message, NameRow, PanelModel, SliderId, SliderView,
     UpdateBar, glyph,
@@ -112,8 +113,8 @@ impl SliderStyle {
     /// input's does.
     fn inset(self) -> f32 {
         match self {
-            SliderStyle::Win11 | SliderStyle::Win11Overlay => 5.0,
-            SliderStyle::Win10 => 4.0,
+            SliderStyle::Win11 | SliderStyle::Win11Overlay => fluent::WIN11_INSET,
+            SliderStyle::Win10 => fluent::WIN10_INSET,
             SliderStyle::Win10Overlay => 5.5,
         }
     }
@@ -554,119 +555,31 @@ impl Panel {
 
         let fill = palette.fill;
         let track = palette.track;
+        let colors = SliderColors {
+            track,
+            fill,
+            thumb: match (style, hot, palette.thumb_hover) {
+                (SliderStyle::Win10, true, Some(hover)) => hover,
+                _ => palette.thumb,
+            },
+            ring: palette.thumb_ring,
+            edge: palette.thumb_edge,
+        };
         let bar = match style {
-            SliderStyle::Win11 | SliderStyle::Win11Overlay => {
-                let bar = bar
-                    .h(px(18.0))
-                    .flex_1()
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(7.0))
-                            .left_0()
-                            .w_full()
-                            .h(px(4.0))
-                            .rounded_full()
-                            .bg(track),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(7.0))
-                            .left_0()
-                            .w(relative(level))
-                            .h(px(4.0))
-                            .rounded_full()
-                            .bg(fill),
-                    );
-                if style == SliderStyle::Win11Overlay {
-                    bar
-                } else {
-                    // K14: the dot grows from 10 to 13 px and the ring thins
-                    let (from, to) = if hot { (10.0, 13.0) } else { (13.0, 10.0) };
-                    let ring = palette.thumb_ring;
-                    let thumb = palette.thumb;
-                    bar.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right(px(10.0))
-                            .h_full()
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left(relative(level))
-                                    .ml(px(-4.0))
-                                    .size(px(18.0))
-                                    .rounded_full()
-                                    .bg(ring)
-                                    .shadow(vec![BoxShadow {
-                                        color: gpui::black().opacity(0.6),
-                                        offset: point(px(0.0), px(0.5)),
-                                        blur_radius: px(3.0),
-                                        spread_radius: px(0.0),
-                                        inset: false,
-                                    }])
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(
-                                        div().rounded_full().bg(thumb).with_animation(
-                                            SharedString::from(format!("thumb-{id:?}-{hot}")),
-                                            Animation::new(Duration::from_millis(150))
-                                                .with_easing(ease_in_out),
-                                            move |dot, t| dot.size(px(from + (to - from) * t)),
-                                        ),
-                                    ),
-                            ),
-                    )
-                }
-            }
-            SliderStyle::Win10 => {
-                let thumb = match (hot, palette.thumb_hover) {
-                    (true, Some(hover)) => hover,
-                    _ => palette.thumb,
-                };
-                bar.h(px(24.0))
-                    .flex_1()
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(11.0))
-                            .left_0()
-                            .w_full()
-                            .h(px(2.0))
-                            .bg(track),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(11.0))
-                            .left_0()
-                            .w(relative(level))
-                            .h(px(2.0))
-                            .bg(fill),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right(px(8.0))
-                            .h_full()
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left(relative(level))
-                                    .top_0()
-                                    .w(px(8.0))
-                                    .h(px(24.0))
-                                    .rounded(px(20.0))
-                                    .bg(thumb),
-                            ),
-                    )
-            }
+            SliderStyle::Win11 | SliderStyle::Win11Overlay => bar
+                .h(px(fluent::WIN11_BAR_HEIGHT))
+                .flex_1()
+                .children(fluent::win11_bar(
+                    level,
+                    hot,
+                    format!("thumb-{id:?}-{hot}"),
+                    colors,
+                    style == SliderStyle::Win11,
+                )),
+            SliderStyle::Win10 => bar
+                .h(px(fluent::WIN10_BAR_HEIGHT))
+                .flex_1()
+                .children(fluent::win10_bar(level, colors)),
             SliderStyle::Win10Overlay => bar
                 .w(px(11.0))
                 .h(px(80.0))

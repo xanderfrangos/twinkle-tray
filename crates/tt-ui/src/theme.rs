@@ -280,6 +280,7 @@ impl Theme {
                 Some(text)
             },
             thumb_ring: rgb(if dark { 0x414141 } else { 0xffffff }),
+            thumb_edge: thumb_edge(dark),
             border: match (self.windows11, overlay, dark) {
                 (true, _, true) => Some(rgba(0xc5c5c528)),
                 (true, _, false) => Some(rgba(0x41414144)),
@@ -323,6 +324,13 @@ impl Theme {
     }
 }
 
+/// The 1 px edge of the Windows 11 slider thumb's ring: Windows 11's
+/// `ControlStrokeColorDefault`, a little stronger in the light theme, where a
+/// white ring would otherwise vanish into a light background.
+pub fn thumb_edge(dark: bool) -> Rgba {
+    rgba(if dark { 0xffffff12 } else { 0x0000001c })
+}
+
 /// The colours of one style, theme and display mode.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
@@ -342,6 +350,8 @@ pub struct Palette {
     pub thumb_hover: Option<Rgba>,
     /// The ring around the Windows 11 thumb.
     pub thumb_ring: Rgba,
+    /// The ring's 1 px edge.
+    pub thumb_edge: Rgba,
     /// The card's edge, drawn by the view over the content.
     pub border: Option<Rgba>,
     /// The Windows 11 bottom bar's shade.

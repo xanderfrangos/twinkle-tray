@@ -4,6 +4,11 @@
 //! cargo run -p tt-ui --example settings                       every style and page, captured
 //! cargo run -p tt-ui --example settings -- --out <folder>     the same, into <folder>
 //! cargo run -p tt-ui --example settings -- <style> [<page>]   one style (and page), left open
+//! cargo run -p tt-ui --example settings -- --mica <style> [<page>]   the same, focused, over Mica
+//! cargo run -p tt-ui --example settings -- --open <focus key> <style> <page>
+//!                                                    also opens a select and captures it
+//! cargo run -p tt-ui --example settings -- --keys <focus key>:<key>,<key>,… <style> <page>
+//!                                                    also sends keys to a control and captures it
 //! ```
 //!
 //! Styles: `win11-dark`, `win11-light`, `win10-dark`, `win10-light`. Pages:
@@ -14,7 +19,9 @@
 //!
 //! Mica isn't captured (`PrintWindow` doesn't draw the backdrop), so the
 //! example runs as if Windows were older than 22H2 and draws the solid
-//! Windows 11 background.
+//! Windows 11 background, unless `--mica` asks for it: then the window takes
+//! focus (Windows draws Mica only behind the active window) and tells
+//! Windows its theme, as the app does.
 
 // The panel example uses `crop`; this one captures the whole window
 #[allow(dead_code)]
@@ -139,6 +146,25 @@ fn colors() -> Value {
     })
 }
 
+/// What the app's `tt_shell::flyout::dark_frame` does.
+fn dark_frame(window: &mut gpui::Window, dark: bool) {
+    use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+    if let Ok(RawWindowHandle::Win32(raw)) =
+        HasWindowHandle::window_handle(window).map(|h| h.as_raw())
+    {
+        let dark = i32::from(dark);
+        // SAFETY: the value lives for the call and its size is passed.
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                HWND(raw.hwnd.get() as _),
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const dark).cast(),
+                size_of::<i32>() as u32,
+            )
+        };
+    }
+}
+
 fn localization() -> Value {
     let path = format!(
         "{}/../../src/localization/en.json",
@@ -183,10 +209,15 @@ fn main() {
         "/../../target/tt-ui-shots/settings"
     ));
     let mut picked = Vec::new();
+    let mut mica = false;
+    let mut open: Option<String> = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--out" => out = rest.next().map(PathBuf::from).unwrap_or(out),
+            "--mica" => mica = true,
+            "--open" => open = rest.next().map(|key| format!("{key}:f4")),
+            "--keys" => open = rest.next().cloned(),
             other => picked.push(other.to_owned()),
         }
     }
@@ -209,7 +240,9 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    gpui_platform::application().run(move |cx| {
+    gpui_platform::application()
+        .with_assets(tt_ui::Icons)
+        .run(move |cx| {
         settings::init(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
@@ -218,7 +251,7 @@ fn main() {
             })),
             window_min_size: Some(settings::MIN_SIZE),
             titlebar: None,
-            focus: false,
+            focus: mica,
             show: true,
             ..Default::default()
         };
@@ -235,11 +268,18 @@ fn main() {
                                     }),
                                     app: AppInfo {
                                         version: "1.17.0".into(),
+                                        native_mica: mica,
+                                        twelve_hour: true,
                                         settings_path: "C:\\Users\\me\\AppData\\Roaming\\twinkle-tray\\settings.json".into(),
                                         ..AppInfo::default()
                                     },
                                     settings: settings(first),
                                     theme: theme(first),
+                                    dark_frame: mica.then(|| -> settings::DarkFrame {
+                                        Rc::new(|window: &mut gpui::Window, dark: bool| {
+                                            dark_frame(window, dark)
+                                        })
+                                    }),
                                 },
                                 window,
                                 cx,
@@ -273,10 +313,51 @@ fn main() {
                     cx.background_executor()
                         .timer(Duration::from_millis(700))
                         .await;
-                    if keep_open {
+                    let mut name = format!("{}-{}", style.name, page.id());
+                    if let Some(key) = &open {
+                        // Keys sent inside the window, to the control's focus
+                        let (focus_key, keys) = key.split_once(':').unwrap_or((key, ""));
+                        let focus_key = focus_key.to_owned();
+                        let view = view.clone();
+                        // Through the plain window handle: the typed one
+                        // holds the root view, which the keys must reach
+                        let any: gpui::AnyWindowHandle = handle.into();
+                        any.update(cx, |_, window, cx| {
+                            let focus = view.update(cx, |v, cx| v.focus_handle(&focus_key, cx));
+                            window.focus(&focus, cx);
+                        })
+                        .ok();
+                        for key in keys.split(',').filter(|k| !k.is_empty()) {
+                            let key: &'static str = Box::leak(key.to_owned().into_boxed_str());
+                            any.update(cx, |_, window, cx| {
+                                // Simulated keys skip the key bindings, so
+                                // Tab is Root's move to the next stop
+                                if key == "tab" {
+                                    window.focus_next(cx);
+                                } else if let Ok(stroke) = gpui::Keystroke::parse(key) {
+                                    window.dispatch_keystroke(stroke.clone(), cx);
+                                    // and its release: Enter and Space click on it
+                                    window.dispatch_event(
+                                        gpui::PlatformInput::KeyUp(gpui::KeyUpEvent {
+                                            keystroke: stroke,
+                                        }),
+                                        cx,
+                                    );
+                                }
+                            })
+                            .ok();
+                            cx.background_executor()
+                                .timer(Duration::from_millis(120))
+                                .await;
+                        }
+                        cx.background_executor()
+                            .timer(Duration::from_millis(500))
+                            .await;
+                        name.push_str("-open");
+                    } else if keep_open {
                         continue;
                     }
-                    let path = out.join(format!("{}-{}.bmp", style.name, page.id()));
+                    let path = out.join(format!("{name}.bmp"));
                     handle
                         .update(cx, |_, window, _| {
                             let raw = HasWindowHandle::window_handle(window).map(|h| h.as_raw());

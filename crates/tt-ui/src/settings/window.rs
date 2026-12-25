@@ -4,6 +4,7 @@
 
 use std::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::prelude::*;
@@ -41,7 +42,16 @@ pub struct SettingsOptions {
     pub settings: Value,
     /// The last `theme-settings` payload (`jsVars.lastTheme`), or `null`.
     pub theme: Value,
+    /// Tells Windows whether the window is dark, for its frame and the Mica
+    /// behind it (`tt_shell::flyout::dark_frame`). Called when the theme
+    /// changes and after GPUI sets it back to the apps' theme. `None` leaves
+    /// GPUI's choice.
+    pub dark_frame: Option<DarkFrame>,
 }
+
+/// What [`SettingsOptions::dark_frame`] calls, with whether the window is
+/// dark.
+pub type DarkFrame = Rc<dyn Fn(&mut Window, bool)>;
 
 /// The settings window.
 pub struct SettingsWindow {
@@ -54,6 +64,7 @@ pub struct SettingsWindow {
     scroll: ScrollHandle,
     flush_task: Option<Task<()>>,
     applied_look: Option<Look>,
+    dark_frame: Option<DarkFrame>,
     pub(crate) subscriptions: Vec<Subscription>,
 }
 
@@ -64,7 +75,7 @@ impl SettingsWindow {
     ///
     /// The app must have called [`crate::settings::init`], and must put the
     /// view in a [`gpui_component::Root`] ([`crate::settings::root`]), which
-    /// gives Tab its focus order and hosts the selects' lists.
+    /// gives Tab its focus order.
     pub fn new(options: SettingsOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut model = SettingsModel::new(options.app, options.settings, options.theme);
         model.set_fonts(Fonts::from_names(&cx.text_system().all_font_names()));
@@ -87,8 +98,17 @@ impl SettingsWindow {
             scroll: ScrollHandle::new(),
             flush_task: None,
             applied_look: None,
+            dark_frame: options.dark_frame,
             subscriptions: vec![close],
         };
+        // GPUI sets the frame back to the apps' theme when Windows' theme
+        // changes; put ours back
+        let appearance = cx.observe_window_appearance(window, |this, window, _| {
+            if let (Some(frame), Some(look)) = (&this.dark_frame, this.applied_look) {
+                frame(window, look.dark);
+            }
+        });
+        this.subscriptions.push(appearance);
         this.apply_look(window, cx);
         for message in this.model.startup_messages() {
             (this.send)(&message.channel, message.data);
@@ -199,11 +219,14 @@ impl SettingsWindow {
         }));
     }
 
-    /// A focus handle kept by name, made on first use.
+    /// A focus handle kept by name, made on first use. It is a tab stop:
+    /// GPUI takes `.tab_index` from an element only when the element makes
+    /// its handle, so a handle passed to `.track_focus` must say so itself,
+    /// or Tab skips it.
     pub fn focus_handle(&mut self, key: &str, cx: &mut Context<Self>) -> FocusHandle {
         self.focus
             .entry(key.to_owned())
-            .or_insert_with(|| cx.focus_handle())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
             .clone()
     }
 
@@ -237,7 +260,11 @@ impl SettingsWindow {
             return;
         }
         let backdrop_changed = self.applied_look.is_none_or(|l| l.mica != look.mica);
+        let dark_changed = self.applied_look.is_none_or(|l| l.dark != look.dark);
         self.applied_look = Some(look);
+        if dark_changed && let Some(frame) = &self.dark_frame {
+            frame(window, look.dark);
+        }
         apply_component_theme(&look, cx);
         if backdrop_changed {
             // SW5: switches live with the Mica setting and the style

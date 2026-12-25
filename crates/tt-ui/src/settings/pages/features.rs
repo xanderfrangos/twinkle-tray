@@ -10,7 +10,6 @@ use gpui::{
     Animation, AnimationExt as _, AnyElement, ClickEvent, CursorStyle, FontWeight, KeyDownEvent,
     Role, SharedString, anchored, deferred, div, point, px, rgba,
 };
-use gpui_component::checkbox::Checkbox;
 use serde_json::{Map, Value, json};
 
 use crate::json::{parse_int, str_field, to_number, truthy};
@@ -850,19 +849,15 @@ fn feature_settings(
 
     let linked = truthy(settings.get("linked"));
     let set_linked = setter("linked");
-    let on_linked = ui.on(move |m, checked: &bool, now| set_linked(m, json!(*checked), now));
     let label = ui.t("SETTINGS_FEATURES_LINKED_TO_BRIGHTNESS");
+    let switch = ui.labelled_switch(&format!("{id}.linked"), linked, label, move |m, on, now| {
+        set_linked(m, json!(on), now)
+    });
     parts.push(
         div()
             .mt(px(15.0))
             .py(px(6.0))
-            .child(
-                Checkbox::new(SharedString::from(format!("{id}.linked")))
-                    .checked(linked)
-                    .label(label.clone())
-                    .accessibility_label(label)
-                    .on_click(on_linked),
-            )
+            .child(switch)
             .into_any_element(),
     );
     if linked {
@@ -962,39 +957,6 @@ fn vcp_list(ui: &mut Ui, codes: &Map<String, Value>) -> AnyElement {
         .flex()
         .flex_col()
         .children(lines)
-        .into_any_element()
-}
-
-/// A full-width button (the "+ Add Feature" link, SF15).
-fn wide_button(
-    ui: &mut Ui,
-    id: String,
-    label: String,
-    on_click: impl Fn(&ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> AnyElement {
-    let look = ui.look;
-    let focus = ui.focus_handle(&format!("button-{id}"));
-    div()
-        .id(SharedString::from(id))
-        .track_focus(&focus)
-        .tab_index(0)
-        .role(Role::Button)
-        .aria_label(label.clone())
-        .mb(px(20.0))
-        .w_full()
-        .p(px(20.0))
-        .flex()
-        .justify_center()
-        .rounded(px(look.button_radius))
-        .bg(look.button_bg)
-        .border_1()
-        .border_color(look.button_border)
-        .focus_visible(move |s| s.border_color(look.focus))
-        .text_size(px(14.0))
-        .cursor(CursorStyle::PointingHand)
-        .hover(move |s| s.bg(look.button_hover))
-        .on_click(on_click)
-        .child(label)
         .into_any_element()
 }
 
@@ -1182,12 +1144,21 @@ fn display_block(ui: &mut Ui, monitor: &Value) -> AnyElement {
             this.page_state::<TextBoxes>().focus_next(ADD_FEATURE_BOX);
             this.apply(|m, _| m.open_add_feature(&open_hwid), cx);
         });
-        parts.push(wide_button(
-            ui,
+        // `<p><a className="button">`: a plain button in a paragraph
+        let button = ui.button_with(
             format!("features.{key}.add"),
             format!("+ {}", ui.t("SETTINGS_FEATURES_ADD")),
+            false,
             on_click,
-        ));
+        );
+        parts.push(
+            div()
+                .mt(px(10.0))
+                .mb(px(20.0))
+                .flex()
+                .child(button)
+                .into_any_element(),
+        );
     } else if str_field(monitor, "type") == Some("studio-display") {
         // SF2: not translated
         parts.push(ui.paragraph(

@@ -168,6 +168,7 @@ fn dispatch_shell(app: &Rc<App>, event: ShellEvent) {
 /// 22621).
 fn settings_app_info(app: &App) -> tt_ui::settings::AppInfo {
     let mut version = app.opts.app_version.splitn(2, '-');
+    let (twelve_hour, am, pm) = crate::win::clock_format();
     tt_ui::settings::AppInfo {
         version: version.next().unwrap_or_default().to_owned(),
         version_tag: version.next().unwrap_or_default().to_owned(),
@@ -175,6 +176,9 @@ fn settings_app_info(app: &App) -> tt_ui::settings::AppInfo {
         store: app.is_appx(),
         settings_path: app.opts.settings_path().display().to_string(),
         native_mica: windows_build() >= 22621,
+        twelve_hour,
+        am,
+        pm,
     }
 }
 

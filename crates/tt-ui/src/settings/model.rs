@@ -50,6 +50,12 @@ pub struct AppInfo {
     /// Windows 11 22H2 or later (`useNativeMica`): DWM draws Mica behind the
     /// window.
     pub native_mica: bool,
+    /// The user's time format uses a 12-hour clock, with these AM and PM
+    /// designators (empty: "AM" and "PM"), as Chromium's time inputs and
+    /// `toLocaleTimeString` showed times.
+    pub twelve_hour: bool,
+    pub am: String,
+    pub pm: String,
 }
 
 impl AppInfo {

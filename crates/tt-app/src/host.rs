@@ -172,7 +172,7 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
     let (ui_link, ui_commands) = crate::ui_link::link();
     let (ui_events, ui_events_rx) = futures::channel::mpsc::unbounded();
     tt_shell::flyout::install_swap_chain_hook();
-    let gpui_app = gpui_platform::application();
+    let gpui_app = gpui_platform::application().with_assets(tt_ui::Icons);
     let reposition = ui_events.clone();
     let closed = ui_events.clone();
     let shell = match tt_shell::create_hosted(

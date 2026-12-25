@@ -224,107 +224,113 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    gpui_platform::application().run(move |cx| {
-        settings::init(cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: point(px(60.0), px(60.0)),
-                size: gpui::size(px(1024.0), px(720.0)),
-            })),
-            window_min_size: Some(settings::MIN_SIZE),
-            titlebar: None,
-            focus: false,
-            show: true,
-            ..Default::default()
-        };
-        cx.spawn(async move |cx| {
-            let first = STYLES[0];
-            let handle = cx
-                .update(|cx| {
-                    cx.open_window(options, move |window, cx| {
-                        let view = cx.new(|cx| {
-                            SettingsWindow::new(
-                                SettingsOptions {
-                                    send: Rc::new(|channel: &str, data: Value| {
-                                        println!("send {channel} {data}")
-                                    }),
-                                    app: AppInfo {
-                                        version: "1.17.0".into(),
-                                        ..AppInfo::default()
+    gpui_platform::application()
+        .with_assets(tt_ui::Icons)
+        .run(move |cx| {
+            settings::init(cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: point(px(60.0), px(60.0)),
+                    size: gpui::size(px(1024.0), px(720.0)),
+                })),
+                window_min_size: Some(settings::MIN_SIZE),
+                titlebar: None,
+                focus: false,
+                show: true,
+                ..Default::default()
+            };
+            cx.spawn(async move |cx| {
+                let first = STYLES[0];
+                let handle = cx
+                    .update(|cx| {
+                        cx.open_window(options, move |window, cx| {
+                            let view = cx.new(|cx| {
+                                SettingsWindow::new(
+                                    SettingsOptions {
+                                        send: Rc::new(|channel: &str, data: Value| {
+                                            println!("send {channel} {data}")
+                                        }),
+                                        app: AppInfo {
+                                            version: "1.17.0".into(),
+                                            ..AppInfo::default()
+                                        },
+                                        settings: settings(first, SCENES[0]),
+                                        theme: theme(first),
+                                        dark_frame: None,
                                     },
-                                    settings: settings(first, SCENES[0]),
-                                    theme: theme(first),
-                                },
-                                window,
-                                cx,
-                            )
-                        });
-                        settings::root(view, window, cx)
+                                    window,
+                                    cx,
+                                )
+                            });
+                            settings::root(view, window, cx)
+                        })
                     })
-                })
-                .await
-                .expect("open the window");
-            let view = handle
-                .update(cx, |root, _, _| {
-                    root.view().clone().downcast::<SettingsWindow>().ok()
-                })
-                .ok()
-                .flatten()
-                .expect("the settings view");
-            for style in STYLES {
-                for scene in SCENES {
-                    view.update(cx, |view, cx| {
-                        feed(view, style, scene, cx);
-                        view.set_page(Page::Hotkeys, cx);
-                        for id in OPEN {
-                            if !view.is_expanded(id) {
-                                view.toggle_expanded(id, cx);
+                    .await
+                    .expect("open the window");
+                let view = handle
+                    .update(cx, |root, _, _| {
+                        root.view().clone().downcast::<SettingsWindow>().ok()
+                    })
+                    .ok()
+                    .flatten()
+                    .expect("the settings view");
+                for style in STYLES {
+                    for scene in SCENES {
+                        view.update(cx, |view, cx| {
+                            feed(view, style, scene, cx);
+                            view.set_page(Page::Hotkeys, cx);
+                            for id in OPEN {
+                                if !view.is_expanded(id) {
+                                    view.toggle_expanded(id, cx);
+                                }
                             }
-                        }
-                    });
-                    cx.background_executor()
-                        .timer(Duration::from_millis(700))
-                        .await;
-                    // The window can't be taller than the screen, so the
-                    // page is scrolled with wheel events given to this
-                    // window alone (nothing reaches the system), a capture
-                    // at each step
-                    for step in 0..PAGES {
-                        if step > 0 {
+                        });
+                        cx.background_executor()
+                            .timer(Duration::from_millis(700))
+                            .await;
+                        // The window can't be taller than the screen, so the
+                        // page is scrolled with wheel events given to this
+                        // window alone (nothing reaches the system), a capture
+                        // at each step
+                        for step in 0..PAGES {
+                            if step > 0 {
+                                handle
+                                    .update(cx, |_, window, cx| {
+                                        let scroll = gpui::ScrollEvent {
+                                            position: point(px(600.0), px(400.0)),
+                                            delta: gpui::ScrollDelta::Pixels(point(
+                                                px(0.0),
+                                                px(-600.0),
+                                            )),
+                                            ..Default::default()
+                                        };
+                                        window.dispatch_event(
+                                            gpui::PlatformInput::Scroll(scroll),
+                                            cx,
+                                        );
+                                    })
+                                    .ok();
+                                cx.background_executor()
+                                    .timer(Duration::from_millis(300))
+                                    .await;
+                            }
+                            let path = out.join(format!("{}-{scene}-{step}.bmp", style.name));
                             handle
-                                .update(cx, |_, window, cx| {
-                                    let scroll = gpui::ScrollEvent {
-                                        position: point(px(600.0), px(400.0)),
-                                        delta: gpui::ScrollDelta::Pixels(point(
-                                            px(0.0),
-                                            px(-600.0),
-                                        )),
-                                        ..Default::default()
-                                    };
-                                    window.dispatch_event(gpui::PlatformInput::Scroll(scroll), cx);
+                                .update(cx, |_, window, _| {
+                                    let raw =
+                                        HasWindowHandle::window_handle(window).map(|h| h.as_raw());
+                                    if let Ok(RawWindowHandle::Win32(raw)) = raw {
+                                        let image = capture::capture(HWND(raw.hwnd.get() as _));
+                                        image.write_bmp(&path);
+                                        println!("wrote {}", path.display());
+                                    }
                                 })
                                 .ok();
-                            cx.background_executor()
-                                .timer(Duration::from_millis(300))
-                                .await;
                         }
-                        let path = out.join(format!("{}-{scene}-{step}.bmp", style.name));
-                        handle
-                            .update(cx, |_, window, _| {
-                                let raw =
-                                    HasWindowHandle::window_handle(window).map(|h| h.as_raw());
-                                if let Ok(RawWindowHandle::Win32(raw)) = raw {
-                                    let image = capture::capture(HWND(raw.hwnd.get() as _));
-                                    image.write_bmp(&path);
-                                    println!("wrote {}", path.display());
-                                }
-                            })
-                            .ok();
                     }
                 }
-            }
-            cx.update(|cx| cx.quit());
-        })
-        .detach();
-    });
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
 }

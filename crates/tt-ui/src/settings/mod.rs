@@ -10,7 +10,7 @@
 //! tt_ui::settings::init(cx); // once, before the first window
 //! let options = WindowOptions { window_bounds, titlebar: None, window_min_size, .. };
 //! cx.open_window(options, |window, cx| {
-//!     let view = cx.new(|cx| SettingsWindow::new(SettingsOptions { send, app, settings, theme }, window, cx));
+//!     let view = cx.new(|cx| SettingsWindow::new(SettingsOptions { send, app, settings, theme, dark_frame: None }, window, cx));
 //!     tt_ui::settings::root(view, window, cx)
 //! });
 //! // Every host-to-page message, by channel:
@@ -72,7 +72,7 @@ use gpui::{App, AppContext as _, Entity, Size, Window, px, size};
 pub use controls::{ChildRow, Choice, Row, description};
 pub use look::Look;
 pub use model::{AppInfo, Page, SettingsModel, UpdateInfo};
-pub use window::{NARROW_WIDTH, SettingsOptions, SettingsWindow, TITLE_BAR_HEIGHT, Ui};
+pub use window::{DarkFrame, NARROW_WIDTH, SettingsOptions, SettingsWindow, TITLE_BAR_HEIGHT, Ui};
 
 /// The smallest the window can be made (SW2).
 pub const MIN_SIZE: Size<gpui::Pixels> = Size {
@@ -105,7 +105,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// The window's root view: gpui-component's `Root` around the settings
-/// view, which gives Tab its focus order and hosts the selects' lists.
+/// view, which gives Tab its focus order.
 pub fn root(
     view: Entity<SettingsWindow>,
     window: &mut Window,

@@ -648,6 +648,13 @@ impl UiState {
                             app,
                             settings,
                             theme,
+                            dark_frame: Some(Rc::new(|window: &mut gpui::Window, dark| {
+                                if let Ok(RawWindowHandle::Win32(raw)) =
+                                    HasWindowHandle::window_handle(window).map(|h| h.as_raw())
+                                {
+                                    tt_shell::flyout::dark_frame(raw.hwnd.get(), dark);
+                                }
+                            })),
                         },
                         window,
                         cx,

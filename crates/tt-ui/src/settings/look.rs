@@ -13,7 +13,8 @@ use gpui::{App, Hsla, Rgba, px, rgb, rgba};
 use gpui_component::{Theme as ComponentTheme, ThemeMode};
 use serde_json::Value;
 
-use crate::theme::{Accent, Theme, parse_hex};
+use crate::fluent::SliderColors;
+use crate::theme::{Accent, Theme, parse_hex, thumb_edge};
 
 /// The colours and sizes the settings window draws with.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,6 +78,8 @@ pub struct Look {
     pub focus: Rgba,
     /// The accent, for links and progress (`--system-accent-color`).
     pub accent: Rgba,
+    /// Sliders (`slider.scss`, the same bar as the panel's).
+    pub slider: SliderColors,
     /// Corner radius of controls, buttons and cards.
     pub radius: f32,
     pub button_radius: f32,
@@ -156,6 +159,13 @@ impl Look {
                 close_hover: rgba(0xe81123e6),
                 focus: base(0x000000, 0xffffff),
                 accent: rgb(a.system),
+                slider: SliderColors {
+                    track: base(0x868686, 0x9b9b9b),
+                    fill: rgb(if dark { a.light2 } else { a.dark1 }),
+                    thumb: rgb(if dark { a.light2 } else { a.dark1 }),
+                    ring: base(0xffffff, 0x414141),
+                    edge: thumb_edge(dark),
+                },
                 radius: 5.0,
                 button_radius: 6.0,
                 card_radius: 4.0,
@@ -199,6 +209,13 @@ impl Look {
                 close_hover: rgba(0xe81123e6),
                 focus: base(0x000000, 0xffffff),
                 accent: rgb(a.system),
+                slider: SliderColors {
+                    track: base_a(0x0000006b, 0xffffff6b),
+                    fill: rgb(a.medium),
+                    thumb: rgb(a.system),
+                    ring: rgb(a.system),
+                    edge: rgb(a.system),
+                },
                 radius: 0.0,
                 button_radius: 0.0,
                 card_radius: 0.0,
@@ -242,7 +259,7 @@ fn hsla(c: Rgba) -> Hsla {
 }
 
 /// Pushes the look into gpui-component's global theme, so its text boxes,
-/// selects, switches, time fields, sliders and markdown match the window.
+/// tooltips, scroll bars and markdown match the window.
 /// The theme is global to the app; only the settings window uses
 /// gpui-component, so that is safe. Every window is redrawn.
 pub fn apply_component_theme(look: &Look, cx: &mut App) {
@@ -266,7 +283,14 @@ pub fn apply_component_theme(look: &Look, cx: &mut App) {
         theme.radius = px(look.radius);
         theme.radius_lg = px(look.radius.max(look.card_radius));
         theme.shadow = look.windows11;
-        theme.colors.background = bg;
+        // gpui-component's root paints this over the whole window, so over
+        // Mica it must let the backdrop through; menus and lists keep their
+        // own solid colours below
+        theme.colors.background = if look.mica {
+            gpui::transparent_black()
+        } else {
+            bg
+        };
         theme.colors.foreground = text;
         theme.colors.muted = hsla(look.control_bg);
         theme.colors.muted_foreground = hsla(look.text_mid);

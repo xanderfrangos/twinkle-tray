@@ -1,8 +1,10 @@
 //! The pieces pages are built from: setting cards and child rows
 //! (`SettingsOption.jsx`), section titles and paragraphs, and the controls.
-//! Text boxes, selects, switches, time fields, sliders and formatted text
-//! are gpui-component's (check G2); the hotkey recorder (`hotkey.rs`) and
-//! the reorderable list (`reorder.rs`) are ours.
+//! Text boxes and formatted text are gpui-component's (check G2). The
+//! selects (`select.rs`), switches (`switch.rs`), sliders (`slider.rs`),
+//! time fields (`time.rs`), the hotkey recorder (`hotkey.rs`) and the
+//! reorderable list (`reorder.rs`) are ours, drawn as Windows 11's (or
+//! Windows 10's) controls: gpui-component's look like a web page's.
 //!
 //! Every control is made by a [`Ui`] method from an id, the value the model
 //! has now, and an `on_change` that changes the model and returns the
@@ -16,6 +18,10 @@
 
 pub mod hotkey;
 pub mod reorder;
+mod select;
+mod slider;
+mod switch;
+mod time;
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -26,18 +32,12 @@ use gpui::{
     AnyElement, CursorStyle, Entity, FocusHandle, Focusable as _, FontWeight, Role, SharedString,
     Subscription, Window, div, px,
 };
-use gpui_component::IndexPath;
-use gpui_component::Side;
 use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::searchable_list::SearchableListItem;
-use gpui_component::select::{Select, SelectEvent, SelectState};
-use gpui_component::slider::{Slider, SliderEvent, SliderState, SliderValue};
-use gpui_component::switch::Switch;
 use gpui_component::text::TextView;
-use gpui_component::time_field::{TimeField, TimeFieldEvent, TimeFieldState};
 use serde_json::Value;
 
 use crate::model::Message;
+use crate::settings::look::Look;
 use crate::settings::model::SettingsModel;
 use crate::settings::window::{SettingsWindow, Ui};
 
@@ -63,25 +63,6 @@ impl Choice {
     }
 }
 
-impl SearchableListItem for Choice {
-    type Value = String;
-
-    fn title(&self) -> SharedString {
-        self.label.clone()
-    }
-
-    fn value(&self) -> &String {
-        &self.value
-    }
-}
-
-struct SelectControl {
-    state: Entity<SelectState<Vec<Choice>>>,
-    choices: Vec<Choice>,
-    synced: String,
-    on_change: TextHandler,
-}
-
 struct InputControl {
     state: Entity<InputState>,
     synced: String,
@@ -89,29 +70,23 @@ struct InputControl {
     on_change: TextHandler,
 }
 
-struct TimeControl {
-    state: Entity<TimeFieldState>,
-    synced: String,
-    on_change: TextHandler,
-}
-
-struct SliderControl {
-    state: Entity<SliderState>,
-    synced: f32,
-    range: (f32, f32),
-    on_change: NumberHandler,
-    /// Send only when a drag ends (keys and the accessibility tree end
-    /// their change at once).
-    release_only: bool,
-}
-
 /// The stateful controls, by id.
 #[derive(Default)]
 pub struct Controls {
-    selects: HashMap<String, SelectControl>,
+    selects: HashMap<String, select::SelectControl>,
+    /// The select whose list is open.
+    open_select: Option<String>,
+    /// The select whose list a press outside just closed, and when.
+    select_closed: Option<(String, Instant)>,
+    /// How each switch was drawn last, and the one under the pointer.
+    switches: HashMap<String, switch::SwitchDrawn>,
+    switch_hover: Option<String>,
     inputs: HashMap<String, InputControl>,
-    times: HashMap<String, TimeControl>,
-    sliders: HashMap<String, SliderControl>,
+    times: HashMap<String, time::TimeControl>,
+    sliders: HashMap<String, slider::SliderControl>,
+    /// The slider being dragged, and the one under the pointer.
+    slider_drag: Option<String>,
+    slider_hover: Option<String>,
     subscriptions: Vec<Subscription>,
 }
 
@@ -327,28 +302,7 @@ impl Default for ChildRow {
     }
 }
 
-/// Whether to call the select's handler: the choice is new.
-fn changed(synced: &mut String, value: &str) -> bool {
-    if synced == value {
-        return false;
-    }
-    *synced = value.to_owned();
-    true
-}
-
 impl SettingsWindow {
-    fn select_changed(&mut self, id: &str, value: &str, cx: &mut Context<Self>) {
-        let Some(control) = self.controls.selects.get_mut(id) else {
-            return;
-        };
-        if !changed(&mut control.synced, value) {
-            return;
-        }
-        let on_change = control.on_change.clone();
-        let messages = on_change(&mut self.model, value, Instant::now());
-        self.dispatch(messages, cx);
-    }
-
     fn input_changed(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(control) = self.controls.inputs.get_mut(id) else {
             return;
@@ -359,32 +313,27 @@ impl SettingsWindow {
         let messages = on_change(&mut self.model, &value, Instant::now());
         self.dispatch(messages, cx);
     }
+}
 
-    fn time_changed(&mut self, id: &str, time: jiff::civil::Time, cx: &mut Context<Self>) {
-        let Some(control) = self.controls.times.get_mut(id) else {
-            return;
-        };
-        let value = time_text(time);
-        if !changed(&mut control.synced, &value) {
-            return;
-        }
-        let on_change = control.on_change.clone();
-        let messages = on_change(&mut self.model, &value, Instant::now());
-        self.dispatch(messages, cx);
-    }
-
-    fn slider_changed(&mut self, id: &str, value: f32, released: bool, cx: &mut Context<Self>) {
-        let Some(control) = self.controls.sliders.get_mut(id) else {
-            return;
-        };
-        if control.synced == value || (control.release_only && !released) {
-            return;
-        }
-        control.synced = value;
-        let on_change = control.on_change.clone();
-        let messages = on_change(&mut self.model, f64::from(value), Instant::now());
-        self.dispatch(messages, cx);
-    }
+/// Windows 11's line along the bottom of a text box (`border-bottom: 1px
+/// solid var(--page-text-mid)`), which turns into a 2 px accent line while
+/// the box has focus, as Windows 11's own text boxes do. Goes inside the
+/// box, which must be `relative`; its rounded corners curve the line.
+pub(crate) fn bottom_line(look: &Look, focused: bool) -> gpui::Div {
+    let radius = look.radius.max(1.0);
+    div()
+        .absolute()
+        .left(px(-1.0))
+        .right(px(-1.0))
+        .bottom(px(-1.0))
+        .h(px(radius + 1.0))
+        .rounded_b(px(radius))
+        .border_b(px(if focused { 2.0 } else { 1.0 }))
+        .border_color(if focused {
+            look.nav_indicator
+        } else {
+            look.text_mid
+        })
 }
 
 /// The focus ring every focusable piece of ours draws.
@@ -731,108 +680,7 @@ impl Ui<'_, '_> {
         )
     }
 
-    /// A switch with any value. `on_off` shows "On"/"Off" beside it.
-    pub fn switch(
-        &mut self,
-        id: &str,
-        checked: bool,
-        label: impl Into<SharedString>,
-        on_off: bool,
-        on_change: impl Fn(&mut SettingsModel, bool, Instant) -> Vec<Message> + 'static,
-    ) -> AnyElement {
-        let look = self.look;
-        let handler = self.on(move |model, checked: &bool, now| on_change(model, *checked, now));
-        let mut switch = Switch::new(SharedString::from(id.to_owned()))
-            .checked(checked)
-            .color(look.switch_on)
-            .accessibility_label(label)
-            .on_click(handler);
-        if on_off {
-            let text = self.t(if checked { "GENERIC_ON" } else { "GENERIC_OFF" });
-            // Windows 11 puts the text before the switch, Windows 10 after
-            switch = switch.label(text).label_side(if look.windows11 {
-                Side::Left
-            } else {
-                Side::Right
-            });
-        }
-        switch.into_any_element()
-    }
-
     // MARK: Selects
-
-    /// A select (`<select>`) showing `selected` among `choices`.
-    pub fn select(
-        &mut self,
-        id: &str,
-        choices: Vec<Choice>,
-        selected: &str,
-        label: impl Into<SharedString>,
-        on_change: impl Fn(&mut SettingsModel, &str, Instant) -> Vec<Message> + 'static,
-    ) -> AnyElement {
-        let on_change: TextHandler = Rc::new(on_change);
-        let index = |choices: &[Choice]| {
-            choices
-                .iter()
-                .position(|c| c.value == selected)
-                .map(|row| IndexPath::default().row(row))
-        };
-        if let Some(control) = self.win.controls.selects.get_mut(id) {
-            control.on_change = on_change;
-            if control.choices != choices {
-                control.choices = choices.clone();
-                let selected = selected.to_owned();
-                control.state.update(self.cx, |state, cx| {
-                    state.set_items(choices.clone(), self.window, cx);
-                    state.set_selected_value(&selected, self.window, cx);
-                });
-                control.synced = selected;
-            } else if control.synced != selected {
-                control.synced = selected.to_owned();
-                let selected = selected.to_owned();
-                control.state.update(self.cx, |state, cx| {
-                    state.set_selected_value(&selected, self.window, cx)
-                });
-            }
-        } else {
-            let initial = index(&choices);
-            let items = choices.clone();
-            let window = &mut *self.window;
-            let state = self
-                .cx
-                .new(|cx| SelectState::new(items, initial, window, cx));
-            let key = id.to_owned();
-            let subscription = self.cx.subscribe_in(
-                &state,
-                self.window,
-                move |this, _, event: &SelectEvent<Vec<Choice>>, _, cx| {
-                    let SelectEvent::Confirm(Some(value)) = event else {
-                        return;
-                    };
-                    this.select_changed(&key, value, cx);
-                },
-            );
-            self.win.controls.subscriptions.push(subscription);
-            self.win.controls.selects.insert(
-                id.to_owned(),
-                SelectControl {
-                    state,
-                    choices,
-                    synced: selected.to_owned(),
-                    on_change,
-                },
-            );
-        }
-        let state = &self.win.controls.selects[id].state;
-        let look = self.look;
-        Select::new(state)
-            .id(SharedString::from(format!("select-{id}")))
-            .accessibility_label(label)
-            .min_w(px(200.0))
-            .bg(look.control_bg)
-            .border_color(look.control_border)
-            .into_any_element()
-    }
 
     /// A select bound to a string setting, sent with `setSetting(key,
     /// value)`.
@@ -932,12 +780,25 @@ impl Ui<'_, '_> {
         }
         let look = self.look;
         let state = &self.win.controls.inputs[id].state;
-        Input::new(state)
+        let input = Input::new(state)
             .id(SharedString::from(format!("input-{id}")))
             .aria_label(label)
             .min_w(px(min_width))
             .bg(look.control_bg)
-            .border_color(look.control_border)
+            .border_color(look.control_border);
+        if !look.windows11 {
+            return input.into_any_element();
+        }
+        let focused = state
+            .read(self.cx)
+            .focus_handle(self.cx)
+            .is_focused(self.window);
+        div()
+            .relative()
+            .w_full()
+            .min_w(px(min_width))
+            .child(input)
+            .child(bottom_line(&look, focused))
             .into_any_element()
     }
 
@@ -956,159 +817,6 @@ impl Ui<'_, '_> {
     }
 
     // MARK: Time, sliders, formatted text
-
-    /// A time field (`<input type="time">`), `HH:MM` in and out, 24-hour.
-    pub fn time_field(
-        &mut self,
-        id: &str,
-        value: &str,
-        label: impl Into<SharedString>,
-        on_change: impl Fn(&mut SettingsModel, &str, Instant) -> Vec<Message> + 'static,
-    ) -> AnyElement {
-        let on_change: TextHandler = Rc::new(on_change);
-        let time = parse_time(value);
-        if let Some(control) = self.win.controls.times.get_mut(id) {
-            control.on_change = on_change;
-            if control.synced != value
-                && let Some(time) = time
-            {
-                control.synced = value.to_owned();
-                control
-                    .state
-                    .update(self.cx, |state, cx| state.set_time(time, self.window, cx));
-            }
-        } else {
-            let window = &mut *self.window;
-            let state = self.cx.new(|cx| {
-                let mut state = TimeFieldState::new(window, cx);
-                if let Some(time) = time {
-                    state.set_time(time, window, cx);
-                }
-                state
-            });
-            let key = id.to_owned();
-            let subscription = self.cx.subscribe_in(
-                &state,
-                self.window,
-                move |this, _, event: &TimeFieldEvent, _, cx| {
-                    let TimeFieldEvent::Change(time) = event;
-                    this.time_changed(&key, *time, cx);
-                },
-            );
-            self.win.controls.subscriptions.push(subscription);
-            self.win.controls.times.insert(
-                id.to_owned(),
-                TimeControl {
-                    state,
-                    synced: value.to_owned(),
-                    on_change,
-                },
-            );
-        }
-        let state = &self.win.controls.times[id].state;
-        div()
-            .id(SharedString::from(format!("time-{id}")))
-            .role(Role::Group)
-            .aria_label(label)
-            .child(TimeField::new(state))
-            .into_any_element()
-    }
-
-    /// A slider from `min` to `max` in steps of 1, sending while dragged.
-    pub fn slider(
-        &mut self,
-        id: &str,
-        value: f64,
-        min: f64,
-        max: f64,
-        label: impl Into<SharedString>,
-        on_change: impl Fn(&mut SettingsModel, f64, Instant) -> Vec<Message> + 'static,
-    ) -> AnyElement {
-        self.slider_sending(id, value, min, max, label, false, on_change)
-    }
-
-    /// A slider like [`Self::slider`] that sends only once a drag ends.
-    pub fn slider_on_release(
-        &mut self,
-        id: &str,
-        value: f64,
-        min: f64,
-        max: f64,
-        label: impl Into<SharedString>,
-        on_change: impl Fn(&mut SettingsModel, f64, Instant) -> Vec<Message> + 'static,
-    ) -> AnyElement {
-        self.slider_sending(id, value, min, max, label, true, on_change)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn slider_sending(
-        &mut self,
-        id: &str,
-        value: f64,
-        min: f64,
-        max: f64,
-        label: impl Into<SharedString>,
-        release_only: bool,
-        on_change: impl Fn(&mut SettingsModel, f64, Instant) -> Vec<Message> + 'static,
-    ) -> AnyElement {
-        let on_change: NumberHandler = Rc::new(on_change);
-        let (value, range) = (value as f32, (min as f32, max as f32));
-        if let Some(control) = self.win.controls.sliders.get_mut(id) {
-            control.on_change = on_change;
-            control.release_only = release_only;
-            if control.range != range {
-                control.range = range;
-                control.state.update(self.cx, |state, cx| {
-                    state.set_min(range.0, self.window, cx);
-                    state.set_max(range.1, self.window, cx);
-                });
-            }
-            if control.synced != value {
-                control.synced = value;
-                control
-                    .state
-                    .update(self.cx, |state, cx| state.set_value(value, self.window, cx));
-            }
-        } else {
-            let state = self.cx.new(|_| {
-                SliderState::new()
-                    .min(range.0)
-                    .max(range.1)
-                    .step(1.0)
-                    .default_value(value)
-            });
-            let key = id.to_owned();
-            let subscription = self.cx.subscribe_in(
-                &state,
-                self.window,
-                move |this, _, event: &SliderEvent, _, cx| {
-                    let (released, v) = match event {
-                        SliderEvent::Change(v) => (false, v),
-                        SliderEvent::Release(v) => (true, v),
-                    };
-                    if let SliderValue::Single(v) = v {
-                        this.slider_changed(&key, *v, released, cx);
-                    }
-                },
-            );
-            self.win.controls.subscriptions.push(subscription);
-            self.win.controls.sliders.insert(
-                id.to_owned(),
-                SliderControl {
-                    state,
-                    synced: value,
-                    range,
-                    on_change,
-                    release_only,
-                },
-            );
-        }
-        let state = &self.win.controls.sliders[id].state;
-        Slider::new(state)
-            .accessibility_label(label)
-            .w_full()
-            .into_any_element()
-    }
 
     /// Markdown (the changelog, `markdown-to-jsx`). Links open in the
     /// browser through `open-url` (SW28).

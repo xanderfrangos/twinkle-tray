@@ -300,6 +300,9 @@ impl Ui<'_, '_> {
             .cursor(CursorStyle::IBeam)
             .when(empty, |d| d.text_color(look.text_mid))
             .child(shown)
+            .when(look.windows11, |d| {
+                d.relative().child(super::bottom_line(&look, focused))
+            })
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 window.focus(&focus_down, cx);
             })

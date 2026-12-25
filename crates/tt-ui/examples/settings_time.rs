@@ -201,79 +201,82 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    gpui_platform::application().run(move |cx| {
-        settings::init(cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: point(px(60.0), px(20.0)),
-                size: gpui::size(px(1024.0), px(1900.0)),
-            })),
-            window_min_size: Some(settings::MIN_SIZE),
-            titlebar: None,
-            focus: false,
-            show: true,
-            ..Default::default()
-        };
-        cx.spawn(async move |cx| {
-            let (first, _) = scenes[0];
-            let handle = cx
-                .update(|cx| {
-                    cx.open_window(options, move |window, cx| {
-                        let view = cx.new(|cx| {
-                            SettingsWindow::new(
-                                SettingsOptions {
-                                    send: Rc::new(|channel: &str, data: Value| {
-                                        println!("send {channel} {data}")
-                                    }),
-                                    app: AppInfo {
-                                        version: "1.17.0".into(),
-                                        ..AppInfo::default()
+    gpui_platform::application()
+        .with_assets(tt_ui::Icons)
+        .run(move |cx| {
+            settings::init(cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: point(px(60.0), px(20.0)),
+                    size: gpui::size(px(1024.0), px(1900.0)),
+                })),
+                window_min_size: Some(settings::MIN_SIZE),
+                titlebar: None,
+                focus: false,
+                show: true,
+                ..Default::default()
+            };
+            cx.spawn(async move |cx| {
+                let (first, _) = scenes[0];
+                let handle = cx
+                    .update(|cx| {
+                        cx.open_window(options, move |window, cx| {
+                            let view = cx.new(|cx| {
+                                SettingsWindow::new(
+                                    SettingsOptions {
+                                        send: Rc::new(|channel: &str, data: Value| {
+                                            println!("send {channel} {data}")
+                                        }),
+                                        app: AppInfo {
+                                            version: "1.17.0".into(),
+                                            ..AppInfo::default()
+                                        },
+                                        settings: settings(first, false),
+                                        theme: theme(first),
+                                        dark_frame: None,
                                     },
-                                    settings: settings(first, false),
-                                    theme: theme(first),
-                                },
-                                window,
-                                cx,
-                            )
-                        });
-                        settings::root(view, window, cx)
+                                    window,
+                                    cx,
+                                )
+                            });
+                            settings::root(view, window, cx)
+                        })
                     })
-                })
-                .await
-                .expect("open the window");
-            let view = handle
-                .update(cx, |root, _, _| {
-                    root.view().clone().downcast::<SettingsWindow>().ok()
-                })
-                .ok()
-                .flatten()
-                .expect("the settings view");
-            for (style, individual) in scenes {
-                view.update(cx, |view, cx| {
-                    feed(view, style, individual, cx);
-                    view.set_page(Page::Time, cx);
-                    if !view.is_expanded("time.coordinates") {
-                        view.toggle_expanded("time.coordinates", cx);
-                    }
-                });
-                cx.background_executor()
-                    .timer(Duration::from_millis(700))
-                    .await;
-                let scene = if individual { "per-display" } else { "linked" };
-                let path = out.join(format!("{}-{scene}.bmp", style.name));
-                handle
-                    .update(cx, |_, window, _| {
-                        let raw = HasWindowHandle::window_handle(window).map(|h| h.as_raw());
-                        if let Ok(RawWindowHandle::Win32(raw)) = raw {
-                            let image = capture::capture(HWND(raw.hwnd.get() as _));
-                            image.write_bmp(&path);
-                            println!("wrote {}", path.display());
+                    .await
+                    .expect("open the window");
+                let view = handle
+                    .update(cx, |root, _, _| {
+                        root.view().clone().downcast::<SettingsWindow>().ok()
+                    })
+                    .ok()
+                    .flatten()
+                    .expect("the settings view");
+                for (style, individual) in scenes {
+                    view.update(cx, |view, cx| {
+                        feed(view, style, individual, cx);
+                        view.set_page(Page::Time, cx);
+                        if !view.is_expanded("time.coordinates") {
+                            view.toggle_expanded("time.coordinates", cx);
                         }
-                    })
-                    .ok();
-            }
-            cx.update(|cx| cx.quit());
-        })
-        .detach();
-    });
+                    });
+                    cx.background_executor()
+                        .timer(Duration::from_millis(700))
+                        .await;
+                    let scene = if individual { "per-display" } else { "linked" };
+                    let path = out.join(format!("{}-{scene}.bmp", style.name));
+                    handle
+                        .update(cx, |_, window, _| {
+                            let raw = HasWindowHandle::window_handle(window).map(|h| h.as_raw());
+                            if let Ok(RawWindowHandle::Win32(raw)) = raw {
+                                let image = capture::capture(HWND(raw.hwnd.get() as _));
+                                image.write_bmp(&path);
+                                println!("wrote {}", path.display());
+                            }
+                        })
+                        .ok();
+                }
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
 }

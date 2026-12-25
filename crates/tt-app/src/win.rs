@@ -23,7 +23,7 @@ use windows::Win32::System::JobObjects::{
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-use windows::core::{HSTRING, PWSTR};
+use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 fn win_err(e: windows::core::Error) -> io::Error {
     io::Error::from_raw_os_error(e.code().0 & 0xFFFF)
@@ -434,6 +434,40 @@ pub fn user_locale() -> String {
         return "en-US".into();
     }
     String::from_utf16_lossy(&buffer[..(len as usize - 1)])
+}
+
+/// The user's short time format, as Chromium's time inputs showed it:
+/// whether it uses a 12-hour clock (an `h` in the pattern; `H` is 24-hour),
+/// and the AM and PM designators. A 24-hour clock with "AM" and "PM" when
+/// Windows doesn't answer.
+pub fn clock_format() -> (bool, String, String) {
+    use windows::Win32::Globalization::{
+        GetLocaleInfoEx, LOCALE_S1159, LOCALE_S2359, LOCALE_SSHORTTIME,
+    };
+    let read = |kind: u32| {
+        let mut buffer = [0u16; 80];
+        // SAFETY: the buffer is writable and passed as a slice with its
+        // length; a null name is the user's default locale.
+        let len = unsafe { GetLocaleInfoEx(PCWSTR::null(), kind, Some(&mut buffer)) };
+        if len <= 1 {
+            String::new()
+        } else {
+            String::from_utf16_lossy(&buffer[..len as usize - 1])
+        }
+    };
+    let pattern = read(LOCALE_SSHORTTIME);
+    let or = |text: String, fallback: &str| {
+        if text.is_empty() {
+            fallback.to_owned()
+        } else {
+            text
+        }
+    };
+    (
+        pattern.contains('h'),
+        or(read(LOCALE_S1159), "AM"),
+        or(read(LOCALE_S2359), "PM"),
+    )
 }
 
 /// The Windows build number (`os.release()`'s third part): 22000 and up is

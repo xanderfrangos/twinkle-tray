@@ -607,15 +607,20 @@ pub(super) fn text_box(
         ui.window.focus(&handle, ui.cx);
     }
     let look = ui.look;
+    let focused = state.read(ui.cx).focus_handle(ui.cx).is_focused(ui.window);
     let input = Input::new(&state)
         .id(SharedString::from(format!("box-{id}")))
         .aria_label(spec.label)
         .disabled(spec.disabled)
         .bg(look.control_bg)
-        .border_color(look.control_border);
+        .border_color(look.control_border)
+        .w_full();
+    let boxed = div().relative().child(input).when(look.windows11, |d| {
+        d.child(crate::settings::controls::bottom_line(&look, focused))
+    });
     match spec.width {
-        Some(w) => input.w(px(w)).into_any_element(),
-        None => input.w_full().into_any_element(),
+        Some(w) => boxed.w(px(w)).into_any_element(),
+        None => boxed.w_full().into_any_element(),
     }
 }
 
@@ -651,13 +656,14 @@ pub(super) fn labelled_slider(
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap(px(10.0))
+                .gap(px(12.0))
                 .child(div().flex_1().child(slider))
+                // `.input--range[data-height="short"] .val`
                 .child(
                     div()
                         .flex_none()
                         .w(px(32.0))
-                        .text_size(px(14.0))
+                        .text_size(px(16.0))
                         .child(shown),
                 ),
         )

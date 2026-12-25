@@ -7,8 +7,7 @@
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use gpui::prelude::*;
-use gpui::{AnyElement, SharedString, div, px};
-use gpui_component::checkbox::Checkbox;
+use gpui::{AnyElement, div, px};
 use serde_json::{Map, Value, json};
 use tt_core::suncalc;
 
@@ -451,13 +450,16 @@ fn level_slider(
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(12.0))
+        .gap(px(5.0))
         .child(div().flex_1().min_w_0().child(bar))
+        // `.input--range .val`: 22 px, centred in 52
         .child(
             div()
                 .flex_none()
-                .w(px(36.0))
-                .text_size(px(14.0))
+                .w(px(52.0))
+                .mr(px(-10.0))
+                .text_size(px(22.0))
+                .text_center()
                 .child(display_level(&json!(level))),
         );
     div()
@@ -603,14 +605,13 @@ fn time_card(
     // ST5
     if can_sun {
         let label = ui.t("SETTINGS_TIME_USE_SUN_POSITION");
-        let handler =
-            ui.on(move |m, checked: &bool, now| m.set_adjustment_use_sun(index, *checked, now));
-        let checkbox = Checkbox::new(SharedString::from(format!("{id}.useSun")))
-            .checked(use_sun)
-            .label(label.clone())
-            .accessibility_label(label)
-            .on_click(handler);
-        row = row.input(checkbox);
+        let switch = ui.labelled_switch(
+            &format!("{id}.useSun"),
+            use_sun,
+            label,
+            move |m, on, now| m.set_adjustment_use_sun(index, on, now),
+        );
+        row = row.input(switch);
     }
     ui.row(row)
 }

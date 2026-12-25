@@ -253,7 +253,9 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    gpui_platform::application().run(move |cx| {
+    gpui_platform::application()
+        .with_assets(tt_ui::Icons)
+        .run(move |cx| {
         settings::init(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
@@ -284,6 +286,7 @@ fn main() {
                                     },
                                     settings: settings(first),
                                     theme: theme(first),
+                                    dark_frame: None,
                                 },
                                 window,
                                 cx,

@@ -173,119 +173,123 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    gpui_platform::application().run(move |cx| {
-        settings::init(cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: point(px(40.0), px(0.0)),
-                size: size(px(1024.0), px(720.0)),
-            })),
-            titlebar: None,
-            focus: false,
-            show: true,
-            ..Default::default()
-        };
-        cx.spawn(async move |cx| {
-            let handle = cx
-                .update(|cx| {
-                    cx.open_window(options, move |window, cx| {
-                        let view = cx.new(|cx| {
-                            SettingsWindow::new(
-                                SettingsOptions {
-                                    send: Rc::new(|channel: &str, data: Value| {
-                                        println!("send {channel} {data}")
-                                    }),
-                                    app: AppInfo {
-                                        version: "1.17.0".into(),
-                                        ..AppInfo::default()
+    gpui_platform::application()
+        .with_assets(tt_ui::Icons)
+        .run(move |cx| {
+            settings::init(cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: point(px(40.0), px(0.0)),
+                    size: size(px(1024.0), px(720.0)),
+                })),
+                titlebar: None,
+                focus: false,
+                show: true,
+                ..Default::default()
+            };
+            cx.spawn(async move |cx| {
+                let handle = cx
+                    .update(|cx| {
+                        cx.open_window(options, move |window, cx| {
+                            let view = cx.new(|cx| {
+                                SettingsWindow::new(
+                                    SettingsOptions {
+                                        send: Rc::new(|channel: &str, data: Value| {
+                                            println!("send {channel} {data}")
+                                        }),
+                                        app: AppInfo {
+                                            version: "1.17.0".into(),
+                                            ..AppInfo::default()
+                                        },
+                                        settings: settings(true),
+                                        theme: theme(true),
+                                        dark_frame: None,
                                     },
-                                    settings: settings(true),
-                                    theme: theme(true),
-                                },
-                                window,
-                                cx,
-                            )
-                        });
-                        settings::root(view, window, cx)
-                    })
-                })
-                .await
-                .expect("open the window");
-            let view = handle
-                .update(cx, |root, _, _| {
-                    root.view().clone().downcast::<SettingsWindow>().ok()
-                })
-                .ok()
-                .flatten()
-                .expect("the settings view");
-            for scene in &SCENES {
-                view.update(cx, |view, cx| {
-                    view.host_event("localization-updated", &localization(), cx);
-                    view.host_event("settings-updated", &settings(scene.win11), cx);
-                    view.host_event("theme-settings", &theme(scene.dark), cx);
-                    view.host_event("monitors-updated", &monitors(), cx);
-                    view.set_page(scene.page, cx);
-                    for id in OPEN {
-                        if !view.is_expanded(id) {
-                            view.toggle_expanded(id, cx);
-                        }
-                    }
-                    if scene.dialog {
-                        view.apply(
-                            |m, now| {
-                                m.open_add_feature("GSM7707");
-                                m.set_add_feature_text("0x12");
-                                m.confirm_add_feature(now)
-                            },
-                            cx,
-                        );
-                    }
-                });
-                cx.background_executor()
-                    .timer(Duration::from_millis(900))
-                    .await;
-                let mut last: Option<Vec<u8>> = None;
-                for n in 0..12 {
-                    let path = out.join(format!("{}-{n}.bmp", scene.name));
-                    let same = handle
-                        .update(cx, |_, window, _| {
-                            let raw = HasWindowHandle::window_handle(window).map(|h| h.as_raw());
-                            let Ok(RawWindowHandle::Win32(raw)) = raw else {
-                                return true;
-                            };
-                            let image = capture::capture(HWND(raw.hwnd.get() as _));
-                            let bytes = image.pixels.clone();
-                            if last.as_ref() == Some(&bytes) {
-                                return true;
-                            }
-                            image.write_bmp(&path);
-                            println!("wrote {}", path.display());
-                            last = Some(bytes);
-                            false
+                                    window,
+                                    cx,
+                                )
+                            });
+                            settings::root(view, window, cx)
                         })
-                        .unwrap_or(true);
-                    if same || scene.dialog {
-                        break;
-                    }
-                    handle
-                        .update(cx, |_, window, cx| {
-                            window.dispatch_event(
-                                PlatformInput::Scroll(ScrollEvent {
-                                    position: point(px(700.0), px(400.0)),
-                                    delta: ScrollDelta::Pixels(point(px(0.0), px(-560.0))),
-                                    ..Default::default()
-                                }),
+                    })
+                    .await
+                    .expect("open the window");
+                let view = handle
+                    .update(cx, |root, _, _| {
+                        root.view().clone().downcast::<SettingsWindow>().ok()
+                    })
+                    .ok()
+                    .flatten()
+                    .expect("the settings view");
+                for scene in &SCENES {
+                    view.update(cx, |view, cx| {
+                        view.host_event("localization-updated", &localization(), cx);
+                        view.host_event("settings-updated", &settings(scene.win11), cx);
+                        view.host_event("theme-settings", &theme(scene.dark), cx);
+                        view.host_event("monitors-updated", &monitors(), cx);
+                        view.set_page(scene.page, cx);
+                        for id in OPEN {
+                            if !view.is_expanded(id) {
+                                view.toggle_expanded(id, cx);
+                            }
+                        }
+                        if scene.dialog {
+                            view.apply(
+                                |m, now| {
+                                    m.open_add_feature("GSM7707");
+                                    m.set_add_feature_text("0x12");
+                                    m.confirm_add_feature(now)
+                                },
                                 cx,
                             );
-                        })
-                        .ok();
+                        }
+                    });
                     cx.background_executor()
-                        .timer(Duration::from_millis(400))
+                        .timer(Duration::from_millis(900))
                         .await;
+                    let mut last: Option<Vec<u8>> = None;
+                    for n in 0..12 {
+                        let path = out.join(format!("{}-{n}.bmp", scene.name));
+                        let same = handle
+                            .update(cx, |_, window, _| {
+                                let raw =
+                                    HasWindowHandle::window_handle(window).map(|h| h.as_raw());
+                                let Ok(RawWindowHandle::Win32(raw)) = raw else {
+                                    return true;
+                                };
+                                let image = capture::capture(HWND(raw.hwnd.get() as _));
+                                let bytes = image.pixels.clone();
+                                if last.as_ref() == Some(&bytes) {
+                                    return true;
+                                }
+                                image.write_bmp(&path);
+                                println!("wrote {}", path.display());
+                                last = Some(bytes);
+                                false
+                            })
+                            .unwrap_or(true);
+                        if same || scene.dialog {
+                            break;
+                        }
+                        handle
+                            .update(cx, |_, window, cx| {
+                                window.dispatch_event(
+                                    PlatformInput::Scroll(ScrollEvent {
+                                        position: point(px(700.0), px(400.0)),
+                                        delta: ScrollDelta::Pixels(point(px(0.0), px(-560.0))),
+                                        ..Default::default()
+                                    }),
+                                    cx,
+                                );
+                            })
+                            .ok();
+                        cx.background_executor()
+                            .timer(Duration::from_millis(400))
+                            .await;
+                    }
                 }
-            }
-            cx.update(|cx| cx.quit());
-        })
-        .detach();
-    });
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
 }

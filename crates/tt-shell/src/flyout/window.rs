@@ -55,6 +55,7 @@ const NOTIFY_CLASS: PCWSTR = w!("TwinkleTrayFlyoutNotify");
 const DWMWA_TRANSITIONS_FORCEDISABLED: i32 = 3;
 const DWMWA_CLOAK: i32 = 13;
 const DWMWA_USE_HOSTBACKDROPBRUSH: i32 = 17;
+const DWMWA_USE_IMMERSIVE_DARK_MODE: i32 = 20;
 const DWMWA_WINDOW_CORNER_PREFERENCE: i32 = 33;
 const DWMWA_BORDER_COLOR: i32 = 34;
 const DWMWA_SYSTEMBACKDROP_TYPE: i32 = 38;
@@ -69,6 +70,17 @@ pub fn borderless(hwnd: isize) {
     let hwnd = HWND(hwnd as _);
     attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND);
     attribute(hwnd, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE);
+}
+
+/// Tells Windows whether a window of ours is dark, for its frame and for the
+/// Mica behind it. GPUI follows the apps' theme; Twinkle Tray follows the
+/// taskbar's theme or the `theme` setting, as Electron's `nativeTheme` did.
+pub fn dark_frame(hwnd: isize, dark: bool) {
+    attribute(
+        HWND(hwnd as _),
+        DWMWA_USE_IMMERSIVE_DARK_MODE,
+        i32::from(dark),
+    );
 }
 
 fn attribute<T>(hwnd: HWND, attribute: i32, value: T) {

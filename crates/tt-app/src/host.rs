@@ -28,11 +28,11 @@ pub fn has_switch(args: &[String], name: &str) -> bool {
     })
 }
 
-/// `app.getPath("userData")`: `%APPDATA%\twinkle-tray` (plan 13.1). The
-/// arm64, Store and portable variants come with phase 6.
-pub fn config_dir() -> PathBuf {
+/// This build's folders (`configFilesDir` and `app.getPath("userData")`,
+/// plan 13.1): see [`crate::variant`].
+pub fn folders() -> crate::variant::Folders {
     let appdata = std::env::var_os("APPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    appdata.join("twinkle-tray")
+    crate::variant::folders(crate::variant::Variant::current(), &appdata, &app_dir())
 }
 
 /// Run the app. `argv` is the whole command line, program included.
@@ -95,14 +95,29 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    let config = custom_config.unwrap_or_else(config_dir);
-    if let Err(e) = std::fs::create_dir_all(&config) {
-        log::error!("Couldn't create {}: {e}", config.display());
+    let (config, user_data) = match custom_config {
+        Some(dir) => (dir.clone(), dir),
+        None => {
+            if crate::variant::Variant::current() == crate::variant::Variant::Portable {
+                match crate::variant::carry_over_portable_config(&app_dir()) {
+                    Ok(true) => log::info!("Copied the settings from resources\\config"),
+                    Ok(false) => {}
+                    Err(e) => log::error!("Couldn't copy the settings from resources\\config: {e}"),
+                }
+            }
+            let folders = folders();
+            (folders.config, folders.user_data)
+        }
+    };
+    for dir in [&config, &user_data] {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            log::error!("Couldn't create {}: {e}", dir.display());
+        }
     }
     let version = app_version();
     let opts = tt_host::Options {
         config_dir: config.clone(),
-        user_data_dir: config.clone(),
+        user_data_dir: user_data,
         app_path: app_dir(),
         is_dev: dev,
         app_version: version.clone(),

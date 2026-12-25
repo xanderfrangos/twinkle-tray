@@ -16,6 +16,8 @@
 //!   starting the installer, and the console switches.
 //! - [`host`]: the app itself, and [`core_thread`]: the thread that owns its
 //!   state.
+//! - [`variant`]: which build this is (installed, portable, Store) and its
+//!   folders.
 
 #![cfg(windows)]
 
@@ -32,5 +34,6 @@ pub mod single_instance;
 pub mod udp;
 pub mod ui;
 pub mod ui_link;
+pub mod variant;
 pub mod win;
 pub mod worker_process;

@@ -127,6 +127,9 @@ impl App {
                 ("version", tag.clone()),
                 ("downloadURL", asset.get("browser_download_url")),
                 ("filesize", asset.get("size")),
+                // Port: GitHub's checksum for the file, checked before it
+                // runs (`start_installer`)
+                ("sha256", release_sha256(&asset)),
                 ("changelog", release.get("body")),
                 ("show", false.into()),
                 ("error", false.into()),
@@ -269,6 +272,22 @@ impl App {
                 number_to_string(file_size)
             ));
         }
+        // Fix (plan section 9, item 18): the GitHub builds aren't signed
+        // (decided in phase 6), so the check is the file's SHA-256 against
+        // the one GitHub gives for the release file. GitHub has given one
+        // for every file uploaded since mid-2025.
+        let expected = self.latest_version().get("sha256");
+        if let Some(expected) = expected.as_str() {
+            let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+            let actual = sha256_hex(&bytes);
+            if actual != expected {
+                let _ = std::fs::remove_file(&path);
+                return Err(format!(
+                    "Update doesn't match its checksum! Expected: {expected}. Got: {actual}"
+                ));
+            }
+            info!("Checksum matches: {actual}");
+        }
         match self.shell_platform() {
             Some(platform) => platform.run_installer(&path),
             None => Err("Can't start the installer.".into()),
@@ -305,4 +324,24 @@ impl App {
         let version = version.clone();
         self.spawn(|app| async move { app.get_latest_update(version).await });
     }
+}
+
+/// GitHub's `digest` for a release file (`sha256:<hex>`), as lowercase hex,
+/// or undefined when it has none.
+fn release_sha256(asset: &Js) -> Js {
+    let digest = asset.get("digest");
+    match digest.as_str().and_then(|d| d.strip_prefix("sha256:")) {
+        Some(hex) if hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()) => {
+            Js::from(hex.to_ascii_lowercase())
+        }
+        _ => Js::Undefined,
+    }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }

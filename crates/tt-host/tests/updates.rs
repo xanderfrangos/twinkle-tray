@@ -352,3 +352,44 @@ fn running_the_update_checks_the_file_first() {
         assert_eq!(shell.installers.borrow().len(), 2);
     });
 }
+
+#[test]
+fn the_update_must_match_githubs_checksum() {
+    run(|| async {
+        let h = harness(Script::default(), json!({}));
+        let mut newest = release("v1.18.2", false, 1000);
+        // SHA-256 of 1000 zero bytes, as GitHub writes it
+        newest["assets"][0]["digest"] =
+            json!("sha256:541B3E9DAA09B20BF85FA273E5CBD3E80185AA4EC298E765DB87742B70138A53");
+        answer(&h, 200, &json!([newest]).to_string());
+        started(&h).await;
+        h.app.check_for_updates(false);
+        advance(100).await;
+        assert_eq!(
+            offered(&h).last().unwrap()["sha256"],
+            "541b3e9daa09b20bf85fa273e5cbd3e80185aa4ec298e765db87742b70138a53"
+        );
+        let shell = &h.platform.shell;
+        let path = h.dir.join("update.exe");
+
+        // The right size but other bytes: deleted, not run
+        std::fs::write(&path, vec![1u8; 1000]).unwrap();
+        assert!(!h.app.run_update(&Js::Num(1000.0)));
+        assert!(!path.exists());
+        assert!(shell.installers.borrow().is_empty());
+        assert_eq!(offered(&h).last().unwrap()["error"], true);
+
+        std::fs::write(&path, vec![0u8; 1000]).unwrap();
+        assert!(h.app.run_update(&Js::Num(1000.0)));
+        assert_eq!(shell.installers.borrow().len(), 1);
+    });
+}
+
+#[test]
+fn a_release_without_a_checksum_offers_none() {
+    run(|| async {
+        let h = found_update().await;
+        let latest = offered(&h).last().cloned().unwrap();
+        assert!(latest.get("sha256").is_none(), "{latest}");
+    });
+}

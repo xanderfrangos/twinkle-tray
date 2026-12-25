@@ -1334,6 +1334,25 @@ Done when: every row of the feature checklist is ticked on Windows 10 and Window
 
 Done when: a clean install, an upgrade from Electron and an uninstall all work for each package type, and settings survive the upgrade.
 
+**Status (2026-12-25): done on one PC, for x64; arm64 packages build but haven't been installed.** `packaging/build.ps1` builds the packages into `dist/rust`, and `packaging/README.md` describes them. Decided: no code signing. The Store signs its package, and the GitHub builds stay unsigned.
+
+| Step | State |
+|---|---|
+| 1. Installer | `packaging/nsis/installer.nsi`: a one-click, per-user NSIS installer (9.6 MB, against Electron's 88 MB). It keeps electron-builder's folder, exe name, uninstall entry (`5cfff8db-…`, winget's ProductCode), display name, uninstall strings and switches. The exe gets the app icon and the Electron exe's version details from `tt-app/build.rs`. |
+| 2. Upgrade from Electron | The installer closes the app: a Rust app through its helper window, so it saves its settings, and anything else after 3 s, with plain Windows calls (no WMI or PowerShell). It then deletes the Electron files itself, never runs the Electron uninstaller, and takes over the uninstall entry. Going back to an Electron installer works too: that installer runs this uninstaller with `--updated`, which keeps the settings. Tested in Windows Sandbox (`packaging/sandbox/run.ps1`) from the real 1.14.8, 1.16.7, 1.17.2 and 1.18.0-beta2 installers. Each run started the Electron app, set a setting, ran the Rust installer as the Electron updater does (no switches, with Electron running), reinstalled over the running Rust app silently as winget does, and uninstalled: 33 of 33 checks each. Going back to 1.17.2 after a fresh install: 19 of 19. A test build with its own identifiers runs the same logic beside a real install (`packaging/test-local.ps1`, 31 checks). |
+| 3. Portable | The `portable` feature: settings in `config\` beside the exe, other files in `%APPDATA%\twinkle-tray-portable`, as Electron's portable build did. The Electron portable build kept its settings in `resources\config`; they are copied across on first start. Checked in the Sandbox: unzipped over an Electron portable folder, it ran with the old settings and left the installed build's folder alone. |
+| 4. Store | `packaging/appx`: same identity, publisher, application id, `app\` folder, startup task id (`SlackStartup`) and alias. MinVersion rises to 1809. Registered and run in the Sandbox: the alias, the startup task and the package's `twinkle-tray-appx` folder are right. Windows only installs unsigned packages that have a startup task or alias in developer mode, from the folder, so tests register the folder. |
+| 5. WebView2 | Not needed. |
+| 6. Signing | Not done, by decision. Instead, the update check compares the download's SHA-256 with the checksum GitHub publishes for the file. GitHub has one for every file uploaded since mid-2025. The Authenticode check only applies if a build is ever signed. |
+| 7. Package managers | winget and Chocolatey (`brogers5/chocolatey-package-twinkle-tray`) run the installer with `/S` and the uninstall strings as written, so they need no change. **Scoop's manifest** (`ScoopInstaller/Extras`, `twinkle-tray.json`) unpacks electron-builder's inner `app-64.7z`, which the new installer doesn't have. Its `Expand-7zipArchive` step must go before the first Rust release reaches it. |
+
+Found while testing, and not changed: a fresh Rust app writes no settings file until a setting changes. Electron wrote an empty `{}` file at start, which also held nothing until a change, so nothing depends on the difference.
+
+Also in this phase:
+- The tray icon now uses Electron's icon number (3). Windows remembers "show on the taskbar" by the exe path and that number, so a pinned icon stays pinned after the upgrade.
+- The Rust CI build job packages both architectures and uploads the files. It hasn't run on GitHub yet.
+- Not checked: installing the arm64 packages (no arm64 PC), Windows 10, and the Scoop manifest with 7-Zip.
+
 ### Phase 7: Beta, soak, release
 
 1. Release on the existing `beta` branch setting. Electron stays on `master`.
@@ -1384,7 +1403,7 @@ These are not in the current app, or are there only informally. Each is cheap ne
 15. **No page with Node access.** The UI is Rust in the same process, so there is no web page to lock down. Should the settings-window fallback in section 4.5 be used, that page gets no Node access and can only send the listed messages.
 16. **Restrict the named pipe to the current user.** It is always on and has no key today.
 17. **Stop logging the UDP key.**
-18. **Verify updates before running them**: check the Authenticode signature of the downloaded installer matches the running app's publisher. Today only the file size is checked.
+18. **Verify updates before running them**: check the Authenticode signature of the downloaded installer matches the running app's publisher. Today only the file size is checked. (Phase 6: the GitHub builds stay unsigned, so the Rust app checks the file's SHA-256 against the checksum GitHub publishes for it, and the signature only when the running app is signed.)
 
 ### Things to keep because users rely on them
 
@@ -1581,7 +1600,7 @@ Things outside the code that existing installs, scripts and package managers dep
 | Run key value | `electron.app.Twinkle Tray` under `HKCU\...\CurrentVersion\Run` (keep the name; the old uninstaller also removes it by this name) |
 | App ID | `com.xanderfrangos.twinkle-tray` |
 | Store identity | `38002AlexanderFrangos.TwinkleTray`, alias `Twinkle-Tray.exe` |
-| Variant detection | By package name today (`twinkle-tray-appx`, `-portable`, `-arm64`); in Rust, by a build-time flag |
+| Variant detection | By package name today (`twinkle-tray-appx`, `-portable`, `-arm64`). In Rust (`tt-app/src/variant.rs`), portable is the `portable` feature, the Store build is the one with a package identity, and arm64 comes from the build target. Each keeps its Electron folder |
 
 ### 13.2 Worker protocol
 

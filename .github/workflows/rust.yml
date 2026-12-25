@@ -4,9 +4,9 @@ name: Rust
 # fixtures or the JavaScript the fixtures come from change.
 on:
   push:
-    paths: ['crates/**', 'Cargo.*', 'deny.toml', 'fixtures/**', 'src/**', 'tests/**', 'package*.json', '.github/workflows/rust.yml']
+    paths: ['crates/**', 'Cargo.*', 'deny.toml', 'fixtures/**', 'src/**', 'tests/**', 'package*.json', 'packaging/**', 'resources/appx/**', '.github/workflows/rust.yml']
   pull_request:
-    paths: ['crates/**', 'Cargo.*', 'deny.toml', 'fixtures/**', 'src/**', 'tests/**', 'package*.json', '.github/workflows/rust.yml']
+    paths: ['crates/**', 'Cargo.*', 'deny.toml', 'fixtures/**', 'src/**', 'tests/**', 'package*.json', 'packaging/**', 'resources/appx/**', '.github/workflows/rust.yml']
 
 env:
   CARGO_TERM_COLOR: always
@@ -63,11 +63,13 @@ jobs:
         run: cargo deny check
 
   build:
-    name: Build ${{ matrix.target }}
+    name: Build and package ${{ matrix.arch }}
     runs-on: windows-2025
     strategy:
       matrix:
-        target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
+        include:
+          - { arch: x64, target: x86_64-pc-windows-msvc }
+          - { arch: arm64, target: aarch64-pc-windows-msvc }
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@1.101.0 # keep in step with rust-toolchain.toml
@@ -78,3 +80,24 @@ jobs:
           key: ${{ matrix.target }}
       - name: Build
         run: cargo build --workspace --release --target ${{ matrix.target }}
+
+      # The installer, the portable zip and the Store package (plan phase 6)
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --no-progress -y
+          }
+
+      - name: Package
+        shell: pwsh
+        run: packaging\build.ps1 -Arch ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twinkle-tray-${{ matrix.arch }}
+          path: |
+            dist/rust/*.exe
+            dist/rust/*.zip
+            dist/rust/*.appx
+          if-no-files-found: error

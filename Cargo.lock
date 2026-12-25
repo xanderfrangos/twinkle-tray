@@ -5544,6 +5544,7 @@ dependencies = [
 name = "tt-app"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "futures",
  "gpui",
  "gpui_platform",
@@ -5609,6 +5610,7 @@ dependencies = [
  "futures",
  "log",
  "serde_json",
+ "sha2",
  "tokio",
  "tt-core",
  "tt-jsval",

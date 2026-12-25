@@ -101,9 +101,9 @@ unsafe fn publisher_of(state: HANDLE) -> Option<String> {
 
 /// Whether the installer at `installer` may run in place of the app at
 /// `running`. A signed app only runs installers validly signed by the same
-/// publisher. An unsigned app (a development build) keeps the Electron
-/// app's rule: the size check the caller already did is all there is, and
-/// this only logs.
+/// publisher. An unsigned app (every GitHub build: phase 6 decided against
+/// signing) relies on the caller's size and SHA-256 checks, and this only
+/// logs.
 pub fn check_installer(installer: &Path, running: &Path) -> Result<(), String> {
     decide(&signer(installer), &signer(running))
 }

@@ -69,7 +69,11 @@ const WM_SHELL_QUIT: u32 = WM_APP + 2;
 const WM_SHELL_TRAY: u32 = WM_APP + 3;
 /// `NIN_SELECT | NINF_KEY`; the windows crate lacks it.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
-const TRAY_ID: u32 = 1;
+/// The icon's `uID`. Windows remembers "show on the taskbar" by the
+/// executable's path and this number, and Electron's first tray icon gets 3
+/// (`NotifyIconHost`: a base of 2, plus a counter starting at 1). The same
+/// number keeps the icon where the user put it after an upgrade.
+const TRAY_ID: u32 = 3;
 /// The ids an application may give `RegisterHotKey`.
 const HOTKEY_IDS: RangeInclusive<i32> = 1..=0xBFFF;
 const REPLY_TIMEOUT: Duration = Duration::from_secs(2);

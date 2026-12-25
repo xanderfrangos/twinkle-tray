@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Microsoft Store package's manifest. packaging\build.ps1 fills in the
+  version, the architecture and the publisher.
+
+  Kept from the Electron package, which existing installs depend on: the
+  identity, the application id, the app in app\, the startup task's id
+  (electron-builder's "SlackStartup"; the app turns on the package's first
+  startup task, and Windows remembers its state by this id) and the
+  Twinkle-Tray.exe alias. MinVersion rises to 1809, the Rust app's minimum.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop rescap">
+  <Identity Name="38002AlexanderFrangos.TwinkleTray"
+    ProcessorArchitecture="${ARCH}"
+    Publisher='${PUBLISHER}'
+    Version="${VERSION}" />
+  <Properties>
+    <DisplayName>Twinkle Tray</DisplayName>
+    <PublisherDisplayName>Xander Frangos</PublisherDisplayName>
+    <Description>Manage the brightness of monitors from your system tray</Description>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+  <Applications>
+    <Application Id="TwinkleTray" Executable="app\Twinkle Tray.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        BackgroundColor="#6b479c"
+        DisplayName="Twinkle Tray"
+        Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png"
+        Description="Manage the brightness of monitors from your system tray">
+        <uap:DefaultTile Wide310x150Logo="assets\Wide310x150Logo.png" Square71x71Logo="assets\SmallTile.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="app\Twinkle Tray.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="SlackStartup" Enabled="true" DisplayName="Twinkle Tray" />
+        </desktop:Extension>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="app\Twinkle Tray.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="Twinkle-Tray.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

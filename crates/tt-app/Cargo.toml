@@ -7,6 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+build = "build.rs"
+
 [lib]
 name = "tt_app"
 path = "src/lib.rs"
@@ -36,6 +38,14 @@ tt-shell = { path = "../tt-shell" }
 tt-ui = { path = "../tt-ui" }
 tt-windows-utils = { path = "../tt-windows-utils" }
 tt-wmi = { path = "../tt-wmi" }
+
+[features]
+# The portable zip's build: settings in `config` beside the executable
+portable = []
+
+[build-dependencies]
+embed-resource = "3"
+serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [

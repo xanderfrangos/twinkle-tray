@@ -255,10 +255,9 @@ impl ShellPlatform for AppPlatform {
         }
     }
 
-    /// Port: the portable build (settings beside the executable) comes with
-    /// phase 6.
+    /// The `portable` feature's build (plan 13.1).
     fn is_portable(&self) -> bool {
-        false
+        crate::variant::Variant::current() == crate::variant::Variant::Portable
     }
 
     fn http_get(&self, url: &str) -> LocalBoxFuture<'static, Result<HttpResponse, String>> {

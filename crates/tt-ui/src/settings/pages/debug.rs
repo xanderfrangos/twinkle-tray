@@ -348,8 +348,9 @@ impl SettingsModel {
         }
     }
 
-    /// A slider moved (SD4): keeps the level and sends its message, on
-    /// every move (the power slider too, kept as today).
+    /// A slider moved (SD4): keeps the level and sends its message. The
+    /// view calls this on every move, but for the power slider only when
+    /// the drag ends.
     pub fn move_debug_slider(
         &mut self,
         monitor: &Value,
@@ -544,14 +545,18 @@ fn display_block(ui: &mut Ui, monitor: &Value) -> AnyElement {
         }
         let level = ui.win.model.debug_slider_level(monitor, slider);
         let target = monitor.clone();
-        let element = ui.slider(
-            &format!("debug.{key}.{}", slider.id()),
-            level,
-            min,
-            max,
-            format!("{} {}", slider.id(), jsx_text(monitor.get("name"))),
-            move |m, value, _| m.move_debug_slider(&target, slider, value),
-        );
+        let id = format!("debug.{key}.{}", slider.id());
+        let label = format!("{} {}", slider.id(), jsx_text(monitor.get("name")));
+        let on_change =
+            move |m: &mut SettingsModel, value, _| m.move_debug_slider(&target, slider, value);
+        // Fix (checklist SD4): dragging the power slider wrote every power
+        // state on the way (standby, suspend, off). It now writes once, where
+        // the drag ends.
+        let element = if slider == DebugSlider::Power {
+            ui.slider_on_release(&id, level, min, max, label, on_change)
+        } else {
+            ui.slider(&id, level, min, max, label, on_change)
+        };
         let glyph = match slider {
             DebugSlider::Brightness => icon("\u{E706}", true),
             DebugSlider::Contrast => icon("\u{E793}", true),

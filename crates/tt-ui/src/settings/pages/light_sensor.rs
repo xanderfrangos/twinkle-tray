@@ -168,9 +168,9 @@ impl SettingsModel {
     }
 
     /// `monitorSettings[key]` with one field changed. A display with no
-    /// entry gets `{ minLux: 5, maxLux: 250, enabled: true }` first, so
-    /// changing a lux value turns it on without it being ticked (SL8, kept
-    /// as today).
+    /// entry gets `{ minLux: 5, maxLux: 250, enabled: false }` first.
+    /// Fix (checklist SL8): it was `enabled: true`, so changing a lux value
+    /// turned the display on without it being ticked.
     fn set_lux_field(
         &mut self,
         monitor_key: &str,
@@ -185,7 +185,7 @@ impl SettingsModel {
         };
         let mut entry = match all.get(monitor_key) {
             Some(e) if crate::json::truthy(Some(e)) => e.clone(),
-            _ => json!({ "minLux": 5, "maxLux": 250, "enabled": true }),
+            _ => json!({ "minLux": 5, "maxLux": 250, "enabled": false }),
         };
         entry[field] = value;
         all.insert(monitor_key.to_owned(), entry);
@@ -726,8 +726,8 @@ mod tests {
     }
 
     #[test]
-    fn a_new_display_is_turned_on_by_its_lux() {
-        // SL8, kept as today
+    fn a_new_display_stays_off_when_its_lux_changes() {
+        // Fix (checklist SL8): it was turned on without being ticked
         let mut m = model();
         let key = "4&1&0&UID2";
         assert_eq!(
@@ -741,10 +741,12 @@ mod tests {
         let sent = m.set_lux(key, true, "300", Instant::now());
         assert_eq!(
             sent_sensor(&sent)["monitorSettings"][key],
-            json!({ "minLux": 5, "maxLux": 300, "enabled": true })
+            json!({ "minLux": 5, "maxLux": 300, "enabled": false })
         );
-        assert!(m.lux_range(key).enabled);
+        assert!(!m.lux_range(key).enabled);
         let later = Instant::now() + Duration::from_secs(1);
+        m.set_lux_enabled(key, true, later);
+        assert!(m.lux_range(key).enabled);
         m.set_lux_enabled(key, false, later);
         m.set_lux(key, false, "abc", later);
         let range = m.lux_range(key);

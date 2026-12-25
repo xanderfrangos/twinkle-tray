@@ -170,14 +170,20 @@ impl App {
         };
         let defaults = tt_settings::defaults::defaults(&mut env);
         let defaults = Js::from_json(&serde_json::Value::Object(defaults));
-        self.st().settings = defaults;
+        self.st().settings = defaults.clone();
         info!("Resetting settings");
         let known = Js::obj();
         self.st().last_known_displays = Some(known.clone());
         if std::fs::write(self.opts.known_displays_path(), known.stringify()).is_err() {
             log::error!("Couldn't update known displays file.");
         }
-        self.write_settings(&obj([("userClosedIntro", true.into())]), true, true);
+        // Fix (checklist SG23): only `userClosedIntro` was processed as new,
+        // so hotkeys, the light sensor, the DDC/CI method and everything else
+        // applied on a change kept their old values until a restart. Every
+        // setting is processed now.
+        let all = defaults.shallow_copy();
+        all.put("userClosedIntro", true);
+        self.write_settings(&all, true, true);
     }
 
     /// `request-colors`: the accent colours, then the theme.

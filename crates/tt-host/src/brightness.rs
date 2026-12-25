@@ -1181,8 +1181,11 @@ impl App {
         let mut count = 0;
         for monitor in self.monitors().values() {
             let kind = monitor.get("type");
-            if matches!(kind.as_str(), Some("ddcci" | "wmi" | "software"))
-                || self.uses_gamma_slider(&monitor)
+            // Fix (plan section 11): a Studio Display wasn't counted
+            if matches!(
+                kind.as_str(),
+                Some("ddcci" | "wmi" | "software" | "studio-display")
+            ) || self.uses_gamma_slider(&monitor)
             {
                 count += 1;
                 total += monitor.get("brightness").to_number();

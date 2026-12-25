@@ -1118,6 +1118,16 @@ Done when: the comparison scripts show no differences on the test machines, and 
 
 **Status (2026-11-25): steps 1 to 3 done on one machine; step 3's beta release and step 4 not started.**
 
+**Status (2026-12-24): step 4 done, apart from `tt-acrylic`, which the composition material replaced (section 7).** Each crate ports its C++ or npm module, with unit tests for its pure parts and an example that was run on the test machine. The host gets them through `tt-app/src/platform.rs`; only Yoctopuce sensors (HTTP to the hub, section 6) still report unavailable.
+
+| Crate | Ported from | Checked on the test machine | Not checked |
+|---|---|---|---|
+| `tt-active-window` | `node-active-window` (`ActiveWindow.cpp`): the foreground and title-change hooks, the title, the exe's description as `application`, the path, and the real app behind `ApplicationFrameHost.exe` | Real foreground changes reported; in the app, a profile matched Notepad | A Store app's frame (none was open). Port: it reports the current window as it subscribes, and each subscription has its own thread |
+| `tt-windows-utils::media_status` | `windows_media_status.cc` | The manager starts; with no media session the status is "closed" | Any other status, and its events firing. Port: one watcher thread keeps the manager and caches the status (events plus a recheck every 5 s), so the once-a-second ask never waits |
+| `tt-windows-utils::window_utils` | `getForegroundWindow` and `getWindowFullscreen` from `windows_window_utils.cc` | The answer with ordinary windows in front | A real fullscreen window (the rule has geometry tests). The other window helpers become direct calls in the shell |
+| `tt-ambient-sensor` | `windows_ambient_sensor.cc`, on the same COM Sensor API (not WinRT, which has no sensor state and other ids) | No sensor here: an empty list and a null lux, as the C++ module gives here | Every call that reads a real sensor. Port: calls run on one worker thread in the multithreaded apartment, with a 1 s timeout |
+| `tt-studio-display` | `studio-display-control` and the `usb` fallback, on HID feature reports through the `windows` crate (not `hidapi`); wired into `tt-monitors` as `Monitors.js` uses them | No Studio Display here: none found, and the worker makes the same two calls as before, so the 10 replays are unchanged | Every read and write on a real display, the serial number matching the one libusb read (saved settings use it), the XDR and the 2026 model. Writes go only to a device that is still an Apple Studio Display when it is opened |
+
 Test machine: Windows 11, three external monitors over DDC/CI (Gigabyte GBT2729, LG GSM7707, Dell DELA0B8), no internal panel, HDR off.
 
 | Crate | Ported from | `ttctl` | Comparison with the Node module |
@@ -1173,7 +1183,7 @@ Done when: replay tests pass, and a beta running the Rust worker has gone one re
 
 **Status (2026-11-25): steps 1 to 5 written; replay tests pass; the beta release is still to come.**
 
-- **`tt-monitors`** ports `Monitors.js` function by function, in the same order and with the same checks. `Monitors.js` relies on JavaScript's shared references (one brightness array sits in the VCP cache, the feature list and `brightnessValues` at once, so a write through one shows in the others) and on `undefined` fields vanishing from messages. Plain Rust structs would change what it reports, so the port runs on a small JavaScript-like value type (`jsval.rs`) that keeps both. Deliberate differences are marked "Port:" in the code: the WMIC fallback is gone (plan 5.3), and Apple Studio Displays aren't supported yet (they need `tt-studio-display`, phase 2 step 4).
+- **`tt-monitors`** ports `Monitors.js` function by function, in the same order and with the same checks. `Monitors.js` relies on JavaScript's shared references (one brightness array sits in the VCP cache, the feature list and `brightnessValues` at once, so a write through one shows in the others) and on `undefined` fields vanishing from messages. Plain Rust structs would change what it reports, so the port runs on a small JavaScript-like value type (`jsval.rs`) that keeps both. Deliberate differences are marked "Port:" in the code: the WMIC fallback is gone (plan 5.3), and Apple Studio Displays came later, with `tt-studio-display` (phase 2 step 4).
 - **Hardware behind one interface** (step 2): every call `Monitors.js` makes into a Node module is one `Hardware::call(module, function, args)`, with the module's own JSON shapes. `real.rs` sends each call to the phase 2 crate; `replay.rs` plays back a recording and checks the calls match.
 - **`tt-monitor-worker.exe --monitor-worker`** (step 3): messages one per line on stdin and stdout, logs on stderr, below-normal priority, exits when stdin closes.
 - **Recordings** (phase 0 step 5, done here): `fixtures/worker/record.cjs` runs the real `Monitors.js` with its hardware modules wrapped, and records every message in and out and every hardware call with its result. 10 sessions: 4 on this machine's monitors (start-up with each validation method, quick refreshes, brightness and contrast writes restored afterwards, settings changes such as blocking a display) and 6 on scripted hardware (a laptop panel over WMI, HDR on, DDC/CI errors and a null handle, hot-plug, crash evidence from a previous session, the gamma fallback). About 1 MB.
@@ -1229,7 +1239,7 @@ Fixed from section 11 in this phase: the worker send that could wait forever, th
 
 An audit after the phase 4 commit fixed, in the port: the Rust host running beside the installed app and both saving one settings file (it now refuses to start while the command pipe is served, unless `--user-data-dir` points elsewhere); a deleted settings file bringing back an old `.bak`, and a broken one being lost after two saves (it is now kept as `settings.corrupt.json`, and a broken file never replaces a good backup); closing the console skipping the quit steps; `--Overlay` rescheduling itself every 333 ms without a panel window; the schedule reading a clock fixed at start, so it missed clock changes; the app language following the regional format instead of the display language; `isWin11` written as true on Windows 10; a sun-time offset large enough to overflow; the background tick asking for a forced update check; the pre-1.16 known-displays reset never applied; and a missing laptop-panel level becoming 50%. In the Electron app's beta wiring: the fallback to Monitors.js only firing before "ready", which the worker sends before touching hardware (two stops now also fall back), and release builds not requiring the Rust parts. The section 11 rows marked "found in the audit" were fixed at the same time.
 
-Not done: the Windows services automation needs beyond idle time and the time zone (foreground window, media status, light sensors, global hotkeys, raw input, geolocation) wait for phase 2 step 4 and phase 5, and report unavailable until then. The flyout and tray hooks are phase 5. The hosted app shares the Electron build's command pipe name, so it won't start while the Electron Twinkle Tray runs, except with a separate `--user-data-dir`.
+Not done: the Windows services automation needs beyond idle time and the time zone (foreground window, media status, light sensors, global hotkeys, raw input, geolocation) wait for phase 2 step 4 and phase 5, and report unavailable until then. (2026-12-24: all of them are in now, apart from Yoctopuce sensors.) The flyout and tray hooks are phase 5. The hosted app shares the Electron build's command pipe name, so it won't start while the Electron Twinkle Tray runs, except with a separate `--user-data-dir`.
 
 ### Phase 5: Shell and UI (swap C)
 
@@ -1480,8 +1490,8 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | A pending settings save is not flushed at quit | `electron.js:1255` |
 | Switching between two brightness profiles overwrites the saved pre-profile levels | `electron.js:4392` |
 | Light-sensor change detection uses the default lux range, not each display's | `light-sensor/sensors/*` |
-| Profile overlay options are mislabelled in settings | `SettingsWindow.jsx:1920` |
-| Settings are re-processed, including a registry write and tray rebuild, on every tray click | `electron.js:2358`, `:4986` |
+| Profile overlay options are mislabelled in settings (fixed in the port) | `SettingsWindow.jsx:1920` |
+| Settings are re-processed, including a registry write and tray rebuild, on every tray click (fixed in the port: they are only sent) | `electron.js:2358`, `:4986` |
 | Setting a slider's value through the accessibility tree moves the slider but sends no brightness change (seen in experiment 5; most likely the same in Electron) | `Slider.jsx:87` |
 | The bundled command-line client sends its arguments under `data`, but the host reads them from the top level. Only `list` works, because it takes none | `Utils.js:38`, `electron.js:6368` |
 | Pipe and UDP `set` with `monitor: "all"` always sets brightness, whatever `vcp` says | `electron.js:6468` |
@@ -1491,8 +1501,8 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | The legacy DDC/CI method leaves `handleIsValid` uninitialized | `ddcci.cc:755` |
 | WMI monitor names with non-ASCII characters come out garbled (the Rust port already decodes them correctly) | `wmi-bridge.cc:112` |
 | The DDC/CI brightness fallback to the VCP cache can never match: wrong key and wrong code name | `Monitors.js:1688` |
-| Going to sleep clears the two display-change timers but leaves them set, so later metrics-change re-applies skip themselves until another display change completes (found in phase 4; ported as is) | `electron.js:4169` |
-| A display-change timer that ends resets `handleChangeTimeout2` even when a newer event replaced it, so resume and presence can no longer cancel the newer one (found in phase 4; ported as is) | `electron.js:5563` |
+| Going to sleep clears the two display-change timers but leaves them set, so later metrics-change re-applies skip themselves until another display change completes (found in phase 4; fixed in the port) | `electron.js:4169` |
+| A display-change timer that ends resets `handleChangeTimeout2` even when a newer event replaced it, so resume and presence can no longer cancel the newer one (found in phase 4; fixed in the port) | `electron.js:5563` |
 | A volume hotkey offset below 0 is sent as a negative value, which a DDC/CI u16 wraps to full volume (fixed in the port) | `electron.js:1944` |
 | A worker that dies before it is ready leaves "starting" set, so no worker starts again until a resume, and every send waits for it forever (found in the audit; fixed in the port) | `electron.js:248`, `:368` |
 | A write in the moment after quit can start a new worker, which could undo the gamma ramps quit just restored (found in the audit; fixed in the port) | `electron.js:248`, `:368` |
@@ -1501,17 +1511,18 @@ A rewrite will either copy these or fix them. Decide each one deliberately. Reco
 | With idle dimming off, the short idle check starts at 3 minutes but "wakes" against the 5-minute setting, so brightness is re-applied every few seconds until 5 minutes (found in the audit; fixed in the port) | `electron.js:5741`, `:5783` |
 | `--Set`/`--Offset` or pipe and UDP `set` with a value that isn't a number stores NaN as the brightness (found in the audit; fixed in the port) | `electron.js:6203`, `:2194` |
 | Legacy `{ id, order }` display order entries without a number sort inconsistently (found in the audit; fixed in the port: they go last) | `electron.js:1018` |
+| An attached 2026 Studio Display (product 0x1118, found by the `usb` fallback) makes `getStudioDisplay` throw, because the fallback's objects have no `getModelName`, so no Studio Display is found at all (found in phase 2 step 4; fixed in the port: it is named "Apple Studio Display") | `Monitors.js:1054` |
 
 **Decide (behaviour change users may notice)**
 
-The panel and overlay rows of `FEATURE_CHECKLIST.md` tagged "Bug" (found in phase 5c) belong here too: brightness sent only once a drag rests (C20), the layout depending on display order (C12, C13), linked levels moving hidden displays (C29), the SDR slider not following new data (C42), the lock leaving the wheel and keyboard working (C55), the right-hand taskbar placement (W15), the overlay's count and position (O12, O13), and the rest listed there. The Rust panel keeps each as today, marked with its row id, until decided.
+Decided 2026-12-24: fix all of these, except brightness being sent only once a drag rests (C20), which stays as it is for now. Fixed in the port, each marked in the code and the checklist with its row id: the layout depending on display order (C13), the remap re-send lost while hidden (C25), linked levels moving hidden displays (C29), the SDR slider not following new data (C42), the lock leaving the wheel, keys and buttons working (C55), the overlay's row count (O12), the "aggressive" overlay minimising the settings window for the panel too (S7), and on the settings pages SG14, SG23, SF17, ST3, ST13, SH6 and SH7, SH21, SL8, SD4, SD11, SD20, IW8 and IW9. The right-hand taskbar placement (W15), the overlay's position (O13) and the Windows 10 overlay's acrylic (O11) don't happen in the port's design.
 
 
 | Behaviour | Where |
 |---|---|
-| Time of day does not wrap: before the first event of the day, nothing applies | `electron.js:5863` |
-| The metrics-change handler uses 7 s for its debounce and 3 s for its block from the same setting | `electron.js:5668` |
-| Studio Display is not counted in the tray percentage | `electron.js:4880` |
+| Time of day does not wrap: before the first event of the day, nothing applies (fixed in the port: the day's last event carries on from yesterday, and an animated schedule blends from it) | `electron.js:5863` |
+| The metrics-change handler uses 7 s for its debounce and 3 s for its block from the same setting (fixed in the port: the block lasts as long as the debounce) | `electron.js:5668` |
+| Studio Display is not counted in the tray percentage (fixed in the port) | `electron.js:4880` |
 
 **Do not port (dead code)**
 

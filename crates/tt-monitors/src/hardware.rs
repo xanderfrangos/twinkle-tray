@@ -34,11 +34,36 @@ pub type HwResult = Result<Option<Value>, HwError>;
 /// | `wmi-bridge` | `getMonitors`, `getBrightness`, `setBrightness` |
 /// | `windows-hdr` | `getDisplays`, `setSDRBrightness` |
 /// | `tt-windows-utils` | `DisplayBrightness.getBrightness`, `DisplayBrightness.setBrightness` |
-/// | `studio-display-control` | `getDisplays` |
-/// | `usb` | `getDeviceList` |
+/// | `studio-display-control` | `getDisplays`, `Display.getBrightness`, `Display.setBrightness` |
+/// | `usb` | `getDeviceList`, `Device.controlTransfer` |
 ///
 /// Arguments are JSON, with `None` for `undefined`. Async functions return
 /// their awaited value.
+///
+/// Apple Studio Displays: the JavaScript holds the modules' objects (the
+/// module's `Display`, a `usb` `Device`) and calls their methods. Here a
+/// display is named by its USB serial number, which comes with the list;
+/// the JavaScript read it later with `getSerialNumber` (`getStringDescriptor`
+/// for a `usb` device). A serial number that can't be read is left out.
+///
+/// - `studio-display-control.getDisplays()`: the displays the module finds
+///   (product 0x1114 or 0x1116), as
+///   `[{ "serialNumber": "…", "productId": 4372, "modelName": "Apple Studio Display" }]`
+///   (`getSerialNumber()`, `getProductId()`, `getModelName()`).
+/// - `Display.getBrightness(serialNumber)`: the brightness in percent, a
+///   fraction (`nitsToPercent`).
+/// - `Display.setBrightness(serialNumber, percent)`: `undefined`. Throws
+///   "expected percent within range [0, 100]" outside 0 to 100.
+/// - `usb.getDeviceList()`: the devices, as
+///   `[{ "deviceDescriptor": { "idVendor": 1452, "idProduct": 4376 }, "serialNumber": "…" }]`.
+///   The real backend lists only Studio Displays (any of the three products),
+///   the only devices `Monitors.js` looks for.
+/// - `Device.controlTransfer(serialNumber, bmRequestType, bRequest, wValue,
+///   wIndex, dataOrLength)`: what `Monitors.js`'s fallback sends (:1096,
+///   :1102). Reading, `(…, 161, 1, 769, 7, 7)` returns the report's bytes
+///   (`[1, low, high, 0, 0, 0, 0]`); writing, `(…, 33, 9, 769, 7, [1, low,
+///   high, 0, 0, 0, 0])` returns the number of bytes sent. The real backend
+///   refuses any other request.
 pub trait Hardware {
     fn call(&mut self, module: &str, function: &str, args: &[Option<Value>]) -> HwResult;
 

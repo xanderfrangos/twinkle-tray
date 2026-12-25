@@ -429,6 +429,8 @@ mod tests {
             (left.corner, left.slide_from),
             (Corner::BottomLeft, Some(Edge::Left))
         );
+        // On the screen's bottom edge (checklist W15: the JavaScript raised
+        // it by the taskbar's width)
         let right = place(&s(Edge::Right), &panel(true), &NONE);
         assert_eq!(right.window, rect(2512 - 380, 1440 - 324, 2512, 1440));
         assert_eq!(
@@ -560,6 +562,10 @@ mod tests {
         // A top taskbar leaves it at the bottom of the work area
         let p = place(&screen(0, Edge::Top, 48, false, 1.0), &r, &NONE);
         assert_eq!(p.window.bottom, 1440);
+        // Centred on the work area beside a left taskbar (checklist O13: the
+        // JavaScript left out the work area's origin)
+        let p = place(&screen(0, Edge::Left, 48, false, 1.0), &r, &NONE);
+        assert_eq!(p.window, rect(48 + 1148, 1440 - 78, 48 + 1148 + 216, 1440));
     }
 
     #[test]

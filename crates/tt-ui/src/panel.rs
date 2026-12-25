@@ -499,7 +499,8 @@ impl Panel {
                 }
             }));
         if !locked {
-            // C54, C55: the lock stops presses on the bar only
+            // C54: the lock stops presses on the bar (and the model ignores
+            // every other way of moving it, C55)
             bar = bar.on_mouse_down(
                 MouseButton::Left,
                 cx.listener({
@@ -817,6 +818,7 @@ impl Panel {
                     .truncate()
                     .child(name.name.clone()),
             );
+        let locked = self.model.sliders_locked();
         if let Some(power) = &name.power {
             let key = power.monitor.clone();
             let focus = self.focus_handle(format!("power-{key}"), cx);
@@ -835,8 +837,10 @@ impl Panel {
                     .p(px(6.0))
                     .my(px(-6.0))
                     .cursor(CursorStyle::PointingHand)
-                    .opacity(0.7)
-                    .hover(|s| s.opacity(1.0))
+                    // Fix (checklist C55): dimmed while locked, as the
+                    // sliders are
+                    .opacity(if locked { 0.35 } else { 0.7 })
+                    .when(!locked, |b| b.hover(|s| s.opacity(1.0)))
                     .text_size(px(14.0))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let messages = this.model.toggle_power(&key);
@@ -969,7 +973,9 @@ impl Panel {
                     .flex_wrap()
                     .gap(px(3.0))
                     .role(Role::Group)
-                    .aria_label(label.clone());
+                    .aria_label(label.clone())
+                    // Fix (checklist C55)
+                    .when(self.model.sliders_locked(), |b| b.opacity(0.35));
                 for (i, option) in options.iter().enumerate() {
                     let key = monitor.clone();
                     let code = option.code.clone();

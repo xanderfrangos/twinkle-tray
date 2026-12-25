@@ -378,8 +378,10 @@ pub struct PanelModel {
     slider_in_use: HashMap<String, (f64, Instant)>,
     last_remaps: Option<Value>,
     features: HashMap<String, FeatureState>,
-    /// The SDR sliders' levels: the first value seen, then the user's (C42).
+    /// The SDR sliders' levels: from the data, or the user's (C42).
     sdr: HashMap<String, f64>,
+    /// Until when each SDR slider ignores new data, after the user moved it.
+    sdr_in_use_until: HashMap<String, Instant>,
 }
 
 impl Default for PanelModel {
@@ -436,6 +438,7 @@ impl PanelModel {
             last_remaps: None,
             features: HashMap::new(),
             sdr: HashMap::new(),
+            sdr_in_use_until: HashMap::new(),
         }
     }
 
@@ -596,10 +599,24 @@ impl PanelModel {
                     state.values.insert(vcp, value);
                 }
             }
-            // C42 (Bug, kept): the SDR slider keeps the first value it saw
-            self.sdr
-                .entry(key)
-                .or_insert_with(|| cap(number(monitor.get("sdrLevel"))));
+            // Fix (checklist C42): the SDR slider kept the first value it
+            // saw. It now follows new data, as the feature sliders do,
+            // except for a second after the user moved it.
+            let in_use = self
+                .sdr_in_use_until
+                .get(&key)
+                .is_some_and(|until| *until > now);
+            let level = monitor.get("sdrLevel").filter(|v| v.is_number());
+            match level {
+                Some(level) if !in_use => {
+                    self.sdr.insert(key, cap(to_number(level)));
+                }
+                _ => {
+                    self.sdr
+                        .entry(key)
+                        .or_insert_with(|| cap(number(monitor.get("sdrLevel"))));
+                }
+            }
         }
     }
 
@@ -737,12 +754,13 @@ impl PanelModel {
     }
 
     /// The last display, in the order received, that gets a slider: the one
-    /// the linked slider shows (C29).
+    /// the linked slider shows (C29). Fix (checklist C29): a hidden display
+    /// is left out, as it is from moving.
     fn linked_monitor(&self) -> Option<(&String, &Value)> {
         self.monitors
             .iter()
             .rev()
-            .find(|(_, m)| m.is_object() && self.has_slider(m))
+            .find(|(key, m)| m.is_object() && self.has_slider(m) && !self.hidden(key))
     }
 
     /// The translation of a key (L1).
@@ -784,7 +802,18 @@ impl PanelModel {
         let sorted = self.sorted();
         // C12: the extended layout is used when any display has a feature
         // slider turned on
-        let mut use_features = sorted.iter().any(|(_, m)| {
+        let shown = |key: &str, m: &Value| {
+            let hdr = str_field(m, "hdr");
+            (self.is_adjustable(m) || hdr == Some("active"))
+                && !self.hidden(key)
+                && self.has_slider(m)
+        };
+        // C40
+        let shows_hdr = |key: &str, m: &Value| {
+            (str_field(m, "hdr") == Some("active") || truthy(self.per_display("hdrDisplays", key)))
+                && !truthy(self.per_display("sdrAsMainSliderDisplays", key))
+        };
+        let use_features = sorted.iter().any(|(_, m)| {
             let enabled = self.monitor_features(m).and_then(Value::as_object);
             let settings = self.feature_settings(m);
             enabled.into_iter().flatten().any(|(vcp, on)| {
@@ -792,25 +821,19 @@ impl PanelModel {
                     && truthy(Some(on))
                     && !truthy(settings.and_then(|s| path(s, &[vcp, "linked"])))
             })
-        });
+        })
+            // Fix (checklist C13): a display with an SDR row moves every
+            // display to the extended layout. React set this during the
+            // loop, so only the displays after it in the order moved.
+            || sorted.iter().any(|(key, m)| shown(key, m) && shows_hdr(key, m));
 
         let mut blocks = Vec::new();
         for (key, m) in sorted {
             let hdr = str_field(m, "hdr");
-            if (!self.is_adjustable(m) && hdr != Some("active")) || self.hidden(key) {
+            if !shown(key, m) {
                 continue;
             }
-            if !self.has_slider(m) {
-                continue;
-            }
-            // C40
-            let show_hdr = (hdr == Some("active") || truthy(self.per_display("hdrDisplays", key)))
-                && !truthy(self.per_display("sdrAsMainSliderDisplays", key));
-            if show_hdr {
-                // C13 (Bug, kept): this also moves the displays after this
-                // one, but not those before it, to the extended layout
-                use_features = true;
-            }
+            let show_hdr = shows_hdr(key, m);
             let name = self.monitor_name(m);
             let power = self.power_button(key, m);
             // C43
@@ -1079,10 +1102,13 @@ impl PanelModel {
     /// wheel, keys, the number box or the accessibility tree. A level that is
     /// already shown sends nothing.
     ///
-    /// The sliders-locked state is not checked here: as in the React panel,
-    /// it only stops mouse presses on the bar (C55, Bug, kept), which the view
-    /// does.
+    /// Fix (checklist C55): while the sliders are locked nothing moves. The
+    /// React lock stopped only mouse presses on the bar, so the wheel, keys,
+    /// input buttons and power button still worked.
     pub fn set_slider(&mut self, id: &SliderId, level: f64, now: Instant) -> Vec<Message> {
+        if self.sliders_locked {
+            return Vec::new();
+        }
         let level = cap(level);
         if self.slider_level(id) == Some(level) {
             return Vec::new();
@@ -1091,7 +1117,7 @@ impl PanelModel {
             SliderId::Brightness(key) => self.brightness_changed(Some(key), level, now),
             SliderId::Linked => self.brightness_changed(None, level, now),
             SliderId::Feature(key, vcp) => self.feature_changed(key, vcp, level, now),
-            SliderId::Sdr(key) => self.sdr_changed(key, level),
+            SliderId::Sdr(key) => self.sdr_changed(key, level, now),
         }
     }
 
@@ -1122,7 +1148,6 @@ impl PanelModel {
         let count = self.num_monitors();
         let until = now + SLIDER_IN_USE;
         if count > 0 {
-            // C29 (Bug, kept): linked moves every display, hidden ones too
             let keys: Vec<String> = match key {
                 Some(key) if !self.linked => self
                     .monitors
@@ -1130,7 +1155,14 @@ impl PanelModel {
                     .then(|| key.clone())
                     .into_iter()
                     .collect(),
-                _ => self.monitors.keys().cloned().collect(),
+                // Fix (checklist C29): linked moved every display, hidden
+                // ones too
+                _ => self
+                    .monitors
+                    .keys()
+                    .filter(|key| !self.hidden(key))
+                    .cloned()
+                    .collect(),
             };
             for key in keys {
                 if let Some(Value::Object(m)) = self.monitors.get_mut(&key) {
@@ -1186,11 +1218,13 @@ impl PanelModel {
     }
 
     /// C41: sent at once, even while hidden.
-    fn sdr_changed(&mut self, key: &str, level: f64) -> Vec<Message> {
+    fn sdr_changed(&mut self, key: &str, level: f64, now: Instant) -> Vec<Message> {
         let Some(id) = self.monitors.get(key).and_then(|m| m.get("id")).cloned() else {
             return Vec::new();
         };
         self.sdr.insert(key.to_owned(), level);
+        self.sdr_in_use_until
+            .insert(key.to_owned(), now + SLIDER_IN_USE);
         vec![Message::now(
             "set-sdr-brightness",
             json!({ "monitor": id, "value": num(level.trunc()) }),
@@ -1199,6 +1233,10 @@ impl PanelModel {
 
     /// An input source button (C34), sent while visible (C38).
     pub fn select_input(&mut self, key: &str, code: &Value, now: Instant) -> Vec<Message> {
+        // Fix (checklist C55)
+        if self.sliders_locked {
+            return Vec::new();
+        }
         let Some(id) = self.monitors.get(key).and_then(|m| m.get("id")).cloned() else {
             return Vec::new();
         };
@@ -1225,6 +1263,10 @@ impl PanelModel {
     /// The power button (C46, C47): `sleep-display`, and the stored state
     /// flips so the label does.
     pub fn toggle_power(&mut self, key: &str) -> Vec<Message> {
+        // Fix (checklist C55)
+        if self.sliders_locked {
+            return Vec::new();
+        }
         let off_value = self
             .settings
             .get("ddcPowerOffValue")
@@ -1336,11 +1378,10 @@ impl PanelModel {
         self.levels_changed = false;
         self.timer_reset = Some(now);
         let changed = std::mem::take(&mut self.changed);
-        // C22, C25 (Bug, kept): the preload drops the send while hidden, so a
-        // remap change while the panel is closed sends nothing
-        if !self.visible {
-            return Vec::new();
-        }
+        // C22: the preload dropped sends while hidden, which the check above
+        // keeps for the user's changes. Fix (checklist C25): a remap change's
+        // re-send now goes while hidden too; it was lost, so the new limits
+        // waited for the next change.
         self.monitors
             .iter()
             .filter(|(key, m)| changed.contains(key) && m.is_object() && self.is_adjustable(m))

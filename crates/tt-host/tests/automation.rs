@@ -227,6 +227,30 @@ fn the_hotkey_overlay_shows_for_3_s() {
     });
 }
 
+#[test]
+fn the_overlay_counts_rows_as_the_panel_does() {
+    run(|| async {
+        // Fix (checklist O12): a DDC/CI display with no brightness control
+        // has no slider, and one with only HDR has one
+        let mut no_control = keyed("UID2", 50.0);
+        no_control["brightnessType"] = json!(0);
+        let mut hdr_only = keyed("UID3", 50.0);
+        hdr_only["type"] = json!("none");
+        hdr_only["hdr"] = json!("active");
+        let h = harness(
+            script_with(vec![keyed("UID1", 50.0), no_control, hdr_only]),
+            json!({}),
+        );
+        h.platform.automation.has_panel_window.set(true);
+        started(&h).await;
+        assert!(h.app.hotkey_overlay_show());
+        assert_eq!(
+            *h.platform.automation.overlay_shows.borrow(),
+            [(2, "safe".to_owned())]
+        );
+    });
+}
+
 // --- Brightness keys ---
 
 #[test]
@@ -406,6 +430,42 @@ fn raw_input_is_registered_only_while_a_brightness_key_hotkey_exists_or_recordin
         a.has_panel_window.set(false);
         h.app.set_native_hotkey_recording(true);
         assert!(!a.brightness_keys.get());
+    });
+}
+
+#[test]
+fn hotkeys_are_let_go_while_one_is_recorded() {
+    run(|| async {
+        let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
+        h.platform.automation.has_panel_window.set(true);
+        started(&h).await;
+        let a = &h.platform.automation;
+        set_hotkeys(
+            &h,
+            json!([offset_hotkey("h1", "Control+F1", "brightness", 10)]),
+        );
+        assert_eq!(a.hotkeys.borrow().len(), 1);
+
+        // Fix (checklist SH6, SH7): none while a recorder has focus, so the
+        // keys reach it, and half-typed ones are never system-wide hotkeys
+        h.app.set_native_hotkey_recording(true);
+        assert!(a.hotkeys.borrow().is_empty());
+        set_hotkeys(
+            &h,
+            json!([
+                offset_hotkey("h1", "Control+F1", "brightness", 10),
+                offset_hotkey("h2", "A", "brightness", 10)
+            ]),
+        );
+        assert!(a.hotkeys.borrow().is_empty());
+        let hotkeys = h.app.settings().get("hotkeys");
+        assert!(hotkeys.at(1).get("active").is_undefined(), "not marked yet");
+
+        // Back, as finally typed, when it ends
+        h.app.set_native_hotkey_recording(false);
+        assert_eq!(a.hotkeys.borrow().len(), 2);
+        let hotkeys = h.app.settings().get("hotkeys");
+        assert!(hotkeys.at(1).get("active").strict_eq(&Js::Bool(true)));
     });
 }
 

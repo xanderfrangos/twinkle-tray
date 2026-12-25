@@ -163,14 +163,18 @@ fn add_feature_dialog() {
     m.set_add_feature_text("0x12");
     assert!(m.confirm_add_feature(t).is_empty());
     assert!(m.add_feature_dialog().unwrap().error);
-    // "12" is decimal: 0x0C, a new code
+    // Fix (checklist SF17): "12" is hex, so 0x12 again; it was 0x0C
     m.set_add_feature_text("12");
+    assert!(m.add_feature_enter(t).is_empty());
+    assert!(m.add_feature_dialog().unwrap().error);
+    // Hex without "0x" works; it did nothing
+    m.set_add_feature_text("d6");
     let out = m.add_feature_enter(t);
-    assert_eq!(sent(&out)["monitorFeatures"][LG]["0xC"], json!(true));
+    assert_eq!(sent(&out)["monitorFeatures"][LG]["0xD6"], json!(true));
     assert!(m.add_feature_dialog().is_none());
-    // Hex without "0x" isn't a number: the dialog closes, nothing is saved
+    // Text that isn't a code: the dialog closes, nothing is saved
     m.open_add_feature(LG);
-    m.set_add_feature_text("D6");
+    m.set_add_feature_text("brightness");
     assert!(m.confirm_add_feature(t + Duration::from_secs(1)).is_empty());
     assert!(m.add_feature_dialog().is_none());
     // Cancel

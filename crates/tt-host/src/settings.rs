@@ -173,7 +173,7 @@ impl App {
             });
         }
 
-        self.apply_udp_setting();
+        self.apply_udp_setting(changed("udpRemote") || changed("udpPortStart"));
 
         if changed("logging") {
             self.platform

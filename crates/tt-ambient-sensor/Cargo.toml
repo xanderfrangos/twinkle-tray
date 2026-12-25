@@ -1,0 +1,22 @@
+[package]
+name = "tt-ambient-sensor"
+description = "Port of windows-ambient-sensor: the Windows ambient light sensors and their readings in lux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The COM Sensor API (sensorsapi.h), as the C++ uses. See the crate docs for
+# why not WinRT's LightSensor.
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Win32_Devices_Sensors",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
+
+[lints]
+workspace = true

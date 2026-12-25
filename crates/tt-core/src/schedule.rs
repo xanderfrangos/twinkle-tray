@@ -49,9 +49,25 @@ pub fn event_times(
 }
 
 /// `getCurrentAdjustmentEvent`: the latest event at or before `now`. Of
-/// events at the same time, the last in the list wins. Before the day's
-/// first event there is none (the schedule doesn't wrap from yesterday).
+/// events at the same time, the last in the list wins.
+///
+/// Fix (plan section 11): before the day's first event the JavaScript found
+/// none, so nothing applied from midnight until then. Now the day's last
+/// event carries on from yesterday. Its minutes are less than 0 (1440
+/// before its time today), so it still counts as earlier than every event
+/// today, and the blend runs from it to the day's first event.
 pub fn current_event(times: &[f64], now: f64) -> Option<Picked> {
+    latest_at_or_before(times, now).or_else(|| {
+        latest_at_or_before(times, f64::INFINITY).map(|p| Picked {
+            index: p.index,
+            minutes: p.minutes - 1440.0,
+        })
+    })
+}
+
+/// The latest event at or before `now`; the last in the list wins a tie.
+/// A time that isn't a number is never picked.
+fn latest_at_or_before(times: &[f64], now: f64) -> Option<Picked> {
     let mut found: Option<Picked> = None;
     for (index, &minutes) in times.iter().enumerate() {
         if minutes <= now && found.is_none_or(|f| f.minutes <= minutes) {
@@ -63,7 +79,7 @@ pub fn current_event(times: &[f64], now: f64) -> Option<Picked> {
 
 /// `getNextAdjustmentEvent`: the earliest event after the current one, or
 /// the day's first event when the current one is the last. `None` when
-/// there is no current event. `times` must be every event's time; if an
+/// there are no events. `times` must be every event's time; if an
 /// event's time throws, the JS stops there, so pass the shortened list.
 pub fn next_event(times: &[f64], now: f64) -> Option<Picked> {
     let current = current_event(times, now)?;
@@ -145,5 +161,44 @@ pub fn blend(
             num(next_event.get("brightness")),
             percent,
         ))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn before_the_first_event_yesterdays_last_one_applies() {
+        // 07:00, 22:00 and 12:00, at 03:00
+        let times = [420.0, 1320.0, 720.0];
+        let current = current_event(&times, 180.0).unwrap();
+        assert_eq!((current.index, current.minutes), (1, -120.0));
+        let next = next_event(&times, 180.0).unwrap();
+        assert_eq!((next.index, next.minutes), (0, 420.0));
+        // From then on, today's events as before
+        assert_eq!(current_event(&times, 420.0).unwrap().index, 0);
+        assert_eq!(current_event(&times, 1400.0).unwrap().index, 1);
+    }
+
+    #[test]
+    fn the_blend_runs_from_yesterdays_last_event() {
+        let events: Vec<Value> = serde_json::from_str(
+            r#"[{"time":"07:00","brightness":100},{"time":"22:00","brightness":20}]"#,
+        )
+        .unwrap();
+        let times = [420.0, 1320.0];
+        // 02:30 is halfway from 22:00 to 07:00
+        assert_eq!(
+            blend(&events, &times, 150.0, false),
+            Some(Blend::Linked(60.0))
+        );
+    }
+
+    #[test]
+    fn times_that_arent_numbers_are_never_picked() {
+        assert_eq!(current_event(&[f64::NAN], 600.0), None);
+        let current = current_event(&[f64::NAN, 900.0], 600.0).unwrap();
+        assert_eq!((current.index, current.minutes), (1, -540.0));
     }
 }

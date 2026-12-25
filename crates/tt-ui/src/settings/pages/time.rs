@@ -262,14 +262,13 @@ impl SettingsModel {
         }
     }
 
-    /// `setAdjustmentTimeValue` (ST3): a time's new `HH:MM`, refused when
-    /// one of its first two characters isn't a digit (`isNaN`).
+    /// `setAdjustmentTimeValue` (ST3): a time's new `HH:MM`.
+    ///
+    /// Fix (checklist ST3): React refused only a time whose first two
+    /// characters weren't digits, so clearing the picker saved an empty
+    /// time. Now anything but a real `H:MM` or `HH:MM` is refused.
     pub fn set_adjustment_time(&mut self, index: usize, time: &str, now: Instant) -> Vec<Message> {
-        let bad = time
-            .chars()
-            .take(2)
-            .any(|c| to_number(&Value::String(c.to_string())).is_nan());
-        if bad {
+        if !is_clock_time(time) {
             return Vec::new();
         }
         let time = time.to_owned();
@@ -670,13 +669,16 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
             )
         },
     );
-    // The Store build skips the lookup, but the button still shows
-    let get = ui.button(
-        "time.getCoordinates",
-        ui.t("SETTINGS_TIME_SUN_GET"),
-        false,
-        |m, _| m.send("get-coordinates", Value::Null),
-    );
+    // Fix (checklist ST13): the Store build skips the lookup, so the button
+    // did nothing there. It is left out of that build.
+    let get = (!ui.model().app().store).then(|| {
+        ui.button(
+            "time.getCoordinates",
+            ui.t("SETTINGS_TIME_SUN_GET"),
+            false,
+            |m, _| m.send("get-coordinates", Value::Null),
+        )
+    });
     let coordinates = div()
         .w_full()
         .flex()
@@ -685,7 +687,7 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
         .gap(px(6.0))
         .child(labelled(lat_label, lat_box).flex_1().min_w_0())
         .child(labelled(long_label, long_box).flex_1().min_w_0())
-        .child(div().flex_none().child(get));
+        .children(get.map(|get| div().flex_none().child(get)));
     let title = ui.t("SETTINGS_TIME_SUN_TITLE");
     let child = ui.child(ChildRow::new().content(coordinates));
     let row = Row::new("time.coordinates")
@@ -815,6 +817,19 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     let idle = ui.section(Some(title), rows);
 
     vec![times, options, idle]
+}
+
+/// `H:MM` or `HH:MM`, from 0:00 to 23:59.
+fn is_clock_time(text: &str) -> bool {
+    let Some((hours, minutes)) = text.split_once(':') else {
+        return false;
+    };
+    let digits = |part: &str, len: std::ops::RangeInclusive<usize>, max: u32| {
+        len.contains(&part.len())
+            && part.chars().all(|c| c.is_ascii_digit())
+            && part.parse::<u32>().is_ok_and(|n| n <= max)
+    };
+    digits(hours, 1..=2, 23) && digits(minutes, 2..=2, 59)
 }
 
 #[cfg(test)]

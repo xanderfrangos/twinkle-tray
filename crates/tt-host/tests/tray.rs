@@ -484,3 +484,16 @@ fn the_mouse_hook_starts_once_unless_disabled() {
         assert_eq!(paused(), [true, false, true]);
     });
 }
+
+#[test]
+fn the_tray_percentage_counts_a_studio_display() {
+    run(|| async {
+        let h = with_tray(json!({})).await;
+        let studio = json!({ "id": "studio", "type": "studio-display", "brightness": 90 });
+        h.app.monitors().put("studio", Js::from_json(&studio));
+        h.platform.shell.tooltips.borrow_mut().clear();
+        h.app.set_tray_percent();
+        // Fix (plan section 11): (50 + 90) / 2; it was 50
+        assert_eq!(*h.platform.shell.tooltips.borrow(), ["Twinkle Tray (70%)"]);
+    });
+}

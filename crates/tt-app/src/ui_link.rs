@@ -43,7 +43,10 @@ pub enum UiCommand {
         app: tt_ui::settings::AppInfo,
     },
     /// `showIntro()`: the first-run window.
-    OpenIntro { windows11: bool },
+    OpenIntro {
+        settings: serde_json::Value,
+        theme: serde_json::Value,
+    },
     /// `settingsWindow.webContents.send(channel, data)`.
     SettingsEvent {
         channel: String,

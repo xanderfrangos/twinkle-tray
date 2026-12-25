@@ -2,10 +2,12 @@
 //! with their recorders and actions, "Hotkeys break linked levels", the tray
 //! icon scroll shortcut, the Turn Off Displays action and the profiles.
 //!
-//! Host behaviour this page relies on and keeps as it is: every save of
-//! `hotkeys` makes the host register all of them again and mark each
-//! `active` (SH6), and global hotkeys stay registered while a recorder has
-//! focus (SH7). The window history (`window-history`) is kept by the model
+//! Host behaviour this page relies on: every save of `hotkeys` makes the
+//! host register all of them again and mark each `active` (SH6). Fixed in
+//! the host: while a recorder has focus no global hotkey is registered, so
+//! its keys reach the recorder and half-typed ones never become system-wide
+//! hotkeys; they come back as finally typed when it loses focus (SH6, SH7).
+//! The window history (`window-history`) is kept by the model
 //! and, as today, never shown (SH29). Profiles are matched to apps by the
 //! host (`tt-host/src/profiles.rs`, SH28).
 
@@ -57,12 +59,13 @@ pub const ACTION_TYPES: [(&str, &str); 5] = [
     ("refresh", "GENERIC_REFRESH_DISPLAYS"),
 ];
 
-/// A profile's overlay types (SH25). The labels of `"safe"` and
-/// `"disabled"` are swapped, as today (plan section 11).
+/// A profile's overlay types (SH25). Fix (plan section 11): the labels of
+/// `"safe"` and `"disabled"` were swapped, so "Disable overlay" saved
+/// `"safe"` and "Most compatible" saved `"disabled"`.
 pub const OVERLAY_TYPES: [(&str, &str); 4] = [
     ("normal", "GENERIC_DEFAULT"),
-    ("safe", "SETTINGS_GENERAL_DIS_OVERLAY_TITLE"),
-    ("disabled", "SETTINGS_GENERAL_ON_OVERLAY_TITLE"),
+    ("safe", "SETTINGS_GENERAL_ON_OVERLAY_TITLE"),
+    ("disabled", "SETTINGS_GENERAL_DIS_OVERLAY_TITLE"),
     ("aggressive", "SETTINGS_GENERAL_FORCE_OVERLAY_TITLE"),
 ];
 
@@ -404,11 +407,14 @@ impl SettingsModel {
         })
     }
 
-    /// "Amount to scroll" (SH21): `parseInt` of the box, so an empty box
-    /// saves NaN, which reaches the settings file as `null` (kept as today).
+    /// "Amount to scroll" (SH21): `parseInt` of the box. Fix (checklist
+    /// SH21): an empty box (or text that isn't a number) saved NaN, which
+    /// reached the settings file as `null`; it now saves nothing.
     pub fn set_scroll_amount(&mut self, text: &str, now: Instant) -> Vec<Message> {
-        let amount = parse_int(&number_box_value(text)).map_or(Value::Null, |n| json!(n));
-        self.set_setting("scrollShortcutAmount", amount, now)
+        let Some(amount) = parse_int(&number_box_value(text)) else {
+            return Vec::new();
+        };
+        self.set_setting("scrollShortcutAmount", json!(amount), now)
     }
 
     // MARK: Profiles
@@ -1454,9 +1460,9 @@ mod tests {
         assert_eq!(sent[0].data["newSettings"]["scrollShortcutAmount"], 7);
         m.set_scroll_amount("2.9", t0);
         assert_eq!(m.setting("scrollShortcutAmount"), Some(&json!(2)));
-        // SH21: kept as today, an empty box saves NaN (null)
-        m.set_scroll_amount("", t0);
-        assert_eq!(m.setting("scrollShortcutAmount"), Some(&Value::Null));
+        // Fix (checklist SH21): an empty box saved NaN (null)
+        assert!(m.set_scroll_amount("", t0).is_empty());
+        assert_eq!(m.setting("scrollShortcutAmount"), Some(&json!(2)));
     }
 
     #[test]

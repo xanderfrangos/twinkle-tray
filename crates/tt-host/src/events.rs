@@ -21,6 +21,7 @@ use crate::displays::BadDisplayBlock;
 use crate::rt::{Timeout, wait};
 use futures::future::LocalBoxFuture;
 use log::info;
+use std::cell::Cell;
 use std::net::SocketAddr;
 use std::rc::Rc;
 use tt_jsval::Js;
@@ -31,9 +32,9 @@ pub struct EventsState {
     /// `skipFirstMonChange`: the first display-change event after start-up
     /// has been seen (and ignored).
     pub skip_first_mon_change: bool,
-    /// `handleChangeTimeout1`: the pending `handleMetricsChange` work. Like
-    /// the JavaScript variable, it stays set (and so truthy) after the timer
-    /// is cleared by the presence handler or has fired, until the work ends.
+    /// `handleChangeTimeout1`: the pending `handleMetricsChange` work. It
+    /// stays set after the timer fires, until the work ends. The presence
+    /// handler's clear empties it (a fix, plan section 11).
     pub handle_change_timeout1: Option<Timeout>,
     /// `handleChangeTimeout2`: the pending `handleMonitorChange` work, with
     /// the same lifetime rules.
@@ -256,12 +257,14 @@ impl App {
                     if !s.is_windows_user_idle {
                         info!("Displays have gone to sleep.");
                         // If we were about to do a hardware event, stop.
-                        // Port: like the JavaScript, the variables keep the
-                        // cleared timers, so they still count as pending.
-                        if let Some(timer) = &s.events.handle_change_timeout1 {
+                        // Fix (plan section 11): the JavaScript cleared the
+                        // timers but kept them set, so they still counted as
+                        // pending and later metrics changes skipped their
+                        // re-apply.
+                        if let Some(timer) = s.events.handle_change_timeout1.take() {
                             timer.clear();
                         }
-                        if let Some(timer) = &s.events.handle_change_timeout2 {
+                        if let Some(timer) = s.events.handle_change_timeout2.take() {
                             timer.clear();
                         }
                     }
@@ -382,10 +385,12 @@ impl App {
             timer.clear();
         }
         let delay = self.restore_seconds_ms("hardwareRestoreSeconds", 5.0);
-        let timer = self.set_timeout(delay, |app| {
-            app.spawn(|app| async move {
+        let own_id = Rc::new(Cell::new(0));
+        let id = own_id.clone();
+        let timer = self.set_timeout(delay, move |app| {
+            app.spawn(move |app| async move {
                 let settings = app.settings();
-                if settings.get("recreateTray").truthy()
+                if app.reload_tray_setting()
                     && let Some(platform) = app.events_platform()
                 {
                     platform.recreate_tray();
@@ -414,9 +419,15 @@ impl App {
                     platform.restart_panel(false);
                 }
 
-                app.st().events.handle_change_timeout2 = None;
+                // Fix (plan section 11): only if a newer event didn't
+                // replace this timer while the refresh ran
+                let mut s = app.st();
+                if s.events.handle_change_timeout2.as_ref().map(Timeout::id) == Some(id.get()) {
+                    s.events.handle_change_timeout2 = None;
+                }
             });
         });
+        own_id.set(timer.id());
         self.st().events.handle_change_timeout2 = Some(timer);
 
         self.set_timeout(delay, move |app| {
@@ -542,7 +553,7 @@ impl App {
                 self.set_known_brightness(false, false, 1.0);
             }
             if let Some(platform) = self.events_platform() {
-                if settings.get("recreateTray").truthy() {
+                if self.reload_tray_setting() {
                     platform.recreate_tray();
                 }
                 // Fix (plan section 11): this read `recreateFlyout`, which
@@ -583,8 +594,11 @@ impl App {
         if let Some(timer) = self.st().events.handle_change_timeout1.take() {
             timer.clear();
         }
-        let timer = self.set_timeout(self.restore_seconds_ms("idleRestoreSeconds", 7.0), |app| {
-            app.spawn(|app| async move {
+        let delay = self.restore_seconds_ms("idleRestoreSeconds", 7.0);
+        let own_id = Rc::new(Cell::new(0));
+        let id = own_id.clone();
+        let timer = self.set_timeout(delay, move |app| {
+            app.spawn(move |app| async move {
                 // if handleMonitorChange is going to run, we don't need to do anything
                 if app.st().events.handle_change_timeout2.is_some() {
                     return;
@@ -606,21 +620,24 @@ impl App {
                 }
                 app.handle_background_update(true); // Apply Time Of Day Adjustments
 
-                app.st().events.handle_change_timeout1 = None;
+                // Fix (plan section 11): as in handleMonitorChange
+                let mut s = app.st();
+                if s.events.handle_change_timeout1.as_ref().map(Timeout::id) == Some(id.get()) {
+                    s.events.handle_change_timeout1 = None;
+                }
             });
         });
+        own_id.set(timer.id());
         self.st().events.handle_change_timeout1 = Some(timer);
 
-        // The debounce defaults to 7 s and this to 3 s, from the same setting
-        // (a "decide" item in plan section 11, kept as it is)
-        self.set_timeout(
-            self.restore_seconds_ms("idleRestoreSeconds", 3.0),
-            move |app| {
-                app.spawn(|app| async move {
-                    app.release_bad_display_block(&block).await;
-                });
-            },
-        );
+        // Fix (plan section 11): the block defaulted to 3 s against the
+        // debounce's 7 s, so it was gone before the re-apply it was for. It
+        // now lasts as long as the debounce, as in handleMonitorChange.
+        self.set_timeout(delay, move |app| {
+            app.spawn(|app| async move {
+                app.release_bad_display_block(&block).await;
+            });
+        });
     }
 
     /// `powerMonitor.on("suspend")`.
@@ -680,6 +697,15 @@ impl App {
     }
 
     /// Whether to re-create the flyout after hardware changes and resume.
+    fn reload_tray_setting(&self) -> bool {
+        let settings = self.settings();
+        // Fix (checklist SD20): the Debug page's "Reload tray icon on
+        // hardware events" saves `reloadTray`, but this read only
+        // `recreateTray` (a default that nothing sets), so the toggle did
+        // nothing. Both are read, as for the flyout.
+        settings.get("reloadTray").truthy() || settings.get("recreateTray").truthy()
+    }
+
     fn reload_flyout_setting(&self) -> bool {
         let settings = self.settings();
         // Fix (plan section 11): the settings window sets only

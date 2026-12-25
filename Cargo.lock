@@ -5527,6 +5527,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tt-active-window"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "tt-ambient-sensor"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "tt-app"
 version = "0.1.0"
 dependencies = [
@@ -5537,6 +5551,8 @@ dependencies = [
  "raw-window-handle",
  "serde_json",
  "tokio",
+ "tt-active-window",
+ "tt-ambient-sensor",
  "tt-core",
  "tt-displayconfig",
  "tt-host",
@@ -5618,6 +5634,7 @@ dependencies = [
  "tt-hdr",
  "tt-jsval",
  "tt-settings",
+ "tt-studio-display",
  "tt-windows-utils",
  "tt-wmi",
  "windows 0.62.2",
@@ -5659,6 +5676,13 @@ dependencies = [
  "windows 0.62.2",
  "windows-core 0.62.2",
  "windows-numerics 0.3.1",
+]
+
+[[package]]
+name = "tt-studio-display"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
 ]
 
 [[package]]

@@ -40,7 +40,7 @@ Calls recorded, and nothing else:
 
 The capabilities parser (`_parseCapabilitiesString`) is pure and not recorded; the Rust worker uses its own port of it.
 
-Every session runs as if `WMIC.exe` were missing, because the Rust worker drops the WMIC fallback (plan section 5.3). Apple Studio Displays aren't supported: the recorder stops if one is attached, so `getDisplays` and `getDeviceList` always return `[]`.
+Every session runs as if `WMIC.exe` were missing, because the Rust worker drops the WMIC fallback (plan section 5.3). The recorder stops if an Apple Studio Display is attached, so in every session `getDisplays` and `getDeviceList` return `[]`. The Rust worker does support Studio Displays (`tt-studio-display`); its tests in `crates/tt-monitors/tests/studio_display.rs` use a fake display instead of a recording, and `crates/tt-monitors/src/hardware.rs` lists the extra calls a display brings (`Display.getBrightness`, `Display.setBrightness`, `Device.controlTransfer`).
 
 ## Sessions
 

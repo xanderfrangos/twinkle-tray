@@ -35,6 +35,13 @@ pub enum CoreEvent {
     SettingsClosed,
     /// The intro's Close button (`close-intro`).
     IntroClosed,
+    /// The foreground window changed (`ActiveWindow.subscribe`'s callback):
+    /// `{ title, application, path, pid }` or null, from focus tracking
+    /// subscription `id`.
+    ActiveWindow {
+        id: u64,
+        window: Option<serde_json::Value>,
+    },
 }
 
 /// The sending half, for the threads that produce events.
@@ -90,6 +97,13 @@ pub fn dispatch(app: &Rc<App>, shell: &Shell, ui: &crate::ui_link::UiLink, event
         }
         CoreEvent::DisplayConfigChanged => {
             app.handle_system_event(SystemEvent::DisplayConfigChanged);
+        }
+        CoreEvent::ActiveWindow { id, window } => {
+            // A report from a subscription that has since ended
+            if app.st().automation.profiles.focus_tracking_id == id {
+                let window = window.map_or(tt_jsval::Js::Null, |w| tt_jsval::Js::from_json(&w));
+                app.active_window_changed(window);
+            }
         }
         // Either wheel: like the JavaScript, the handler ignored the axis
         CoreEvent::Mouse(tt_mouse_hook::MouseEvent::Wheel { x, y, delta, .. }) => {
@@ -179,7 +193,7 @@ pub fn show_intro(app: &App, ui: &crate::ui_link::UiLink) {
         return;
     }
     ui.send(crate::ui_link::UiCommand::OpenIntro {
-        // IW8: Segoe Fluent Icons comes with Windows 11
-        windows11: windows_build() >= 22000,
+        settings: app.settings().to_json().unwrap_or_default(),
+        theme: app.last_theme().to_json().unwrap_or_default(),
     });
 }

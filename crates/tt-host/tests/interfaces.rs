@@ -339,8 +339,14 @@ fn udp_starts_on_udp_port_start_and_stops() {
         assert_eq!(h.app.settings().get("udpPortActive").to_number(), 20000.0);
         // Processing settings again doesn't start a second server
         h.app
-            .write_settings(&obj([("udpRemote", true.into())]), true, true);
+            .write_settings(&obj([("logging", true.into())]), true, true);
         assert_eq!(h.platform.events.udp_starts.borrow().len(), 1);
+        // Fix (checklist SD11): a remote change starts it again with it; it
+        // waited for a restart
+        h.app
+            .write_settings(&obj([("udpRemote", true.into())]), true, true);
+        assert_eq!(h.platform.events.udp_stops.get(), 1);
+        assert_eq!(h.platform.events.udp_starts.borrow()[1], (20000.0, true));
 
         // The server's handler answers with the key
         let handler = h.platform.events.udp_handler.borrow().clone().unwrap();
@@ -354,10 +360,10 @@ fn udp_starts_on_udp_port_start_and_stops() {
 
         h.app
             .write_settings(&obj([("udpEnabled", false.into())]), true, true);
-        assert_eq!(h.platform.events.udp_stops.get(), 1);
+        assert_eq!(h.platform.events.udp_stops.get(), 2);
         h.app
             .write_settings(&obj([("udpEnabled", true.into())]), true, true);
-        assert_eq!(h.platform.events.udp_starts.borrow()[1], (20000.0, true));
+        assert_eq!(h.platform.events.udp_starts.borrow()[2], (20000.0, true));
     });
 }
 
@@ -510,6 +516,24 @@ fn reset_settings_restores_the_defaults_and_forgets_known_displays() {
         assert_eq!(settings.get("uuid").to_js_string(), "uuid-2");
         let known = std::fs::read_to_string(h.dir.join("known-displays.json")).unwrap();
         assert_eq!(known, "{}");
+    });
+}
+
+#[test]
+fn a_reset_applies_at_once() {
+    run(|| async {
+        let hotkeys = json!([{
+            "id": "h1", "accelerator": "Control+F1",
+            "actions": [{ "type": "offset", "target": "brightness", "value": 5,
+                          "allMonitors": true, "monitors": {} }]
+        }]);
+        let h = harness(Script::default(), json!({ "hotkeys": hotkeys }));
+        h.platform.automation.has_panel_window.set(true);
+        started(&h).await;
+        assert_eq!(h.platform.automation.hotkeys.borrow().len(), 1);
+        // Fix (checklist SG23): the hotkeys stayed registered until a restart
+        h.app.handle_ui_message("reset-settings", &Js::Undefined);
+        assert!(h.platform.automation.hotkeys.borrow().is_empty());
     });
 }
 

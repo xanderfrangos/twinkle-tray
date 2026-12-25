@@ -100,6 +100,9 @@ struct SliderControl {
     synced: f32,
     range: (f32, f32),
     on_change: NumberHandler,
+    /// Send only when a drag ends (keys and the accessibility tree end
+    /// their change at once).
+    release_only: bool,
 }
 
 /// The stateful controls, by id.
@@ -370,11 +373,11 @@ impl SettingsWindow {
         self.dispatch(messages, cx);
     }
 
-    fn slider_changed(&mut self, id: &str, value: f32, cx: &mut Context<Self>) {
+    fn slider_changed(&mut self, id: &str, value: f32, released: bool, cx: &mut Context<Self>) {
         let Some(control) = self.controls.sliders.get_mut(id) else {
             return;
         };
-        if control.synced == value {
+        if control.synced == value || (control.release_only && !released) {
             return;
         }
         control.synced = value;
@@ -1021,10 +1024,38 @@ impl Ui<'_, '_> {
         label: impl Into<SharedString>,
         on_change: impl Fn(&mut SettingsModel, f64, Instant) -> Vec<Message> + 'static,
     ) -> AnyElement {
+        self.slider_sending(id, value, min, max, label, false, on_change)
+    }
+
+    /// A slider like [`Self::slider`] that sends only once a drag ends.
+    pub fn slider_on_release(
+        &mut self,
+        id: &str,
+        value: f64,
+        min: f64,
+        max: f64,
+        label: impl Into<SharedString>,
+        on_change: impl Fn(&mut SettingsModel, f64, Instant) -> Vec<Message> + 'static,
+    ) -> AnyElement {
+        self.slider_sending(id, value, min, max, label, true, on_change)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn slider_sending(
+        &mut self,
+        id: &str,
+        value: f64,
+        min: f64,
+        max: f64,
+        label: impl Into<SharedString>,
+        release_only: bool,
+        on_change: impl Fn(&mut SettingsModel, f64, Instant) -> Vec<Message> + 'static,
+    ) -> AnyElement {
         let on_change: NumberHandler = Rc::new(on_change);
         let (value, range) = (value as f32, (min as f32, max as f32));
         if let Some(control) = self.win.controls.sliders.get_mut(id) {
             control.on_change = on_change;
+            control.release_only = release_only;
             if control.range != range {
                 control.range = range;
                 control.state.update(self.cx, |state, cx| {
@@ -1051,9 +1082,12 @@ impl Ui<'_, '_> {
                 &state,
                 self.window,
                 move |this, _, event: &SliderEvent, _, cx| {
-                    let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;
+                    let (released, v) = match event {
+                        SliderEvent::Change(v) => (false, v),
+                        SliderEvent::Release(v) => (true, v),
+                    };
                     if let SliderValue::Single(v) = v {
-                        this.slider_changed(&key, *v, cx);
+                        this.slider_changed(&key, *v, released, cx);
                     }
                 },
             );
@@ -1065,6 +1099,7 @@ impl Ui<'_, '_> {
                     synced: value,
                     range,
                     on_change,
+                    release_only,
                 },
             );
         }

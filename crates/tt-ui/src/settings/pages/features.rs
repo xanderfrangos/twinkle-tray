@@ -486,14 +486,21 @@ impl SettingsModel {
     }
 
     /// OK (SF16, SF17): a code already on shows the error and keeps the
-    /// dialog open; otherwise it closes and the code is turned on. The text
-    /// is read with `parseInt`, so "12" is decimal (0x0C) and "D6" is not a
-    /// number (a bug kept as today, SF17).
+    /// dialog open; otherwise it closes and the code is turned on.
+    ///
+    /// Fix (checklist SF17): the text was read with `parseInt`, so "12" was
+    /// decimal (0x0C) and "D6" did nothing. It is now hex with or without
+    /// "0x", as the brightness code box reads it (SF6). Text that isn't one
+    /// byte of hex closes the dialog with nothing changed, as before.
     pub fn confirm_add_feature(&mut self, now: Instant) -> Vec<Message> {
         let Some(mut dialog) = self.add_feature_dialog() else {
             return Vec::new();
         };
-        let vcp = vcp_str(&dialog.text);
+        let Some(code) = parse_vcp_code(&dialog.text) else {
+            self.set_add_feature(None);
+            return Vec::new();
+        };
+        let vcp = format!("0x{code:X}");
         let active = self
             .monitor_features(&dialog.monitor)
             .is_some_and(|f| truthy(f.get(&vcp)));
@@ -559,6 +566,20 @@ impl SettingsModel {
         };
         (format!("{name} ({vcp})"), icon)
     }
+}
+
+/// A VCP code typed into the add-feature dialog: one byte of hex, with or
+/// without `0x`, and nothing else.
+fn parse_vcp_code(text: &str) -> Option<u8> {
+    let t = text.trim();
+    let digits = t
+        .strip_prefix("0x")
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
+    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    u8::from_str_radix(digits, 16).ok()
 }
 
 /// `parseInt(text, 16)`: hex digits after an optional `0x`, as many as
@@ -1400,6 +1421,19 @@ mod tests {
         assert_eq!(vcp_name("0x1A"), vcp_name("26"));
         assert_eq!(vcp_name("0xE1"), None);
         assert_eq!(vcp_name("0x01"), Some("DEGAUSS"));
+    }
+
+    #[test]
+    fn typed_vcp_codes_are_hex() {
+        // Fix (checklist SF17)
+        assert_eq!(parse_vcp_code("0x12"), Some(0x12));
+        assert_eq!(parse_vcp_code("12"), Some(0x12));
+        assert_eq!(parse_vcp_code(" d6 "), Some(0xD6));
+        assert_eq!(parse_vcp_code("0XE0"), Some(0xE0));
+        assert_eq!(parse_vcp_code(""), None);
+        assert_eq!(parse_vcp_code("0x"), None);
+        assert_eq!(parse_vcp_code("12g"), None);
+        assert_eq!(parse_vcp_code("100"), None);
     }
 
     #[test]

@@ -553,11 +553,18 @@ impl App {
     }
 
     /// The `udpEnabled` part of `processSettings`: start or stop the UDP
-    /// server.
-    pub fn apply_udp_setting(&self) {
+    /// server. `restart` when `udpRemote` or `udpPortStart` changed.
+    ///
+    /// Fix (checklist SD11): those two were read only as the server
+    /// started, so changing them while it ran did nothing until a restart.
+    /// A running server now starts again with them.
+    pub fn apply_udp_setting(&self, restart: bool) {
         let settings = self.settings();
         let enabled = settings.get("udpEnabled");
         if enabled.strict_eq(&Js::Bool(true)) {
+            if restart && self.st().events.udp_server {
+                self.udp_stop();
+            }
             if !self.st().events.udp_server {
                 // Fix (plan section 11): this read `udpPort`, which nothing
                 // sets, so `udpPortStart` was ignored.

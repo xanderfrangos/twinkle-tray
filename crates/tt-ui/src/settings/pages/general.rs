@@ -97,10 +97,25 @@ impl SettingsModel {
         self.set_setting("userSkipReapply", Value::Array(list), now)
     }
 
-    /// The legacy DDC/CI toggle (SG14): on is `"legacy"`, off is
-    /// `"accurate"` whatever the method was before (kept as today).
+    /// The legacy DDC/CI toggle (SG14): on is `"legacy"`. Off was always
+    /// `"accurate"`, so a method picked on the Debug page (`"auto"`,
+    /// `"fast"`) was lost. Fix (checklist SG14): off goes back to the method
+    /// from before it was turned on in this window, else `"accurate"` (the
+    /// default).
     pub fn set_legacy_ddc(&mut self, on: bool, now: Instant) -> Vec<Message> {
-        let method = if on { "legacy" } else { "accurate" };
+        const BEFORE: &str = "legacyDdcBefore";
+        let method = if on {
+            let current = self.setting_text("preferredDDCCIMethod");
+            if current != "legacy" && !current.is_empty() {
+                self.scratch().insert(BEFORE.into(), json!(current));
+            }
+            "legacy".to_owned()
+        } else {
+            match self.scratch().remove(BEFORE) {
+                Some(Value::String(before)) => before,
+                _ => "accurate".to_owned(),
+            }
+        };
         self.set_setting("preferredDDCCIMethod", json!(method), now)
     }
 
@@ -552,8 +567,8 @@ mod tests {
     }
 
     #[test]
-    fn legacy_ddc_off_saves_accurate() {
-        // SG14: whatever the method was before
+    fn legacy_ddc_off_goes_back_to_the_method_before() {
+        // Fix (checklist SG14): "fast" was replaced with "accurate"
         let mut settings = defaults();
         settings["preferredDDCCIMethod"] = json!("fast");
         let mut m = SettingsModel::new(AppInfo::default(), settings, Value::Null);
@@ -565,6 +580,15 @@ mod tests {
         );
         m.set_legacy_ddc(false, t0 + Duration::from_millis(100));
         let off = m.flush(t0 + Duration::from_secs(1));
+        assert_eq!(
+            off[0].data["newSettings"],
+            json!({ "preferredDDCCIMethod": "fast" })
+        );
+        // Already on when the window opened: off is the default
+        let mut settings = defaults();
+        settings["preferredDDCCIMethod"] = json!("legacy");
+        let mut m = SettingsModel::new(AppInfo::default(), settings, Value::Null);
+        let off = m.set_legacy_ddc(false, t0);
         assert_eq!(
             off[0].data["newSettings"],
             json!({ "preferredDDCCIMethod": "accurate" })

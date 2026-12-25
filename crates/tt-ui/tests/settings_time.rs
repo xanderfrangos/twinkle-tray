@@ -103,7 +103,7 @@ fn adding_and_removing_wait_for_quiet() {
 }
 
 #[test]
-fn a_time_is_refused_only_for_a_non_digit_start() {
+fn only_real_times_are_taken() {
     // ST3
     let mut m = model(loaded("v1.14 era"));
     let t0 = Instant::now();
@@ -111,9 +111,14 @@ fn a_time_is_refused_only_for_a_non_digit_start() {
     assert_eq!(m.adjustment_times()[0]["time"], "07:05");
     m.set_adjustment_time(0, "23:59", t0);
     assert_eq!(m.adjustment_times()[0]["time"], "23:59");
-    // An empty time is let through, as `<input type="time">` cleared
-    m.set_adjustment_time(1, "", t0);
-    assert_eq!(m.adjustment_times()[1]["time"], "");
+    m.set_adjustment_time(0, "7:30", t0);
+    assert_eq!(m.adjustment_times()[0]["time"], "7:30");
+    // Fix (checklist ST3): an empty time was saved
+    let before = m.adjustment_times()[1]["time"].clone();
+    for bad in ["", "24:00", "12:60", "12:5", "12", "ab:cd"] {
+        m.set_adjustment_time(1, bad, t0);
+        assert_eq!(m.adjustment_times()[1]["time"], before, "{bad}");
+    }
 }
 
 #[test]

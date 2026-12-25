@@ -14,10 +14,12 @@
 //!   `close-intro` from the button: the shell closes the window and the core
 //!   saves `userClosedIntro: true` (IW11). Closing it any other way saves
 //!   nothing (IW12, kept: a decision for later).
-//! - **Events**: `localization-updated`, through [`Intro::host_event`].
+//! - **Events**: `localization-updated`, `theme-settings` and
+//!   `settings-updated`, through [`Intro::host_event`].
 
 use crate::Send;
 use crate::i18n::Translations;
+use crate::theme::{Fonts, Theme};
 use gpui::prelude::*;
 use gpui::{
     Animation, AnimationExt as _, App, Context, FontWeight, Image, ImageFormat, Size, Task, Window,
@@ -53,15 +55,18 @@ const LOGO: &[u8] = include_bytes!("../assets/logo.png");
 pub struct IntroOptions {
     /// Where its messages go: `request-localization` and `close-intro`.
     pub send: Send,
-    /// The Windows 11 look (IW8). Today it follows whether Segoe Fluent
-    /// Icons is installed, which is the same as running Windows 11.
-    pub windows11: bool,
+    /// The settings, as the host keeps them (`isWin11`, `theme`).
+    pub settings: Value,
+    /// Windows' personalization values (the last `theme-settings`), or
+    /// `null`.
+    pub theme: Value,
 }
 
 /// The intro window's view.
 pub struct Intro {
     send: Send,
-    windows11: bool,
+    settings: Value,
+    registry: Value,
     strings: Translations,
     steps: Vec<Arc<Image>>,
     logo: Arc<Image>,
@@ -87,7 +92,8 @@ impl Intro {
         });
         Self {
             send: options.send,
-            windows11: options.windows11,
+            settings: options.settings,
+            registry: options.theme,
             strings: Translations::default(),
             steps: STEPS
                 .iter()
@@ -99,12 +105,31 @@ impl Intro {
         }
     }
 
-    /// A host-to-page event: only `localization-updated` matters here.
+    /// A host-to-page event: the strings, the theme and the settings.
     pub fn host_event(&mut self, channel: &str, data: &Value, cx: &mut Context<Self>) {
-        if channel == "localization-updated" {
-            self.strings.set(data);
-            cx.notify();
+        match channel {
+            "localization-updated" => self.strings.set(data),
+            "theme-settings" => self.registry = data.clone(),
+            "settings-updated" if data.is_object() => self.settings = data.clone(),
+            _ => return,
         }
+        cx.notify();
+    }
+
+    /// The look: dark or light, and the Windows 11 style.
+    ///
+    /// Fix (checklist IW8): the Windows 11 look followed whether Segoe Fluent
+    /// Icons was installed, not the Windows UI Style setting; it now follows
+    /// the setting (`isWin11`), as the panel and settings window do.
+    /// Fix (checklist IW9): the page never followed the theme, so it was
+    /// always light; it now follows the theme as the settings window does.
+    pub fn theme(&self) -> Theme {
+        Theme::from_inputs(
+            &self.registry,
+            &Value::Null,
+            &self.settings,
+            Fonts::default(),
+        )
     }
 
     /// The step of the video showing, for tests.
@@ -115,23 +140,30 @@ impl Intro {
 
 impl Render for Intro {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        // IW9: the page never followed the theme, so it is always light
-        let (background, border, button, button_border) = if self.windows11 {
-            (
-                rgb(0xf1f3f9),
-                rgb(0xaaaaaa),
-                rgba(0xffffffc4),
-                rgba(0x5c5c5c2b),
-            )
-        } else {
-            (
-                rgb(0xffffff),
-                rgb(0xdddddd),
-                rgba(0xddddddff),
-                rgba(0xddddddff),
-            )
+        let theme = self.theme();
+        let windows11 = theme.windows11;
+        // `vars.scss`: --page-background, --tray-border (Windows 11) or
+        // --window-border, --button-background, --button-border, and the
+        // hover colour (--button-highlight, or --input-border's border)
+        let look = match (windows11, theme.dark) {
+            (true, false) => (0xf1f3f9ff, 0xaaaaaaff, 0xffffffc4, 0x5c5c5c2b, 0xfffffffa),
+            (true, true) => (0x202020ff, 0x434343ff, 0x8a8a8a2b, 0x9797972b, 0xb1b1b123),
+            (false, false) => (0xffffffff, 0xddddddff, 0xddddddff, 0xddddddff, 0x555555ff),
+            (false, true) => (0x030303ff, 0x222222ff, 0x222222ff, 0x222222ff, 0x6f6f6fff),
         };
-        let radius = if self.windows11 { px(8.0) } else { px(0.0) };
+        let (background, border, button, button_border, hover) = (
+            rgba(look.0),
+            rgba(look.1),
+            rgba(look.2),
+            rgba(look.3),
+            rgba(look.4),
+        );
+        let text = if theme.dark {
+            rgb(0xffffff)
+        } else {
+            rgb(0x000000)
+        };
+        let radius = if windows11 { px(8.0) } else { px(0.0) };
         let send = self.send.clone();
         let close = div()
             .id("intro-close")
@@ -143,9 +175,15 @@ impl Render for Intro {
             .bg(button)
             .border_2()
             .border_color(button_border)
-            .rounded(if self.windows11 { px(6.0) } else { px(0.0) })
+            .rounded(if windows11 { px(6.0) } else { px(0.0) })
             .cursor_pointer()
-            .hover(|style| style.border_color(rgb(0x555555)))
+            .hover(move |style| {
+                if windows11 {
+                    style.bg(hover)
+                } else {
+                    style.border_color(hover)
+                }
+            })
             .child(self.strings.t("GENERIC_CLOSE"))
             // IW11
             .on_click(move |_, _, _| send("close-intro", Value::Null));
@@ -160,7 +198,7 @@ impl Render for Intro {
             .flex_col()
             .items_center()
             .bg(background)
-            .text_color(rgb(0x000000))
+            .text_color(text)
             .border_1()
             .border_color(border)
             .rounded(radius)
@@ -204,7 +242,7 @@ impl Render for Intro {
             );
         div()
             .size_full()
-            .font_family(if self.windows11 {
+            .font_family(if windows11 {
                 "Segoe UI Variable Text"
             } else {
                 "Segoe UI"

@@ -27,8 +27,14 @@ use windows::Win32::UI::HiDpi::{
 };
 
 fn main() {
-    let windows11 = std::env::args().nth(1).as_deref() != Some("win10");
-    let style = if windows11 { "win11" } else { "win10" };
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let windows11 = !args.iter().any(|a| a == "win10");
+    let dark = args.iter().any(|a| a == "dark");
+    let style = format!(
+        "{}{}",
+        if windows11 { "win11" } else { "win10" },
+        if dark { "-dark" } else { "" }
+    );
     let out = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../target/tt-ui-shots/intro"
@@ -62,7 +68,8 @@ fn main() {
                                     send: Rc::new(|channel: &str, data: Value| {
                                         println!("send {channel} {data}")
                                     }),
-                                    windows11,
+                                    settings: json!({ "isWin11": windows11 }),
+                                    theme: json!({ "SystemUsesLightTheme": if dark { 0 } else { 1 } }),
                                 },
                                 window,
                                 cx,

@@ -275,6 +275,9 @@ fn the_windows_ask_for_colours_and_settings() {
         h.platform.clear();
         h.app.toggle_tray_refresh();
         assert_eq!(h.platform.window_messages("update-colors").len(), 1);
+        // Fix (plan section 11): the settings are sent, not processed again
+        // (which sent them twice)
+        assert_eq!(h.platform.window_messages("settings-updated").len(), 1);
         assert_eq!(h.platform.window_messages("latest-version").len(), 0);
         h.app.st().shell.latest_version = Js::from_json(&json!({ "version": "v9.0.0" }));
         h.app.toggle_tray_refresh();

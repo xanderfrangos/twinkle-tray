@@ -361,8 +361,17 @@ impl UiState {
                     self.open(false, true, cx);
                 }
             }
-            UiCommand::ShowOverlay { .. } => {
+            UiCommand::ShowOverlay { overlay_type, .. } => {
                 if self.mirror.state() != PanelState::Visible {
+                    // O9: the "aggressive" overlay minimises the settings
+                    // window. Fix (checklist S7): the JavaScript did this
+                    // for the panel too, whenever a profile chose it.
+                    if overlay_type == "aggressive" {
+                        let window = self.settings.borrow().as_ref().map(|open| open.window);
+                        if let Some(window) = window {
+                            let _ = window.update(cx, |_, window, _| window.minimize_window());
+                        }
+                    }
                     self.open(true, false, cx);
                 }
             }
@@ -381,7 +390,7 @@ impl UiState {
                 app,
             } => self.open_settings(settings, theme, app, cx),
             UiCommand::SettingsEvent { channel, data } => self.settings_event(&channel, &data, cx),
-            UiCommand::OpenIntro { windows11 } => self.open_intro(windows11, cx),
+            UiCommand::OpenIntro { settings, theme } => self.open_intro(settings, theme, cx),
         }
     }
 
@@ -666,7 +675,7 @@ impl UiState {
     }
 
     /// `showIntro()`.
-    fn open_intro(&self, windows11: bool, cx: &mut AsyncApp) {
+    fn open_intro(&self, settings: Value, theme: Value, cx: &mut AsyncApp) {
         if let Some(open) = self.intro.borrow().as_ref() {
             let _ = open
                 .window
@@ -697,7 +706,12 @@ impl UiState {
                 {
                     tt_shell::flyout::borderless(raw.hwnd.get());
                 }
-                let view = cx.new(|cx| Intro::new(IntroOptions { send, windows11 }, window, cx));
+                let options = IntroOptions {
+                    send,
+                    settings,
+                    theme,
+                };
+                let view = cx.new(|cx| Intro::new(options, window, cx));
                 cx.observe_release(&view, move |_, _| {
                     let _ = events.unbounded_send(UiEvent::IntroClosed);
                 })

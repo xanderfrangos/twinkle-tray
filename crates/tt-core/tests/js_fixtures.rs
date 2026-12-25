@@ -383,6 +383,14 @@ fn schedule() {
         let now = num(&case["now"]);
         let individual = case["individual"].as_bool().unwrap();
         let times = schedule::event_times(events, &mut sun_time);
+        // Fix (plan section 11): before the day's first event the JavaScript
+        // found none, and the port now carries on from yesterday's last
+        // event (its minutes below 0). The schedule's unit tests cover those.
+        if case["current"].is_null()
+            && schedule::current_event(&times, now).is_some_and(|p| p.minutes < 0.0)
+        {
+            continue;
+        }
         // Minutes may be NaN, so compare them as JS would see them in JSON
         let pick =
             |p: Option<schedule::Picked>| p.map(|p| (p.index, js::to_json_number(p.minutes)));

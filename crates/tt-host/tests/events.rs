@@ -153,7 +153,7 @@ fn the_first_display_change_after_startup_is_ignored() {
 }
 
 #[test]
-fn metrics_changes_debounce_7_s_and_release_their_block_after_3_s() {
+fn metrics_changes_debounce_7_s_and_hold_their_block_as_long() {
     run(|| async {
         let h = harness(Script::default(), json!({}));
         started(&h).await;
@@ -161,20 +161,44 @@ fn metrics_changes_debounce_7_s_and_release_their_block_after_3_s() {
         h.app
             .handle_system_event(SystemEvent::DisplayMetricsChanged);
         assert_eq!(blocks(&h), 1);
-        // Released at 3 s, plus the 800 ms every release waits
-        advance(3700).await;
+        // Fix (plan section 11): released at 7 s, as the debounce, plus the
+        // 800 ms every release waits. It was 3 s.
+        advance(7700).await;
         assert_eq!(blocks(&h), 1);
         advance(200).await;
         assert_eq!(blocks(&h), 0);
+        assert_eq!(refreshes_by(&h, 0), 2);
 
         // A repeat before the 7 s are up starts them again
+        h.app
+            .handle_system_event(SystemEvent::DisplayMetricsChanged);
         advance(3000).await;
-        assert_eq!(refreshes_by(&h, 0), 1);
+        assert_eq!(refreshes_by(&h, 0), 2);
         h.app
             .handle_system_event(SystemEvent::DisplayMetricsChanged);
         advance(6800).await;
-        assert_eq!(refreshes_by(&h, 0), 1);
+        assert_eq!(refreshes_by(&h, 0), 2);
         advance(300).await;
+        assert_eq!(refreshes_by(&h, 0), 3);
+    });
+}
+
+#[test]
+fn metrics_changes_after_the_displays_slept_still_reapply() {
+    run(|| async {
+        let h = harness(Script::default(), json!({}));
+        started(&h).await;
+        advance(5000).await;
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged); // ignored, the first
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
+        advance(2000).await;
+        // Fix (plan section 11): sleeping cleared the display-change timer
+        // but kept it set, so the metrics change that waking starts found it
+        // "pending" and skipped its re-apply
+        presence(&h, 2.0);
+        assert!(h.app.st().events.handle_change_timeout2.is_none());
+        presence(&h, 0.0);
+        advance(7100).await;
         assert_eq!(refreshes_by(&h, 0), 2);
     });
 }
@@ -615,5 +639,44 @@ fn a_stale_sliders_lock_is_cleared_when_the_flyout_opens() {
             h.platform.window_messages("sliders-locked").first(),
             Some(&json!(false))
         );
+    });
+}
+
+#[test]
+fn a_display_change_during_the_last_ones_refresh_stays_pending() {
+    run(|| async {
+        let script = Script {
+            refresh_after: 3000,
+            ..Script::default()
+        };
+        let h = harness(script, json!({ "hardwareRestoreSeconds": 1 }));
+        started(&h).await;
+        advance(31000).await;
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged); // ignored, the first
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
+        // Its refresh runs from 1 s to 4 s; a newer change comes at 3.5 s
+        advance(3500).await;
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
+        advance(600).await;
+        // Fix (plan section 11): the first one's end emptied the newer timer
+        assert!(h.app.st().events.handle_change_timeout2.is_some());
+    });
+}
+
+#[test]
+fn the_debug_pages_reload_tray_setting_is_read() {
+    run(|| async {
+        // Fix (checklist SD20): the toggle saves `reloadTray`, which nothing
+        // read
+        let h = harness(Script::default(), json!({ "reloadTray": true }));
+        started(&h).await;
+        advance(5000).await;
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
+        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
+        advance(6000).await;
+        assert_eq!(h.platform.events.recreated_trays.get(), 1);
+        h.app.handle_system_event(SystemEvent::Resume);
+        advance(10000).await;
+        assert_eq!(h.platform.events.recreated_trays.get(), 2);
     });
 }

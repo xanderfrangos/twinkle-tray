@@ -1,8 +1,9 @@
 //! The real [`tt_host::Platform`]: the worker and probe processes, the
 //! gamma ramp, the locale, logging, the monitor-off broadcast, the UDP
 //! server, and the shell on the UI thread (the tray, hotkeys, raw input),
-//! the mouse hook and the display-change listener. The windows come with
-//! phases 5c and 5d.
+//! the mouse hook, the display-change listener, the foreground window,
+//! media status and the light sensor. The windows come with phases 5c and
+//! 5d.
 //!
 //! It lives on the core thread. Calls into the UI thread go through
 //! [`tt_shell::Shell`], which never makes the core wait longer than a
@@ -13,7 +14,7 @@ use crate::ui_link::{UiCommand, UiLink};
 use crate::{authenticode, desktop, logger, net, udp, win, worker_process};
 use futures::FutureExt;
 use futures::future::LocalBoxFuture;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use tt_core::accelerator::Accelerator;
@@ -33,6 +34,12 @@ pub struct AppPlatform {
     udp: RefCell<Option<udp::UdpServer>>,
     mouse_hook: RefCell<Option<tt_mouse_hook::MouseHook>>,
     display_listener: RefCell<Option<tt_displayconfig::DisplayChangeListener>>,
+    /// Focus tracking for app profiles: its id and the subscription.
+    focus: RefCell<Option<(u64, tt_active_window::Subscription)>>,
+    last_focus_id: Cell<u64>,
+    /// The media session watcher, started the first time idle detection
+    /// asks (or why it couldn't start).
+    media: RefCell<Option<Result<tt_windows_utils::media_status::MediaWatcher, String>>>,
     /// `app.quit()` was asked for (the tray's Quit, an update starting).
     quit: Rc<tokio::sync::Notify>,
     /// The UI thread's windows.
@@ -48,6 +55,9 @@ impl AppPlatform {
             udp: RefCell::new(None),
             mouse_hook: RefCell::new(None),
             display_listener: RefCell::new(None),
+            focus: RefCell::new(None),
+            last_focus_id: Cell::new(0),
+            media: RefCell::new(None),
             quit: Rc::new(tokio::sync::Notify::new()),
             ui,
         }
@@ -64,6 +74,10 @@ impl AppPlatform {
     pub fn shut_down(&self) {
         self.mouse_hook.borrow_mut().take();
         self.display_listener.borrow_mut().take();
+        if let Some((_, subscription)) = self.focus.borrow_mut().take() {
+            subscription.stop();
+        }
+        self.media.borrow_mut().take();
         self.stop_udp_server();
     }
 }
@@ -305,8 +319,7 @@ impl ShellPlatform for AppPlatform {
     }
 }
 
-/// Phase 2 step 4 adds the foreground window, media status and sensors;
-/// phase 5c the overlay. Until then those report unavailable.
+/// Yoctopuce sensors still report unavailable.
 impl AutomationPlatform for AppPlatform {
     fn utc_offset_minutes(&self, epoch_ms: f64) -> i64 {
         win::utc_offset_minutes(epoch_ms)
@@ -314,6 +327,80 @@ impl AutomationPlatform for AppPlatform {
 
     fn system_idle_seconds(&self) -> f64 {
         win::system_idle_seconds()
+    }
+
+    fn foreground_window_fullscreen(&self) -> Result<bool, String> {
+        tt_windows_utils::window_utils::foreground_window_fullscreen()
+    }
+
+    /// From the watcher's cache, so the once-a-second ask never waits.
+    fn media_playback_status(&self) -> Result<String, String> {
+        let mut media = self.media.borrow_mut();
+        let watcher = media.get_or_insert_with(tt_windows_utils::media_status::MediaWatcher::start);
+        match watcher {
+            Ok(watcher) => watcher.playback_status(),
+            Err(e) => Err(e.clone()),
+        }
+    }
+
+    /// Each change goes to the core as [`CoreEvent::ActiveWindow`], with
+    /// this subscription's id so a report from an older one is dropped.
+    fn start_focus_tracking(&self) -> u64 {
+        let id = self.last_focus_id.get() + 1;
+        self.last_focus_id.set(id);
+        let events = self.events.clone();
+        let subscribed = tt_active_window::subscribe(move |window| {
+            let window = window.map(|w| {
+                serde_json::json!({
+                    "title": w.title,
+                    "application": w.application,
+                    "path": w.path,
+                    "pid": w.pid,
+                })
+            });
+            let _ = events.send(CoreEvent::ActiveWindow { id, window });
+        });
+        match subscribed {
+            Ok(subscription) => {
+                if let Some((_, old)) = self.focus.borrow_mut().replace((id, subscription)) {
+                    old.stop();
+                }
+                id
+            }
+            Err(e) => {
+                log::error!("Couldn't start focus tracking: {e}");
+                0
+            }
+        }
+    }
+
+    fn stop_focus_tracking(&self, id: u64) {
+        let current = self.focus.borrow().as_ref().map(|(i, _)| *i);
+        if current == Some(id)
+            && let Some((_, subscription)) = self.focus.borrow_mut().take()
+        {
+            subscription.stop();
+        }
+    }
+
+    fn ambient_light_sensors(&self) -> Result<Js, String> {
+        let sensors = tt_ambient_sensor::get_ambient_light_sensors()?;
+        let list = sensors
+            .into_iter()
+            .map(|s| {
+                serde_json::json!({
+                    "id": s.id,
+                    "name": s.name,
+                    "state": s.state,
+                    "currentLux": s.current_lux,
+                })
+            })
+            .collect();
+        Ok(Js::from_json(&serde_json::Value::Array(list)))
+    }
+
+    fn ambient_light_lux(&self) -> Result<Js, String> {
+        Ok(tt_ambient_sensor::get_lux_value()?.map_or(Js::Null, Js::Num))
     }
 
     fn unregister_all_hotkeys(&self) {

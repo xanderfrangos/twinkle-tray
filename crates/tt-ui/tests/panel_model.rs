@@ -278,16 +278,17 @@ fn levels_are_linked() {
         other => panic!("{other:?}"),
     }
     rig.model.set_slider(&SliderId::Linked, 55.0, rig.at(10));
-    // C29 (Bug, kept): hidden displays move too; the TV can't be adjusted
-    for key in [GIGABYTE, LG, DELL, TV] {
+    // Fix (checklist C29): the hidden LG stays put; the TV can't be adjusted
+    for key in [GIGABYTE, DELL, TV] {
         assert_eq!(brightness(&rig.model, key), json!(55));
     }
+    assert_eq!(brightness(&rig.model, LG), json!(24));
     let sent = rig.model.flush(rig.at(1000));
     let ids: Vec<_> = sent
         .iter()
         .map(|m| m.data["index"].as_str().unwrap())
         .collect();
-    assert_eq!(ids.len(), 3);
+    assert_eq!(ids.len(), 2);
     assert!(ids.iter().all(|id| !id.contains("GSM81CD")));
     // Linked follows the host's settings
     rig.event("settings-updated", settings(), 1100);
@@ -547,8 +548,9 @@ fn hdr_display_gets_an_sdr_slider() {
     let second = "4&1&0&UID2";
     let mut rig = Rig::new(monitors.clone(), settings());
     let blocks = rig.model.blocks();
-    // C13 (Bug, kept): only the HDR display and those after it go extended
-    assert!(matches!(blocks[0], Block::Simple { .. }));
+    // Fix (checklist C13): every display goes extended, not only the HDR
+    // display and those after it
+    assert!(matches!(blocks[0], Block::Extended { .. }));
     let Block::Extended { rows, .. } = &blocks[1] else {
         panic!("{blocks:?}")
     };
@@ -574,13 +576,20 @@ fn hdr_display_gets_an_sdr_slider() {
             delay: Duration::ZERO,
         }
     );
-    // C42 (Bug, kept): later data doesn't move it
+    // Fix (checklist C42): later data moves it, but not within a second of
+    // the user moving it
     let mut newer = monitors;
     newer[second]["sdrLevel"] = json!(70);
-    rig.event("monitors-updated", newer, 5000);
+    rig.event("monitors-updated", newer.clone(), 500);
     assert_eq!(
         rig.model.slider_level(&SliderId::Sdr(second.into())),
         Some(45.6)
+    );
+    newer[second]["sdrLevel"] = json!(71);
+    rig.event("monitors-updated", newer, 5000);
+    assert_eq!(
+        rig.model.slider_level(&SliderId::Sdr(second.into())),
+        Some(71.0)
     );
     assert!(
         rig.model
@@ -716,15 +725,22 @@ fn number_box() {
 }
 
 #[test]
-fn lock_only_stops_the_mouse() {
+fn the_lock_stops_every_input() {
     let mut rig = Rig::new(real(), settings());
     rig.event("sliders-locked", json!(true), 0);
     assert!(rig.model.sliders_locked());
-    // C55 (Bug, kept): wheel and keys still move the slider
-    let sent = rig
-        .model
-        .set_slider(&SliderId::Brightness(LG.into()), 30.0, rig.at(1));
-    assert_eq!(channels(&sent), ["pause-updates"]);
+    // Fix (checklist C55): the wheel, keys and number box moved the slider
+    let id = SliderId::Brightness(LG.into());
+    assert!(rig.model.set_slider(&id, 30.0, rig.at(1)).is_empty());
+    assert!(rig.model.type_level(&id, "30", rig.at(1)).is_empty());
+    assert_eq!(brightness(&rig.model, LG), json!(24));
+    assert!(rig.model.toggle_power(LG).is_empty());
+    assert!(rig.model.select_input(LG, &json!(15), rig.at(1)).is_empty());
+    rig.event("sliders-locked", json!(false), 2);
+    assert_eq!(
+        channels(&rig.model.set_slider(&id, 30.0, rig.at(3))),
+        ["pause-updates"]
+    );
 }
 
 #[test]
@@ -737,11 +753,14 @@ fn remap_change_resends_while_visible() {
     let sent = rig.model.flush(rig.at(1600));
     assert_eq!(channels(&sent), ["update-brightness"]);
     assert_eq!(sent[0].data["level"], json!(27));
-    // C25 (Bug, kept): while hidden the re-send is lost
+    // Fix (checklist C25): the re-send goes while hidden too; it was lost
     rig.model.set_visible(false);
     s["remaps"] = json!({ "DELL U2415": { "min": 20, "max": 90 } });
     rig.event("settings-updated", s, 2000);
-    assert!(rig.model.flush(rig.at(2600)).is_empty());
+    assert_eq!(
+        channels(&rig.model.flush(rig.at(2600))),
+        ["update-brightness"]
+    );
     rig.model.set_visible(true);
     assert!(rig.model.flush(rig.at(5000)).is_empty());
 }

@@ -275,8 +275,19 @@ impl App {
     /// The `set-native-hotkey-recording` message from the settings window,
     /// and its `closed` event (with false).
     pub fn set_native_hotkey_recording(&self, recording: bool) {
-        self.st().automation.hotkeys.native_hotkey_recording = recording;
+        let was = std::mem::replace(
+            &mut self.st().automation.hotkeys.native_hotkey_recording,
+            recording,
+        );
         self.sync_native_brightness_keys(false);
+        // Fix (checklist SH6, SH7): global hotkeys stayed registered while a
+        // recorder had focus, so an existing hotkey's keys ran it instead of
+        // being recorded, and each half-typed combination ("A" alone) was
+        // briefly a hotkey for the whole system. They are now let go while
+        // recording and registered again, as finally typed, when it ends.
+        if was != recording {
+            self.apply_hotkeys(&self.monitors());
+        }
     }
 
     /// `applyHotkeys(monitorList)`: register every hotkey in the settings and
@@ -288,8 +299,15 @@ impl App {
             p.unregister_all_hotkeys();
         }
         self.st().automation.hotkeys.registered.clear();
-        let mut claimed_native_accelerators = HashSet::new();
         let settings = self.settings();
+        // Fix (checklist SH6, SH7): none while a recorder has focus. Each
+        // hotkey keeps its `active` mark from before, so the status icons
+        // don't flicker as keys are typed.
+        if self.st().automation.hotkeys.native_hotkey_recording {
+            self.send_to_all_windows("settings-updated", &settings);
+            return;
+        }
+        let mut claimed_native_accelerators = HashSet::new();
         let hotkeys = settings.get("hotkeys");
         if !hotkeys.is_undefined() && hotkeys.get("length").truthy() {
             for hotkey in hotkeys.items() {
@@ -709,10 +727,18 @@ impl App {
         let settings = self.settings();
         let mut monitor_count = 0;
         for monitor in self.monitors().values() {
-            let shown_type = matches!(
-                monitor.get("type").as_str(),
-                Some("ddcci" | "studio-display" | "wmi" | "software")
-            ) || self.uses_gamma_slider(&monitor);
+            // Fix (checklist O12): the panel's rule for a slider (C5). The
+            // JavaScript counted every `ddcci` display, even one without a
+            // brightness control, and no display with only HDR, so the
+            // overlay could be the wrong height for its rows.
+            let shown_type = match monitor.get("type").as_str() {
+                Some("studio-display" | "wmi" | "software") => true,
+                Some("ddcci") if monitor.get("brightnessType").truthy() => true,
+                _ => {
+                    monitor.get("hdr").strict_eq(&Js::from("active"))
+                        || self.uses_gamma_slider(&monitor)
+                }
+            };
             let hidden = settings
                 .get("hideDisplays")
                 .get(&monitor.get("key").to_js_string())

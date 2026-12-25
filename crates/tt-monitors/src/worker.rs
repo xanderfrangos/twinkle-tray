@@ -13,6 +13,8 @@ const SOFTWARE_BRIGHTNESS_MIN: f64 = 20.0;
 const DDCCI: &str = "@hensm/ddcci";
 const STUDIO_DISPLAY_VENDOR_ID: f64 = 0x05ac as f64;
 const STUDIO_DISPLAY_PRODUCT_IDS: [f64; 1] = [0x1118 as f64];
+const STUDIO_DISPLAY_BRIGHTNESS_INTERFACE: f64 = 7.0;
+const STUDIO_DISPLAY_REPORT_ID: f64 = 1.0;
 const INTERNAL_CONNECTORS: [&str; 5] = [
     "internal",
     "displayport_embedded",
@@ -1042,9 +1044,25 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
         if !self.apple_studio_unavailable {
             for key in monitors.keys() {
                 let m = monitors.get(&key);
-                if m.get("type").strict_eq(&"studio-display".into()) {
-                    // Port: Studio Displays aren't supported yet; never reached
+                if !m.get("type").strict_eq(&"studio-display".into()) {
+                    continue;
+                }
+                let read: Throws<()> = (|| {
+                    let display = self.monitors_apple_studio.get(&key);
+                    if !display.truthy() {
+                        return Err(JsThrow::new(
+                            "Studio Display is not in the known display cache.",
+                        ));
+                    }
+                    let brightness = self.studio_display_get_brightness(&display)?;
+                    m.put("brightness", brightness.clone());
+                    m.put("brightnessRaw", brightness);
+                    m.put("brightnessMax", num(100.0));
+                    Ok(())
+                })();
+                if let Err(e) = read {
                     unreadable.add(m.get("id").to_js_string());
+                    self.log(&format!("getKnownBrightnessStudioDisplay() failed! {e}"));
                 }
             }
         }
@@ -1344,41 +1362,202 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
         false
     }
 
-    // ---- Apple Studio Display, :1054 ---------------------------------------
+    // ---- Apple Studio Display, :1031 ---------------------------------------
+    //
+    // The JavaScript holds the modules' objects: the module's `Display`s and
+    // the fallback's wrappers around `usb` devices. Here a display is what
+    // its list gave (see hardware.rs): a module display is
+    // `{ serialNumber, productId, modelName }`, a fallback one
+    // `{ deviceDescriptor, serialNumber }`, and its methods are calls that
+    // name it by serial number. `monitorsAppleStudio` keeps these.
+    //
+    // Port: `getSerialNumber()` was a hardware call (twice per display in
+    // getStudioDisplay); the serial number now comes with the list, read
+    // once.
 
-    /// Port: only the case with no Studio Display is supported. The calls
-    /// are the ones the JavaScript makes to find none.
-    fn get_studio_display(&mut self, _monitors: &Js) -> Js {
-        let displays = match self.hw("studio-display-control", "getDisplays", &[]) {
-            Ok(d) => d,
-            Err(e) => {
-                self.log(&format!(
-                    "getStudioDisplay(): failed to access Studio Display {e}"
+    /// `getFallbackStudioDisplays` (:1054): the 2026 Studio Displays the
+    /// module doesn't know, from the usb device list. A serial number the
+    /// module already listed reads as `undefined`, as the fallback's
+    /// `getSerialNumber` returned it.
+    fn get_fallback_studio_displays(&mut self, existing_serials: &[Js]) -> Vec<Js> {
+        let found: Throws<Vec<Js>> = (|| {
+            let devices = self.hw("usb", "getDeviceList", &[])?;
+            if !devices.is_array() {
+                return Err(JsThrow::new(
+                    "usb.getDeviceList(...).filter is not a function",
                 ));
-                return Js::obj();
             }
-        };
-        let fallback = match self.hw("usb", "getDeviceList", &[]) {
-            Ok(list) => list
-                .items()
-                .into_iter()
-                .filter(|dev| {
-                    let desc = dev.get("deviceDescriptor");
-                    desc.get("idVendor").to_number() == STUDIO_DISPLAY_VENDOR_ID
-                        && STUDIO_DISPLAY_PRODUCT_IDS.contains(&desc.get("idProduct").to_number())
-                })
-                .count(),
-            Err(e) => {
-                self.log(&format!("Fallback Studio Display detection failed {e}"));
-                0
+            let mut displays = Vec::new();
+            for dev in devices.items() {
+                let desc = read_prop(&dev, "deviceDescriptor")?;
+                let vendor = read_prop(&desc, "idVendor")?;
+                let product = desc.get("idProduct");
+                if !vendor.strict_eq(&num(STUDIO_DISPLAY_VENDOR_ID))
+                    || !STUDIO_DISPLAY_PRODUCT_IDS
+                        .iter()
+                        .any(|&id| product.strict_eq(&num(id)))
+                {
+                    continue;
+                }
+                let serial = dev.get("serialNumber");
+                let serial = if existing_serials.iter().any(|s| s.strict_eq(&serial)) {
+                    Js::Undefined
+                } else {
+                    serial
+                };
+                displays.push(obj([("deviceDescriptor", desc), ("serialNumber", serial)]));
             }
-        };
-        if displays.len() + fallback > 0 {
-            self.log(
-                "getStudioDisplay(): Apple Studio Display support isn't in the Rust worker yet",
-            );
+            Ok(displays)
+        })();
+        found.unwrap_or_else(|e| {
+            self.log(&format!("Fallback Studio Display detection failed {e}"));
+            Vec::new()
+        })
+    }
+
+    /// `sdctl.getDisplays()` plus the fallback's, as getStudioDisplay (:1135)
+    /// and setStudioDisplayBrightness (:1190) both build the list.
+    fn list_studio_displays(&mut self) -> Throws<Vec<Js>> {
+        let studio_displays = self.hw("studio-display-control", "getDisplays", &[])?;
+        if !studio_displays.is_array() {
+            return Err(JsThrow::new("studioDisplays is not iterable"));
         }
-        Js::obj()
+        let mut list = studio_displays.items();
+        let existing_serials: Vec<Js> = list.iter().map(|d| d.get("serialNumber")).collect();
+        list.extend(self.get_fallback_studio_displays(&existing_serials));
+        Ok(list)
+    }
+
+    /// `display.getBrightness()`: the module's (module line 41) or the
+    /// fallback's (:1094).
+    fn studio_display_get_brightness(&mut self, display: &Js) -> Throws<Js> {
+        let serial = display.get("serialNumber");
+        if !is_fallback_studio_display(display) {
+            return self.hw("studio-display-control", "Display.getBrightness", &[serial]);
+        }
+        let response = self.hw(
+            "usb",
+            "Device.controlTransfer",
+            &[
+                serial,
+                num(f64::from(0x80 | 0x20 | 0x01)),
+                num(1.0),
+                num(f64::from(0x0300) + STUDIO_DISPLAY_REPORT_ID),
+                num(STUDIO_DISPLAY_BRIGHTNESS_INTERFACE),
+                num(7.0),
+            ],
+        )?;
+        Ok(num(tt_studio_display::nits_to_percent(read_uint16_le(
+            &response, 1,
+        )?)))
+    }
+
+    /// `display.setBrightness(percent)`: the module's (module line 45) or
+    /// the fallback's (:1100).
+    fn studio_display_set_brightness(&mut self, display: &Js, percent: &Js) -> Throws<()> {
+        let serial = display.get("serialNumber");
+        if !is_fallback_studio_display(display) {
+            // The module compares and divides the level, so it uses it as a
+            // number; NaN goes as null (see real.rs)
+            self.hw(
+                "studio-display-control",
+                "Display.setBrightness",
+                &[serial, num(percent.to_number())],
+            )?;
+            return Ok(());
+        }
+        let data = make_studio_display_request_data(percent)?;
+        self.hw(
+            "usb",
+            "Device.controlTransfer",
+            &[
+                serial,
+                num(f64::from(0x20 | 0x01)),
+                num(9.0),
+                num(f64::from(0x0300) + STUDIO_DISPLAY_REPORT_ID),
+                num(STUDIO_DISPLAY_BRIGHTNESS_INTERFACE),
+                data,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// `getStudioDisplay` (:1129): adds each Studio Display to `monitors`,
+    /// taking over the Win32 entry that is the same display. The displays
+    /// found, by monitor key.
+    fn get_studio_display(&mut self, monitors: &Js) -> Js {
+        let found: Throws<Js> = (|| {
+            let displays = Js::obj();
+            let mut count = 0;
+            let mut used_keys: Vec<String> = Vec::new();
+            for display in self.list_studio_displays()? {
+                let serial = display.get("serialNumber");
+                if !serial.truthy() {
+                    continue;
+                }
+                let brightness = self.studio_display_get_brightness(&display)?;
+                let hwid = arr(vec![
+                    r"\\?\DISPLAY".into(),
+                    "APPAE3A".into(),
+                    format!("APLSTD-{}-NUM{count}", serial.to_js_string()).into(),
+                ]);
+                let existing_key = get_studio_display_alias_key(monitors, &used_keys, &serial)?;
+                let monitor_key = existing_key
+                    .filter(|k| !k.is_empty())
+                    .unwrap_or_else(|| hwid.at(2).to_js_string());
+                let existing_monitor = or(monitors.get(&monitor_key), Js::obj());
+                let monitor_hwid = if existing_monitor.get("hwid").get("length").truthy() {
+                    existing_monitor.get("hwid")
+                } else {
+                    hwid.clone()
+                };
+                // Port: the fallback's displays have no getModelName, so the
+                // JavaScript throws here for a 2026 Studio Display and finds
+                // no Studio Display at all. Theirs reads as undefined, and the
+                // name falls back to "Apple Studio Display".
+                let model_name = display.get("modelName");
+                used_keys.push(monitor_key.clone());
+                let id = format!(
+                    r"\\?\{}#{}#{}",
+                    hwid.at(0).to_js_string(),
+                    hwid.at(1).to_js_string(),
+                    hwid.at(2).to_js_string()
+                );
+                update_display(
+                    monitors,
+                    &monitor_key,
+                    &obj([
+                        (
+                            "name",
+                            or(
+                                or(existing_monitor.get("name"), model_name),
+                                "Apple Studio Display",
+                            ),
+                        ),
+                        ("type", "studio-display".into()),
+                        ("key", monitor_key.as_str().into()),
+                        ("id", or(existing_monitor.get("id"), id)),
+                        ("hwid", monitor_hwid),
+                        ("serial", serial),
+                        ("brightness", brightness.clone()),
+                        ("brightnessRaw", brightness.clone()),
+                        ("brightnessMax", num(100.0)),
+                        ("brightnessValues", arr(vec![brightness, num(100.0)])),
+                        ("min", num(0.0)),
+                        ("max", num(100.0)),
+                    ]),
+                );
+                displays.put(&monitor_key, display);
+                count += 1;
+            }
+            Ok(displays)
+        })();
+        found.unwrap_or_else(|e| {
+            self.log(&format!(
+                "getStudioDisplay(): failed to access Studio Display {e}"
+            ));
+            Js::obj()
+        })
     }
 
     // ---- HDR, :1210 -------------------------------------------------------
@@ -1993,7 +2172,7 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
                         .truthy();
                 let kind = monitor.get("type");
                 if kind.loose_eq(&"studio-display".into()) {
-                    self.set_studio_display_brightness();
+                    self.set_studio_display_brightness(&monitor.get("serial"), brightness);
                 } else if kind.strict_eq(&"software".into()) {
                     if self
                         .set_software_brightness(&monitor, brightness)
@@ -2062,10 +2241,40 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
         }
     }
 
-    /// Port: only reachable with a Studio Display, which isn't supported yet.
-    fn set_studio_display_brightness(&mut self) {
-        let _ = self.hw("studio-display-control", "getDisplays", &[]);
-        let _ = self.hw("usb", "getDeviceList", &[]);
+    /// `setStudioDisplayBrightness` (:1181). True when a display took it.
+    ///
+    /// Port: setBrightness doesn't wait for it, so in the JavaScript a
+    /// message that arrives meanwhile can run between its calls. Here it
+    /// finishes first; nothing else in setBrightness touches hardware.
+    fn set_studio_display_brightness(&mut self, serial: &Js, brightness: &Js) -> bool {
+        let done: Throws<bool> = (|| {
+            let monitors = self.monitors.clone();
+            let monitor_key = monitors
+                .keys()
+                .into_iter()
+                .find(|key| monitors.get(key).get("serial").strict_eq(serial))
+                .filter(|key| !key.is_empty());
+            if let Some(key) = monitor_key {
+                let display = self.monitors_apple_studio.get(&key);
+                if display.truthy() {
+                    self.studio_display_set_brightness(&display, brightness)?;
+                    return Ok(true);
+                }
+            }
+            for display in self.list_studio_displays()? {
+                if display.get("serialNumber").strict_eq(serial) {
+                    self.studio_display_set_brightness(&display, brightness)?;
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })();
+        done.unwrap_or_else(|e| {
+            self.log(&format!(
+                "setStudioDisplayBrightness(): failed to set brightness {e}"
+            ));
+            false
+        })
     }
 
     // ---- VCP reads and writes, :1819 ---------------------------------------
@@ -2324,6 +2533,126 @@ pub fn update_display(monitors: &Js, hwid2: &str, info: &Js) {
         );
     }
     monitors.get(hwid2).assign(info);
+}
+
+/// `x.key` where it throws on undefined and null.
+fn read_prop(value: &Js, key: &str) -> Throws<Js> {
+    if value.is_nullish() {
+        return Err(JsThrow::new(format!(
+            "Cannot read properties of {} (reading '{key}')",
+            value.to_js_string()
+        )));
+    }
+    Ok(value.get(key))
+}
+
+/// Whether a listed Studio Display is one of the fallback's (:1069) rather
+/// than the module's. See the Studio Display section of the worker.
+fn is_fallback_studio_display(display: &Js) -> bool {
+    display.has("deviceDescriptor")
+}
+
+/// `buffer.readUInt16LE(offset)` on the bytes a call returned.
+fn read_uint16_le(buffer: &Js, offset: usize) -> Throws<f64> {
+    if !buffer.is_array() {
+        return Err(JsThrow::new(if buffer.is_nullish() {
+            format!(
+                "Cannot read properties of {} (reading 'readUInt16LE')",
+                buffer.to_js_string()
+            )
+        } else {
+            "response.readUInt16LE is not a function".to_owned()
+        }));
+    }
+    let (first, last) = (buffer.at(offset), buffer.at(offset + 1));
+    if first.is_undefined() || last.is_undefined() {
+        // Node's boundsError
+        let length = buffer.len() as f64 - 2.0;
+        return Err(JsThrow::new(if length < 0.0 {
+            "Attempt to access memory outside buffer bounds".to_owned()
+        } else {
+            format!(
+                "The value of \"offset\" is out of range. It must be >= 0 and <= {length}. Received {offset}"
+            )
+        }));
+    }
+    Ok(first.to_number() + last.to_number() * 256.0)
+}
+
+/// `makeStudioDisplayRequestData` (:1047): the report bytes for a level,
+/// with the nits rounded. `writeUInt16LE` throws outside 0 to 65535 and
+/// writes NaN as 0 (which tt-studio-display then refuses to send).
+fn make_studio_display_request_data(percent: &Js) -> Throws<Js> {
+    let nits = crate::util::js_round(tt_studio_display::percent_to_nits(percent.to_number()));
+    if nits < 0.0 || nits > 65535.0 {
+        return Err(JsThrow::new(format!(
+            "The value of \"value\" is out of range. It must be >= 0 and <= 65535. Received {}",
+            num(nits).to_js_string()
+        )));
+    }
+    let nits = if nits.is_nan() { 0 } else { nits as u16 };
+    Ok(arr(tt_studio_display::brightness_report(nits)
+        .iter()
+        .map(|&b| num(f64::from(b)))
+        .collect()))
+}
+
+/// `isStudioDisplayAlias` (:1112): a display Windows lists that is a
+/// Studio Display (its EDID ID, or its name).
+fn is_studio_display_alias(monitor: &Js) -> Throws<bool> {
+    // `monitor?.hwid?.[1]?.startsWith("APPAE")`
+    match monitor.get("hwid").get("1") {
+        Js::Str(id) if id.starts_with("APPAE") => return Ok(true),
+        Js::Str(_) | Js::Undefined | Js::Null => {}
+        _ => return Err(JsThrow::new("startsWith is not a function")),
+    }
+    // `monitor?.name?.replace(/\s/g, "").toLowerCase().includes("studiodisplay")`
+    match monitor.get("name") {
+        Js::Str(name) => Ok(name
+            .chars()
+            .filter(|&c| !is_js_space(c))
+            .collect::<String>()
+            .to_lowercase()
+            .contains("studiodisplay")),
+        Js::Undefined | Js::Null => Ok(false),
+        _ => Err(JsThrow::new("replace is not a function")),
+    }
+}
+
+/// What a regular expression's `\s` matches.
+fn is_js_space(c: char) -> bool {
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
+}
+
+/// `getStudioDisplayAliasKey` (:1116): the monitor a Studio Display already
+/// is, by serial number, or else the first Windows display that is one.
+fn get_studio_display_alias_key(
+    monitors: &Js,
+    used_keys: &[String],
+    serial: &Js,
+) -> Throws<Option<String>> {
+    let unused = |key: &String| !used_keys.contains(key);
+    let studio = "studio-display".into();
+    let existing = monitors.keys().into_iter().find(|key| {
+        let monitor = monitors.get(key);
+        unused(key)
+            && monitor.get("type").strict_eq(&studio)
+            && monitor.get("serial").strict_eq(serial)
+    });
+    // `if (existingStudioKey)`: an empty key goes on to the second search
+    if let Some(key) = existing.filter(|key| !key.is_empty()) {
+        return Ok(Some(key));
+    }
+    for key in monitors.keys() {
+        let monitor = monitors.get(&key);
+        if unused(&key)
+            && is_studio_display_alias(&monitor)?
+            && !monitor.get("type").strict_eq(&studio)
+        {
+            return Ok(Some(key));
+        }
+    }
+    Ok(None)
 }
 
 /// `changedFeatureMonitorIds` (:517).

@@ -1,6 +1,6 @@
 [package]
 name = "tt-windows-utils"
-description = "Port of tt-windows-utils, one module per C++ file: gamma-ramp brightness, power-setting notifications, brightness keys and the Store startup task"
+description = "Port of tt-windows-utils, one module per C++ file: gamma-ramp brightness, power-setting notifications, brightness keys, the Store startup task, media playback status and the fullscreen test"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,11 +10,15 @@ publish.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
     "ApplicationModel",
+    "Foundation",
+    "Media",
+    "Media_Control",
     "Win32_Devices_HumanInterfaceDevice",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Storage_Packaging_Appx",
     "Win32_System_Power",
+    "Win32_System_WinRT",
     "Win32_UI_ColorSystem",
     "Win32_UI_Input",
     "Win32_UI_WindowsAndMessaging",
@@ -23,9 +27,14 @@ windows = { workspace = true, features = [
 [dev-dependencies]
 serde_json.workspace = true
 
-# Only the tests compare against the SDK's GUID constants and StringFromGUID2
+# The tests compare against the SDK's GUID constants and StringFromGUID2; the
+# media_status example sets the app's DPI awareness.
 [target.'cfg(windows)'.dev-dependencies]
-windows = { workspace = true, features = ["Win32_System_Com", "Win32_System_SystemServices"] }
+windows = { workspace = true, features = [
+    "Win32_System_Com",
+    "Win32_System_SystemServices",
+    "Win32_UI_HiDpi",
+] }
 
 [lints]
 workspace = true

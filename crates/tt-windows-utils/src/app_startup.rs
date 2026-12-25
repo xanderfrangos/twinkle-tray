@@ -17,7 +17,7 @@ pub const ENABLE_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(windows)]
 mod win {
     use super::*;
-    use std::time::Instant;
+    use crate::winrt::wait_for;
     use windows::ApplicationModel::{StartupTask, StartupTaskState};
     use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
     use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
@@ -29,30 +29,6 @@ mod win {
         // A packaged process answers "buffer too small";
         // APPMODEL_ERROR_NO_PACKAGE means it has no package.
         result == ERROR_INSUFFICIENT_BUFFER || result == ERROR_SUCCESS
-    }
-
-    /// C++/WinRT's `wait_for`: `Some(result)` when the operation completed
-    /// within `timeout`, `None` when it failed, was cancelled or is still
-    /// running (it is then left to finish on its own, as in the C++).
-    ///
-    /// Port: polls the status every 10 ms rather than waiting on a completion
-    /// handler, which would need the `windows-future` crate directly.
-    macro_rules! wait_for {
-        ($operation:expr, $timeout:expr) => {{
-            let operation = $operation;
-            let deadline = Instant::now() + $timeout;
-            loop {
-                match operation.Status().map(|s| s.0) {
-                    // AsyncStatus::Started
-                    Ok(0) if Instant::now() < deadline => {
-                        std::thread::sleep(Duration::from_millis(10))
-                    }
-                    // AsyncStatus::Completed
-                    Ok(1) => break operation.GetResults().ok(),
-                    _ => break None,
-                }
-            }
-        }};
     }
 
     /// `getStartupTask` (line 11): the package's first startup task.

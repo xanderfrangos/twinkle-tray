@@ -323,7 +323,11 @@ impl App {
     pub fn toggle_tray_refresh(&self) {
         self.try_eager_update(false);
         self.get_theme_registry();
-        self.get_settings();
+        // Fix (plan section 11): this was `getSettings()`, which processed
+        // every setting again on each click: the start-up registry entry,
+        // the tray menu, the worker's settings and more. The flyout only
+        // needs them sent.
+        self.send_to_all_windows("settings-updated", &self.settings());
         self.send_to_all_windows("update-colors", &self.get_accent_colors());
         let latest = self.st().shell.latest_version.clone();
         if latest.truthy() {

@@ -23,6 +23,8 @@ log = { version = "0.4", features = ["std"] }
 raw-window-handle = "0.6"
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "time", "macros", "sync", "process", "net", "io-util", "signal"] }
+tt-active-window = { path = "../tt-active-window" }
+tt-ambient-sensor = { path = "../tt-ambient-sensor" }
 tt-core = { path = "../tt-core" }
 tt-displayconfig = { path = "../tt-displayconfig" }
 tt-host = { path = "../tt-host" }

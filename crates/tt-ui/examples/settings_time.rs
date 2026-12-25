@@ -1,0 +1,279 @@
+//! The settings window's Time Adjustments page with sun times, older
+//! entries and per-display levels.
+//!
+//! ```text
+//! cargo run -p tt-ui --example settings_time      every scene, captured
+//! ```
+//!
+//! Captures go to `target/tt-ui-shots/settings-time` as BMPs named
+//! `<style>-<scene>.bmp`. The window doesn't take focus. Nothing is sent
+//! anywhere: the messages the window sends are printed.
+
+// The panel example uses `crop`; this one captures the whole window
+#[allow(dead_code)]
+#[path = "support/capture.rs"]
+mod capture;
+
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::prelude::*;
+use gpui::{Bounds, WindowBounds, WindowOptions, point, px};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use serde_json::{Value, json};
+use tt_ui::settings::{self, AppInfo, Page, SettingsOptions, SettingsWindow};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+};
+
+#[derive(Clone, Copy)]
+struct Style {
+    name: &'static str,
+    win11: bool,
+    dark: bool,
+}
+
+const STYLES: [Style; 4] = [
+    Style {
+        name: "win11-dark",
+        win11: true,
+        dark: true,
+    },
+    Style {
+        name: "win11-light",
+        win11: true,
+        dark: false,
+    },
+    Style {
+        name: "win10-dark",
+        win11: false,
+        dark: true,
+    },
+    Style {
+        name: "win10-light",
+        win11: false,
+        dark: false,
+    },
+];
+
+fn monitors() -> Value {
+    json!({
+        "4&2b1&0&UID8388688": {
+            "id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688", "key": "4&2b1&0&UID8388688",
+            "num": 0, "brightness": 64, "type": "wmi", "min": 0, "max": 100, "order": 1,
+            "hwid": ["\\\\?\\DISPLAY", "BOE0900", "4&2b1&0&UID8388688"], "name": "Built-in Display",
+            "features": {}, "hdr": "unsupported"
+        },
+        "5&7a9822e&1&UID4353": {
+            "id": "\\\\?\\DISPLAY#DELA0FF#5&7a9822e&1&UID4353", "key": "5&7a9822e&1&UID4353",
+            "num": 1, "brightness": 41.6, "type": "ddcci", "brightnessType": 16, "min": 0, "max": 100,
+            "order": 0, "hwid": ["\\\\?\\DISPLAY", "DELA0FF", "5&7a9822e&1&UID4353"],
+            "name": "DELL U2723QE", "features": { "0x10": [41, 100], "0x12": [70, 100] },
+            "hdr": "unsupported", "ddcciSupported": true
+        },
+        "5&7a9822e&1&UID4355": {
+            "id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355", "key": "5&7a9822e&1&UID4355",
+            "num": 2, "brightness": 24, "type": "ddcci", "brightnessType": 16, "min": 0, "max": 100,
+            "hwid": ["\\\\?\\DISPLAY", "GSM7707", "5&7a9822e&1&UID4355"],
+            "name": "LG HDR 4K", "features": { "0x10": [24, 100] }, "hdr": "active"
+        }
+    })
+}
+
+fn settings(style: Style, individual: bool) -> Value {
+    json!({
+        "isWin11": style.win11,
+        "enableSunValley": style.win11,
+        "theme": "default",
+        "language": "system",
+        "openAtLogin": true,
+        "brightnessAtStartup": true,
+        "updateInterval": 500,
+        "ddcPowerOffValue": 5,
+        "getDDCBrightnessUpdates": false,
+        "useAcrylic": true,
+        "checkForUpdates": true,
+        "adjustmentTimeAnimate": false,
+        "hotkeysBreakLinkedLevels": true,
+        "isDev": false,
+        "names": { "\\\\?\\DISPLAY#DELA0FF#5&7a9822e&1&UID4353": "Desk" },
+        "hotkeys": [
+            { "id": "hk-1", "accelerator": "Control+Alt+Up", "active": true, "actions": [] },
+            { "id": "hk-2", "accelerator": "", "actions": [] }
+        ],
+        "adjustmentTimes": [
+            { "time": "07:30", "brightness": 70, "monitors": { "\\\\?\\DISPLAY#DELA0FF#5&7a9822e&1&UID4353": 85 } },
+            { "time": "12:30", "brightness": 50, "useSunCalc": true, "sunCalc": "sunset", "offset": "-30", "monitors": {} },
+            { "hour": "8", "minute": 0, "brightness": 20 }
+        ],
+        "adjustmentTimeLatitude": "40.7128",
+        "adjustmentTimeLongitude": "-74.006",
+        "adjustmentTimeIndividualDisplays": individual,
+        "adjustmentTimeSpeed": "normal",
+        "checkTimeAtStartup": true,
+        "detectIdleTimeEnabled": true,
+        "detectIdleTimeMinutes": 5,
+        "detectIdleTimeSeconds": "0",
+        "lightSensor": { "enabled": true, "active": "windows", "sensors": {}, "monitorSettings": {} }
+    })
+}
+
+fn theme(style: Style) -> Value {
+    let light = u32::from(!style.dark);
+    json!({
+        "AppsUseLightTheme": light,
+        "EnableTransparency": 1,
+        "SystemUsesLightTheme": light,
+        "ColorPrevalence": 0,
+        "UseAcrylic": true,
+    })
+}
+
+fn colors() -> Value {
+    let c = |hex: &str| json!({ "hex": hex });
+    json!({
+        "accent": c("#0078d4"), "lighter": "#B3DDFF", "light": "#0A93FF", "medium": "#0089F5",
+        "mediumDark": "#085DA0", "dark": "#074D85", "transparent": "rgb(7, 78, 133)",
+        "accentDark1": c("#005a9e"), "accentDark2": c("#004275"), "accentDark3": c("#002642"),
+        "accentLight1": c("#0099bc"), "accentLight2": c("#60cdff"), "accentLight3": c("#99ebff"),
+    })
+}
+
+fn localization() -> Value {
+    let path = format!(
+        "{}/../../src/localization/en.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let english: Value = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(json!({}));
+    json!({
+        "desired": english,
+        "default": english,
+        "languages": [
+            { "id": "en", "name": "English" }, { "id": "de", "name": "Deutsch" },
+            { "id": "ar", "name": "العربية" }
+        ],
+    })
+}
+
+fn feed(
+    view: &mut SettingsWindow,
+    style: Style,
+    individual: bool,
+    cx: &mut gpui::Context<SettingsWindow>,
+) {
+    view.host_event("localization-updated", &localization(), cx);
+    view.host_event("settings-updated", &settings(style, individual), cx);
+    view.host_event("theme-settings", &theme(style), cx);
+    view.host_event("update-colors", &colors(), cx);
+    view.host_event("monitors-updated", &monitors(), cx);
+    view.host_event(
+        "latest-version",
+        &json!({
+            "version": "v1.17.1", "releaseURL": "https://github.com/xanderfrangos/twinkle-tray/releases",
+            "downloadURL": "https://example.invalid/setup.exe", "show": true, "error": false,
+            "downloading": false,
+            "changelog": "## What's new\n\n- The settings window is drawn with GPUI.\n- Hotkeys can be recorded with the keyboard alone. [Details](https://twinkletray.com)",
+        }),
+        cx,
+    );
+}
+
+fn main() {
+    let out = PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../target/tt-ui-shots/settings-time"
+    ));
+    std::fs::create_dir_all(&out).expect("make the output folder");
+    // Style, and whether levels are per display
+    let scenes = [
+        (STYLES[0], false),
+        (STYLES[1], true),
+        (STYLES[2], true),
+        (STYLES[3], false),
+    ];
+
+    // SAFETY: no preconditions; called before any window exists.
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+    gpui_platform::application().run(move |cx| {
+        settings::init(cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(60.0), px(20.0)),
+                size: gpui::size(px(1024.0), px(1900.0)),
+            })),
+            window_min_size: Some(settings::MIN_SIZE),
+            titlebar: None,
+            focus: false,
+            show: true,
+            ..Default::default()
+        };
+        cx.spawn(async move |cx| {
+            let (first, _) = scenes[0];
+            let handle = cx
+                .update(|cx| {
+                    cx.open_window(options, move |window, cx| {
+                        let view = cx.new(|cx| {
+                            SettingsWindow::new(
+                                SettingsOptions {
+                                    send: Rc::new(|channel: &str, data: Value| {
+                                        println!("send {channel} {data}")
+                                    }),
+                                    app: AppInfo {
+                                        version: "1.17.0".into(),
+                                        ..AppInfo::default()
+                                    },
+                                    settings: settings(first, false),
+                                    theme: theme(first),
+                                },
+                                window,
+                                cx,
+                            )
+                        });
+                        settings::root(view, window, cx)
+                    })
+                })
+                .await
+                .expect("open the window");
+            let view = handle
+                .update(cx, |root, _, _| {
+                    root.view().clone().downcast::<SettingsWindow>().ok()
+                })
+                .ok()
+                .flatten()
+                .expect("the settings view");
+            for (style, individual) in scenes {
+                view.update(cx, |view, cx| {
+                    feed(view, style, individual, cx);
+                    view.set_page(Page::Time, cx);
+                    if !view.is_expanded("time.coordinates") {
+                        view.toggle_expanded("time.coordinates", cx);
+                    }
+                });
+                cx.background_executor()
+                    .timer(Duration::from_millis(700))
+                    .await;
+                let scene = if individual { "per-display" } else { "linked" };
+                let path = out.join(format!("{}-{scene}.bmp", style.name));
+                handle
+                    .update(cx, |_, window, _| {
+                        let raw = HasWindowHandle::window_handle(window).map(|h| h.as_raw());
+                        if let Ok(RawWindowHandle::Win32(raw)) = raw {
+                            let image = capture::capture(HWND(raw.hwnd.get() as _));
+                            image.write_bmp(&path);
+                            println!("wrote {}", path.display());
+                        }
+                    })
+                    .ok();
+            }
+            cx.update(|cx| cx.quit());
+        })
+        .detach();
+    });
+}

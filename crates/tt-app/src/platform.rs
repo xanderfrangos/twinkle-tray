@@ -349,8 +349,16 @@ impl AutomationPlatform for AppPlatform {
         self.ui.send(UiCommand::HideOverlay);
     }
 
-    /// The settings window comes with phase 5d.
-    fn send_to_settings_window(&self, _channel: &str, _data: &Js) {}
+    fn send_to_settings_window(&self, channel: &str, data: &Js) {
+        self.ui.send(UiCommand::SettingsEvent {
+            channel: channel.to_owned(),
+            data: data.to_json().unwrap_or_default(),
+        });
+    }
+
+    fn settings_window_focused(&self) -> bool {
+        self.ui.panel.settings_focused()
+    }
 
     /// Dropped: the composition material replaces the fake Mica's
     /// wallpaper copy (plan section 7.3).
@@ -454,7 +462,7 @@ impl EventsPlatform for AppPlatform {
     }
 
     fn open_settings_window(&self) {
-        self.ui.send(UiCommand::OpenSettings);
+        let _ = self.events.send(CoreEvent::OpenSettings);
     }
 
     /// `addEventListeners`' display-change listener (`win32-displayconfig`).

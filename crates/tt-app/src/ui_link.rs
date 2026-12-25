@@ -36,8 +36,19 @@ pub enum UiCommand {
     HidePanel,
     /// `restartPanel(show)`.
     RestartPanel { show: bool },
-    /// `createSettings()`.
-    OpenSettings,
+    /// `createSettings()`, with what the window opens with (`jsVars`).
+    OpenSettings {
+        settings: serde_json::Value,
+        theme: serde_json::Value,
+        app: tt_ui::settings::AppInfo,
+    },
+    /// `showIntro()`: the first-run window.
+    OpenIntro { windows11: bool },
+    /// `settingsWindow.webContents.send(channel, data)`.
+    SettingsEvent {
+        channel: String,
+        data: serde_json::Value,
+    },
 }
 
 /// The core's view of the flyout, written by the UI thread.
@@ -46,6 +57,7 @@ pub struct PanelMirror {
     state: AtomicU8,
     focused: AtomicBool,
     window: AtomicBool,
+    settings_focused: AtomicBool,
     /// The flyout window's rectangle on screen, in physical pixels: left,
     /// top, right, bottom.
     rect: Mutex<Option<(i32, i32, i32, i32)>>,
@@ -85,6 +97,15 @@ impl PanelMirror {
 
     pub fn set_has_window(&self, exists: bool) {
         self.window.store(exists, Ordering::SeqCst);
+    }
+
+    /// `settingsWindow?.isFocused()`.
+    pub fn settings_focused(&self) -> bool {
+        self.settings_focused.load(Ordering::SeqCst)
+    }
+
+    pub fn set_settings_focused(&self, focused: bool) {
+        self.settings_focused.store(focused, Ordering::SeqCst);
     }
 
     pub fn window_rect(&self) -> Option<(i32, i32, i32, i32)> {

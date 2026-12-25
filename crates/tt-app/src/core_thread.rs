@@ -29,6 +29,12 @@ pub enum CoreEvent {
     /// The panel opened or closed (`showPanel`): the mouse hook watches for
     /// clicks outside it while it's open.
     PanelShown(bool),
+    /// Open the settings window, or bring it forward (`createSettings`).
+    OpenSettings,
+    /// The settings window closed.
+    SettingsClosed,
+    /// The intro's Close button (`close-intro`).
+    IntroClosed,
 }
 
 /// The sending half, for the threads that produce events.
@@ -55,6 +61,22 @@ pub fn dispatch(app: &Rc<App>, shell: &Shell, ui: &crate::ui_link::UiLink, event
         }
         CoreEvent::TrayRefresh => app.toggle_tray_refresh(),
         CoreEvent::PanelShown(shown) => app.pause_mouse_events(!shown),
+        CoreEvent::OpenSettings => {
+            app.settings_window_opened();
+            ui.send(crate::ui_link::UiCommand::OpenSettings {
+                settings: app.settings().to_json().unwrap_or_default(),
+                theme: app.last_theme().to_json().unwrap_or_default(),
+                app: settings_app_info(app),
+            });
+        }
+        CoreEvent::SettingsClosed => app.settings_window_closed(),
+        CoreEvent::IntroClosed => {
+            app.write_settings(
+                &tt_jsval::obj([("userClosedIntro", true.into())]),
+                true,
+                true,
+            );
+        }
         // "Handle edge cases where the blur event doesn't fire": a click
         // outside the panel closes it, outside the overlay hides it
         CoreEvent::Mouse(tt_mouse_hook::MouseEvent::Down { x, y, .. })
@@ -124,4 +146,40 @@ fn dispatch_shell(app: &Rc<App>, event: ShellEvent) {
         // The core loop ends on this before dispatching
         ShellEvent::EndSession => {}
     }
+}
+
+/// What the settings window shows about the app (`jsVars`): the version
+/// split at the dash as `appVersion` and `appVersionTag`, the Store build,
+/// the settings path, and whether DWM draws Mica (Windows 11 22H2, build
+/// 22621).
+fn settings_app_info(app: &App) -> tt_ui::settings::AppInfo {
+    let mut version = app.opts.app_version.splitn(2, '-');
+    tt_ui::settings::AppInfo {
+        version: version.next().unwrap_or_default().to_owned(),
+        version_tag: version.next().unwrap_or_default().to_owned(),
+        build: app.opts.app_build.clone().unwrap_or_default(),
+        store: app.is_appx(),
+        settings_path: app.opts.settings_path().display().to_string(),
+        native_mica: windows_build() >= 22621,
+    }
+}
+
+/// The third part of `os.release()`.
+fn windows_build() -> u32 {
+    crate::desktop::os_release()
+        .split('.')
+        .nth(2)
+        .and_then(|b| b.parse().ok())
+        .unwrap_or(0)
+}
+
+/// `showIntro()`: the intro shows until its Close button is used (IW1).
+pub fn show_intro(app: &App, ui: &crate::ui_link::UiLink) {
+    if app.settings().get("userClosedIntro").truthy() {
+        return;
+    }
+    ui.send(crate::ui_link::UiCommand::OpenIntro {
+        // IW8: Segoe Fluent Icons comes with Windows 11
+        windows11: windows_build() >= 22000,
+    });
 }

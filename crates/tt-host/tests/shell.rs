@@ -232,3 +232,45 @@ fn settings_changes_update_the_tray_icon_and_the_theme() {
         assert_eq!(h.platform.window_messages("update-colors").len(), 1);
     });
 }
+
+#[test]
+fn the_settings_window_gets_its_window_history_and_sorted_times() {
+    run(|| async {
+        let h = harness(Script::default(), json!({}));
+        started(&h).await;
+        assert!(
+            h.app
+                .handle_ui_message("get-window-history", &Js::Undefined)
+        );
+        assert_eq!(h.platform.window_messages("window-history").len(), 1);
+
+        set(
+            &h,
+            json!({ "adjustmentTimes": [
+                { "time": "21:30", "brightness": 20 },
+                { "time": "bad", "brightness": 1 },
+                { "time": "7:05", "brightness": 80 },
+                { "time": "12:00", "brightness": 100 }
+            ] }),
+        );
+        h.app.settings_window_opened();
+        let times: Vec<Value> = h
+            .app
+            .settings()
+            .get("adjustmentTimes")
+            .items()
+            .iter()
+            .map(|t| t.get("time").to_json().unwrap_or_default())
+            .collect();
+        // A time that doesn't parse goes last
+        assert_eq!(
+            times,
+            [json!("7:05"), json!("12:00"), json!("21:30"), json!("bad")]
+        );
+        assert!(
+            h.app
+                .handle_ui_message("set-native-hotkey-recording", &Js::from(true))
+        );
+        h.app.settings_window_closed();
+    });
+}

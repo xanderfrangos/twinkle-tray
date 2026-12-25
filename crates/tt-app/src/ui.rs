@@ -12,12 +12,12 @@ use crate::ui_link::{PanelMirror, UiCommand, UiReceiver};
 use futures::StreamExt;
 use gpui::prelude::*;
 use gpui::{
-    Anchor, AsyncApp, Bounds, Entity, WindowBackgroundAppearance, WindowBounds, WindowHandle,
-    WindowKind, WindowOptions, point, px, size,
+    Anchor, AnyWindowHandle, AsyncApp, Bounds, Entity, WeakEntity, WindowBackgroundAppearance,
+    WindowBounds, WindowHandle, WindowKind, WindowOptions, point, px, size,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use serde_json::Value;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,6 +27,8 @@ use tt_shell::flyout::{
     TaskbarOverride,
 };
 use tt_shell::{Shell, ShellEvent};
+use tt_ui::intro::{Intro, IntroOptions};
+use tt_ui::settings::{AppInfo, SettingsOptions, SettingsWindow};
 use tt_ui::{CardLayout, DisplayMode, Panel, PanelOptions};
 
 /// Something that happened on this thread, for the UI task.
@@ -46,6 +48,19 @@ pub enum UiEvent {
     Reposition,
     /// The helper window is gone ([`Shell::quit`] ran): end GPUI's app.
     ShellClosed,
+    /// A message from the settings window that the shell handles.
+    Settings {
+        channel: String,
+        data: Value,
+    },
+    /// The settings window became active or inactive.
+    SettingsActivation(bool),
+    /// The settings window closed.
+    SettingsClosed,
+    /// The intro's Close button.
+    CloseIntro,
+    /// The intro window closed.
+    IntroClosed,
 }
 
 pub type UiSender = futures::channel::mpsc::UnboundedSender<UiEvent>;
@@ -87,12 +102,21 @@ const WINDOW_CHANNELS: &[&str] = &[
     "mica-wallpaper-data",
 ];
 
+/// The settings window's messages that are the shell's (see
+/// `tt_ui::settings`). The rest go to the core.
+const SETTINGS_WINDOW_CHANNELS: &[&str] =
+    &["open-url", "open-settings-file", "windowToggleMaximize"];
+
+/// What only the settings window may send (checklist MS15).
+const SETTINGS_ONLY_CHANNELS: &[&str] = &["set-native-hotkey-recording"];
+
 /// The size the card gets before the panel first reports it.
 const FIRST_CARD: (f32, f32) = (tt_ui::CARD_WIDTH, 300.0);
 
 /// Runs GPUI's app on this thread until the helper window closes.
 pub fn run(app: gpui::Application, setup: UiSetup) {
     app.run(move |cx| {
+        tt_ui::settings::init(cx);
         let UiSetup {
             shell,
             commands,
@@ -132,6 +156,7 @@ pub fn run(app: gpui::Application, setup: UiSetup) {
         };
 
         let send = panel_sender(core.clone(), ui_events.clone());
+        let ui_events_for_state = ui_events.clone();
         let card_events = ui_events.clone();
         let flyout_events = ui_events.clone();
         let opened = cx.open_window(options, move |window, cx| {
@@ -195,6 +220,9 @@ pub fn run(app: gpui::Application, setup: UiSetup) {
                 handle,
                 mirror: panel,
                 core,
+                ui_events: ui_events_for_state,
+                settings: Rc::new(RefCell::new(None)),
+                intro: Rc::new(RefCell::new(None)),
                 card: Cell::new(FIRST_CARD),
                 overlay: Cell::new(false),
                 pending: Cell::new(None),
@@ -208,7 +236,9 @@ pub fn run(app: gpui::Application, setup: UiSetup) {
 /// The panel's `send`: the core's channels to the core, the window's here.
 fn panel_sender(core: CoreSender, ui: UiSender) -> tt_ui::Send {
     Rc::new(move |channel: &str, data: Value| {
-        if WINDOW_CHANNELS.contains(&channel) {
+        if SETTINGS_ONLY_CHANNELS.contains(&channel) {
+            log::info!("Ignoring {channel} from the panel");
+        } else if WINDOW_CHANNELS.contains(&channel) {
             let _ = ui.unbounded_send(UiEvent::Panel {
                 channel: channel.to_owned(),
                 data,
@@ -222,6 +252,51 @@ fn panel_sender(core: CoreSender, ui: UiSender) -> tt_ui::Send {
     })
 }
 
+/// The settings window's `send`: the shell's channels here, the rest to the
+/// core.
+fn settings_sender(core: CoreSender, ui: UiSender) -> tt_ui::Send {
+    Rc::new(move |channel: &str, data: Value| {
+        if SETTINGS_WINDOW_CHANNELS.contains(&channel) {
+            let _ = ui.unbounded_send(UiEvent::Settings {
+                channel: channel.to_owned(),
+                data,
+            });
+        } else {
+            let _ = core.send(CoreEvent::Ui {
+                channel: channel.to_owned(),
+                data,
+            });
+        }
+    })
+}
+
+/// The intro's `send`: `close-intro` here, the rest to the core.
+fn intro_sender(core: CoreSender, ui: UiSender) -> tt_ui::Send {
+    Rc::new(move |channel: &str, data: Value| {
+        if channel == "close-intro" {
+            let _ = ui.unbounded_send(UiEvent::CloseIntro);
+        } else if !SETTINGS_ONLY_CHANNELS.contains(&channel) {
+            let _ = core.send(CoreEvent::Ui {
+                channel: channel.to_owned(),
+                data,
+            });
+        }
+    })
+}
+
+/// The open intro window.
+struct IntroHandle {
+    window: AnyWindowHandle,
+    view: WeakEntity<Intro>,
+}
+
+/// The open settings window.
+struct SettingsHandle {
+    window: AnyWindowHandle,
+    view: WeakEntity<SettingsWindow>,
+    settings_path: String,
+}
+
 /// A show waiting for the panel to lay out in its new display mode.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct PendingShow {
@@ -233,6 +308,9 @@ struct UiState {
     handle: WindowHandle<Panel>,
     mirror: Arc<PanelMirror>,
     core: CoreSender,
+    ui_events: UiSender,
+    settings: Rc<RefCell<Option<SettingsHandle>>>,
+    intro: Rc<RefCell<Option<IntroHandle>>>,
     /// The card's size in DIPs, as last laid out.
     card: Cell<(f32, f32)>,
     /// The panel is in the overlay's display mode.
@@ -297,9 +375,13 @@ impl UiState {
                     self.open(false, false, cx);
                 }
             }
-            UiCommand::OpenSettings => {
-                log::info!("The settings window comes with phase 5d.");
-            }
+            UiCommand::OpenSettings {
+                settings,
+                theme,
+                app,
+            } => self.open_settings(settings, theme, app, cx),
+            UiCommand::SettingsEvent { channel, data } => self.settings_event(&channel, &data, cx),
+            UiCommand::OpenIntro { windows11 } => self.open_intro(windows11, cx),
         }
     }
 
@@ -325,11 +407,35 @@ impl UiState {
                 }
             }
             UiEvent::ShellClosed => return true,
+            UiEvent::Settings { channel, data } => self.settings_message(&channel, &data, cx),
+            UiEvent::SettingsActivation(active) => self.mirror.set_settings_focused(active),
+            UiEvent::CloseIntro => {
+                // IW11: close it and remember
+                let window = self.intro.borrow().as_ref().map(|open| open.window);
+                if let Some(window) = window {
+                    let _ = window.update(cx, |_, window, _| window.remove_window());
+                }
+                let _ = self.core.send(CoreEvent::IntroClosed);
+            }
+            UiEvent::IntroClosed => {
+                self.intro.borrow_mut().take();
+            }
+            UiEvent::SettingsClosed => {
+                self.settings.borrow_mut().take();
+                self.mirror.set_settings_focused(false);
+                let _ = self.core.send(CoreEvent::SettingsClosed);
+            }
         }
         false
     }
 
+    /// `sendToAllWindows`: the panel and the settings window.
     fn host_event(&self, channel: &str, data: &Value, cx: &mut AsyncApp) {
+        self.settings_event(channel, data, cx);
+        let intro = self.intro.borrow().as_ref().map(|open| open.view.clone());
+        if let Some(intro) = intro {
+            let _ = intro.update(cx, |intro, cx| intro.host_event(channel, data, cx));
+        }
         let Some(panel) = self.panel(cx) else {
             return;
         };
@@ -470,12 +576,183 @@ impl UiState {
     fn window_message(&self, channel: &str, data: &Value, cx: &mut AsyncApp) {
         match channel {
             "blur-panel" => self.begin_hide(cx),
-            "open-settings" => log::info!("The settings window comes with phase 5d."),
+            "open-settings" => {
+                let _ = self.core.send(CoreEvent::OpenSettings);
+            }
             "log" => log::info!(
                 "{}",
                 data.as_str()
                     .map_or_else(|| data.to_string(), str::to_owned)
             ),
+            _ => {}
+        }
+    }
+
+    /// `createSettings()`: bring the open window forward, or make one.
+    fn open_settings(&self, settings: Value, theme: Value, app: AppInfo, cx: &mut AsyncApp) {
+        if let Some(open) = self.settings.borrow().as_ref() {
+            // SW1
+            let _ = open
+                .window
+                .update(cx, |_, window, _| window.activate_window());
+            return;
+        }
+        let send = settings_sender(self.core.clone(), self.ui_events.clone());
+        let events = self.ui_events.clone();
+        let slot = self.settings.clone();
+        let settings_path = app.settings_path.clone();
+        let task = cx.update(|cx| {
+            // SW2: the size follows the primary display's work area
+            let work_area = cx
+                .primary_display()
+                .map(|display| display.visible_bounds().size)
+                .unwrap_or(size(px(1920.0), px(1040.0)));
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    tt_ui::settings::default_size(work_area),
+                    cx,
+                ))),
+                titlebar: None,
+                focus: true,
+                show: true,
+                kind: WindowKind::Normal,
+                is_movable: true,
+                is_resizable: true,
+                is_minimizable: true,
+                window_min_size: Some(tt_ui::settings::MIN_SIZE),
+                window_background: WindowBackgroundAppearance::Opaque,
+                ..Default::default()
+            };
+            cx.open_window(options, move |window, cx| {
+                window.set_window_title("Twinkle Tray Settings");
+                let activation = events.clone();
+                let view = cx.new(|cx| {
+                    cx.observe_window_activation(window, move |_, window, _| {
+                        let _ = activation
+                            .unbounded_send(UiEvent::SettingsActivation(window.is_window_active()));
+                    })
+                    .detach();
+                    SettingsWindow::new(
+                        SettingsOptions {
+                            send,
+                            app,
+                            settings,
+                            theme,
+                        },
+                        window,
+                        cx,
+                    )
+                });
+                // The view goes with its window; tell the core when it does
+                cx.observe_release(&view, move |_, _| {
+                    let _ = events.unbounded_send(UiEvent::SettingsClosed);
+                })
+                .detach();
+                *slot.borrow_mut() = Some(SettingsHandle {
+                    window: gpui::Window::window_handle(window),
+                    view: view.downgrade(),
+                    settings_path,
+                });
+                tt_ui::settings::root(view, window, cx)
+            })
+        });
+        cx.spawn(async move |_| {
+            if let Err(e) = task.await {
+                log::error!("Couldn't open the settings window: {e}");
+            }
+        })
+        .detach();
+    }
+
+    /// `showIntro()`.
+    fn open_intro(&self, windows11: bool, cx: &mut AsyncApp) {
+        if let Some(open) = self.intro.borrow().as_ref() {
+            let _ = open
+                .window
+                .update(cx, |_, window, _| window.activate_window());
+            return;
+        }
+        let send = intro_sender(self.core.clone(), self.ui_events.clone());
+        let events = self.ui_events.clone();
+        let slot = self.intro.clone();
+        let task = cx.update(|cx| {
+            // IW2
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(tt_ui::intro::bounds(cx))),
+                titlebar: None,
+                focus: true,
+                show: true,
+                kind: WindowKind::Normal,
+                is_movable: true,
+                is_resizable: false,
+                is_minimizable: false,
+                window_background: WindowBackgroundAppearance::Transparent,
+                ..Default::default()
+            };
+            cx.open_window(options, move |window, cx| {
+                window.set_window_title("Twinkle Tray");
+                if let Ok(RawWindowHandle::Win32(raw)) =
+                    HasWindowHandle::window_handle(window).map(|h| h.as_raw())
+                {
+                    tt_shell::flyout::borderless(raw.hwnd.get());
+                }
+                let view = cx.new(|cx| Intro::new(IntroOptions { send, windows11 }, window, cx));
+                cx.observe_release(&view, move |_, _| {
+                    let _ = events.unbounded_send(UiEvent::IntroClosed);
+                })
+                .detach();
+                *slot.borrow_mut() = Some(IntroHandle {
+                    window: gpui::Window::window_handle(window),
+                    view: view.downgrade(),
+                });
+                view
+            })
+        });
+        cx.spawn(async move |_| {
+            if let Err(e) = task.await {
+                log::error!("Couldn't open the intro window: {e}");
+            }
+        })
+        .detach();
+    }
+
+    /// `settingsWindow.webContents.send(channel, data)`.
+    fn settings_event(&self, channel: &str, data: &Value, cx: &mut AsyncApp) {
+        let view = self
+            .settings
+            .borrow()
+            .as_ref()
+            .map(|open| open.view.clone());
+        if let Some(view) = view {
+            let _ = view.update(cx, |view, cx| view.host_event(channel, data, cx));
+        }
+    }
+
+    /// The settings window's messages for the shell.
+    fn settings_message(&self, channel: &str, data: &Value, cx: &mut AsyncApp) {
+        match channel {
+            "open-url" => {
+                if let Some(url) = data.as_str() {
+                    crate::desktop::open_link(url);
+                }
+            }
+            "open-settings-file" => {
+                let path = self
+                    .settings
+                    .borrow()
+                    .as_ref()
+                    .map(|open| open.settings_path.clone());
+                if let Some(path) = path {
+                    crate::desktop::open_in_notepad(std::path::Path::new(&path));
+                }
+            }
+            "windowToggleMaximize" => {
+                let window = self.settings.borrow().as_ref().map(|open| open.window);
+                if let Some(window) = window {
+                    let _ = window.update(cx, |_, window, _| window.zoom_window());
+                }
+            }
             _ => {}
         }
     }
@@ -564,6 +841,28 @@ mod tests {
         ));
         assert!(ui_rx.try_recv().is_err());
         assert!(core_rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn settings_messages_split_between_the_shell_and_the_core() {
+        let (core, mut core_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (ui, mut ui_rx) = futures::channel::mpsc::unbounded();
+        let send = settings_sender(core.clone(), ui.clone());
+        send("open-url", json!("privacy-policy"));
+        send("set-native-hotkey-recording", json!(true));
+        assert!(matches!(
+            ui_rx.try_recv(),
+            Ok(UiEvent::Settings { channel, .. }) if channel == "open-url"
+        ));
+        assert!(matches!(
+            core_rx.try_recv(),
+            Ok(CoreEvent::Ui { channel, .. }) if channel == "set-native-hotkey-recording"
+        ));
+        // MS15: only the settings window may start hotkey recording
+        let panel = panel_sender(core, ui);
+        panel("set-native-hotkey-recording", json!(true));
+        assert!(core_rx.try_recv().is_err());
+        assert!(ui_rx.try_recv().is_err());
     }
 
     #[test]

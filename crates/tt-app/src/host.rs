@@ -313,6 +313,8 @@ fn run_core(setup: CoreSetup, instance_lock: &InstanceLock) {
 
         // The tray icon was added with the shell; give it its menu
         app.tray_created();
+        // `showIntro()`, before the rest of start-up
+        crate::core_thread::show_intro(&app, &ui_for_events);
         app.spawn(|app| async move { app.on_ready().await });
         // Electron processed the settings when the flyout first asked for
         // them (`request-settings`), moments after start-up. Until the

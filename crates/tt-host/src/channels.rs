@@ -9,14 +9,15 @@
 //! `blur-panel`, `show-acrylic`, `close-intro`, the window buttons and the
 //! Mica wallpaper messages. The update messages are in
 //! [`crate::updates`], `save-report` in [`crate::shell`].
-//! `get-window-history` and `set-native-hotkey-recording` belong to
-//! automation (`automation.rs`). `apply-last-known-monitors` is dead code
-//! (plan section 11) and isn't ported.
+//! `get-window-history` and `set-native-hotkey-recording` come from the
+//! settings window and are answered from automation's state.
+//! `apply-last-known-monitors` is dead code (plan section 11) and isn't
+//! ported.
 
 use crate::app::App;
 use crate::brightness::is_finite_number;
 use log::info;
-use tt_jsval::{Js, obj};
+use tt_jsval::{Js, arr, obj};
 
 /// `Number.isInteger(value) && value >= 0 && value <= 0xFFFF`.
 fn is_raw_vcp_value(value: &Js) -> bool {
@@ -57,9 +58,45 @@ impl App {
             "clear-update" => self.on_clear_update(),
             "get-update" => self.on_get_update(data),
             "save-report" => self.on_save_report(),
+            "get-window-history" => {
+                let history = self.window_history();
+                self.send_to_all_windows("window-history", &history);
+            }
+            "set-native-hotkey-recording" => self.set_native_hotkey_recording(data.truthy()),
             _ => return false,
         }
         true
+    }
+
+    /// The core's part of `createSettings`, as the window opens: sort the
+    /// time-of-day adjustments by time, "least obtrusive to the UI", so the
+    /// window shows them in order.
+    ///
+    /// Port: a time that doesn't parse made the JavaScript comparator return
+    /// `NaN`, which leaves the order up to the engine. Those go last here,
+    /// in the order they had.
+    pub fn settings_window_opened(&self) {
+        let settings = self.settings();
+        let times = settings.get("adjustmentTimes");
+        if !times.get("length").truthy() {
+            return;
+        }
+        let mut items = times.items();
+        let minutes = |item: &Js| {
+            item.get("time")
+                .to_json()
+                .and_then(|time| tt_core::util::parse_time(&time).ok())
+                .filter(|m| !m.is_nan())
+                .unwrap_or(f64::INFINITY)
+        };
+        items.sort_by(|a, b| minutes(a).total_cmp(&minutes(b)));
+        let _ = settings.set("adjustmentTimes", arr(items));
+    }
+
+    /// The settings window's `closed` event: stop recording hotkeys, which
+    /// lets the brightness keys back in.
+    pub fn settings_window_closed(&self) {
+        self.set_native_hotkey_recording(false);
     }
 
     /// `request-localization`.

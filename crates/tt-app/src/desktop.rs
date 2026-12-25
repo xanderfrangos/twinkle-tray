@@ -182,9 +182,86 @@ pub fn reopen_with_console(exe: &Path, args: &[String]) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Where the settings window's `open-url` sends the browser: the three
+/// names the JavaScript knew, or any `http`/`https` address (the window's
+/// links, as `openExternalHttpUrl` allowed). `None` for anything else.
+pub fn link_target(url: &str) -> Option<String> {
+    match url {
+        "ms-store" => Some("ms-windows-store://pdp/?productid=9PLJWWSV01LK".into()),
+        "privacy-policy" => Some("https://twinkletray.com/privacy-policy.html".into()),
+        "troubleshooting-features" => Some(
+            "https://github.com/xanderfrangos/twinkle-tray/wiki/Display-Detection-&-Support-Issues#disabling-monitor-detection-methods-available-in-v1140".into(),
+        ),
+        _ => {
+            let lower = url.to_ascii_lowercase();
+            (lower.starts_with("https://") || lower.starts_with("http://")).then(|| url.to_owned())
+        }
+    }
+}
+
+/// `shell.openExternal(url)` for [`link_target`]'s addresses.
+pub fn open_link(url: &str) {
+    let Some(target) = link_target(url) else {
+        log::info!("Not opening {url}: not a web address");
+        return;
+    };
+    shell_open(&target, None);
+}
+
+/// `exec(\`notepad.exe "${settingsPath}"\`)`.
+pub fn open_in_notepad(path: &Path) {
+    shell_open("notepad.exe", Some(&format!("\"{}\"", path.display())));
+}
+
+fn shell_open(file: &str, parameters: Option<&str>) {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::{HSTRING, PCWSTR, w};
+    let file = HSTRING::from(file);
+    let parameters = parameters.map(HSTRING::from);
+    // SAFETY: the strings are NUL-terminated and outlive the call.
+    let result = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &file,
+            parameters
+                .as_ref()
+                .map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr())),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // Values above 32 mean success
+    if result.0 as isize <= 32 {
+        log::info!("Couldn't open {file}: {}", result.0 as isize);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_open_only_web_addresses_and_the_known_names() {
+        assert_eq!(
+            link_target("privacy-policy").as_deref(),
+            Some("https://twinkletray.com/privacy-policy.html")
+        );
+        assert!(
+            link_target("ms-store")
+                .unwrap()
+                .starts_with("ms-windows-store://")
+        );
+        assert_eq!(
+            link_target("https://twinkletray.com").as_deref(),
+            Some("https://twinkletray.com")
+        );
+        assert_eq!(link_target("HTTP://x.y").as_deref(), Some("HTTP://x.y"));
+        assert_eq!(link_target("file:///C:/Windows/notepad.exe"), None);
+        assert_eq!(link_target("C:\\Windows"), None);
+        assert_eq!(link_target("javascript:alert(1)"), None);
+    }
 
     #[test]
     fn finds_the_desktop() {

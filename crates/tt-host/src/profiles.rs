@@ -178,7 +178,10 @@ impl App {
                     continue;
                 }
                 for path in paths.to_js_string().split(',') {
-                    if window_path.contains(&path.trim().to_lowercase()) {
+                    let path = path.trim().to_lowercase();
+                    // Fix (checklist SH28): an empty piece, as in
+                    // "game.exe,", matched every window
+                    if !path.is_empty() && window_path.contains(&path) {
                         found_profile = profile.clone();
                     }
                 }

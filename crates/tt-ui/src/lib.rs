@@ -39,8 +39,12 @@ pub mod i18n;
 mod json;
 pub mod model;
 mod panel;
+pub mod text;
 pub mod theme;
 
 pub use model::{DisplayMode, PanelModel};
 pub use panel::{CARD_WIDTH, CardLayout, OVERLAY_WIDTH, Panel, PanelOptions, Placement, Send};
+pub use text::{Paragraph, paragraph};
 pub use theme::{Accent, Fonts, Palette, Theme};
+pub mod intro;
+pub mod settings;

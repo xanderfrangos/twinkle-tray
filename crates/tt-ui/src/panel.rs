@@ -1393,6 +1393,10 @@ impl Render for Panel {
             .flex_col()
             .p(inset)
             .font_family(theme.text_font())
+            // GPUI sets its own DirectWrite features and leaves kerning out,
+            // so text came out wider than Chromium's and broke lines
+            // elsewhere (plan phase 5d)
+            .font_features(crate::text::kerning())
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
                 match e.keystroke.key.as_str() {
                     // K13, S16

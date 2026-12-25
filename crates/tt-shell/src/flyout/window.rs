@@ -62,6 +62,15 @@ const DWMWCP_DONOTROUND: i32 = 1;
 const DWMWA_COLOR_NONE: u32 = 0xFFFF_FFFE;
 const DWMSBT_NONE: i32 = 1;
 
+/// No rounded corners and no border from Windows 11 on a see-through window
+/// of ours, such as the intro: Electron's transparent windows had neither,
+/// so only the drawn card shows.
+pub fn borderless(hwnd: isize) {
+    let hwnd = HWND(hwnd as _);
+    attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND);
+    attribute(hwnd, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE);
+}
+
 fn attribute<T>(hwnd: HWND, attribute: i32, value: T) {
     // SAFETY: `value` lives for the call and its size is passed; unknown
     // attributes (older Windows) fail harmlessly.

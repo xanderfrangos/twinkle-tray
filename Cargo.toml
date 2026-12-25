@@ -23,6 +23,10 @@ windows = "=0.62.2"
 # The UI (plan section 4.5). Pinned exactly: GPUI changes between releases.
 gpui = { version = "=0.3.0", default-features = false }
 gpui_platform = { version = "=0.3.0", default-features = false }
+# The settings window's text box, select, switch, time field and formatted
+# text (plan 4.5, check G2). Pinned exactly: it pins GPUI exactly and
+# releases weekly.
+gpui-component = "=1.1.0"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

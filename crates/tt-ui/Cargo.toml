@@ -9,11 +9,22 @@ publish.workspace = true
 
 [dependencies]
 gpui.workspace = true
+# Line breaks for wrapped text, with the Thai dictionary (text.rs). GPUI
+# already depends on it, without the dictionary.
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
+# Each wrapped line's direction context (text.rs). gpui-component uses it too.
+unicode-bidi = "0.3"
 # The accessibility actions' data (a slider's new value). GPUI uses 0.24.
 accesskit = "0.24"
 serde_json.workspace = true
 # Feature scaling (contrast, volume, custom VCP codes), the same code the host uses
 tt-core = { path = "../tt-core" }
+# The settings window's text box, select, switch, time field and formatted
+# text (check G2)
+gpui-component.workspace = true
+# The time field's value type; the version gpui-component uses. The
+# system time zone for the sun times on the Time page
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
 
 [dev-dependencies]
 gpui_platform.workspace = true

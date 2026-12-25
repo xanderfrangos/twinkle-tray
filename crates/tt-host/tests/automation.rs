@@ -674,6 +674,34 @@ fn switching_brightness_profiles_keeps_the_levels_from_before_the_first() {
     });
 }
 
+#[test]
+fn an_empty_piece_in_a_profiles_app_list_matches_nothing() {
+    run(|| async {
+        let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
+        started(&h).await;
+        h.app.write_settings(
+            &Js::from_json(&json!({ "profiles": [
+                { "name": "A", "path": "game.exe,", "setBrightness": true, "monitors": { id("UID1"): 20 } }
+            ] })),
+            true,
+            true,
+        );
+        let focus = |path: &str| {
+            h.app.active_window_changed(Js::from_json(
+                &json!({ "application": path, "path": format!("C:\\Apps\\{path}") }),
+            ));
+        };
+        // Fix (checklist SH28): the empty piece after the comma matched
+        // every window
+        focus("notepad.exe");
+        advance(100).await;
+        assert_eq!(brightness(&h, "UID1"), 50.0);
+        focus("game.exe");
+        advance(100).await;
+        assert_eq!(brightness(&h, "UID1"), 20.0);
+    });
+}
+
 // --- Light sensor ---
 
 #[test]

@@ -16,7 +16,7 @@ import Markdown from 'markdown-to-jsx';
 import TranslateReact from "../TranslateReact"
 import MonitorInfo from "./MonitorInfo"
 import MonitorFeatures from "./MonitorFeatures"
-import { SettingsOption, SettingsChild } from "./SettingsOption";
+import { SettingsOption, SettingsChild, SettingsOptionLabel } from "./SettingsOption";
 import SafeRender from "./SafeRender";
 import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
@@ -1327,7 +1327,7 @@ export default class SettingsWindow extends PureComponent {
         const isActive = (this.state.rawSettings?.[setting] ? true : false)
         const isVisiblyActive = (inverse ? !isActive : isActive)
         return (<div className="inputToggle-generic" data-textside={textSide}>
-            <input onChange={(e) => { this.setSetting(setting, e.target.checked) }} checked={isActive} data-checked={isVisiblyActive} type="checkbox" />
+            <SettingsOptionLabel.Consumer>{labelId => <input aria-labelledby={labelId} onChange={(e) => { this.setSetting(setting, e.target.checked) }} checked={isActive} data-checked={isVisiblyActive} type="checkbox" />}</SettingsOptionLabel.Consumer>>
             <div className="text">{(isVisiblyActive ? T.t("GENERIC_ON") : T.t("GENERIC_OFF"))}</div>
         </div>)
     }

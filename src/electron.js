@@ -5216,7 +5216,7 @@ function createSettings() {
 
 function sendSettingsBounds() {
   const newBounds = settingsWindow.getBounds()
-  settingsWindow.webContents.send("settingsWindowMove", [newBounds.x, newBounds.y])
+  settingsWindow.webContents.send("settingsWindowMove", [newBounds.x, newBounds.y, settingsWindow.isMaximized()])
 }
 
 // Native Mica (Windows 11 22H2+) replaces the fake wallpaper-based effect

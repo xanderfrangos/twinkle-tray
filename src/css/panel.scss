@@ -413,7 +413,30 @@ body[data-is-win11="false"] #root {
 }
 
 .feature-inputs {
-    height: 60px;
+    height: auto;
+
+    .input-buttons {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 4px;
+        min-width: 0;
+        max-height: 98px; // Three 30px rows and two gaps
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 2px;
+    }
+
+    .button {
+        min-height: 30px;
+        padding: 4px 8px;
+        line-height: 1.25;
+
+        &:focus-visible {
+            outline: 2px solid var(--tray-text);
+            outline-offset: -2px;
+        }
+    }
 }
 
 .feature-icon {

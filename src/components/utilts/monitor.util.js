@@ -27,3 +27,38 @@ export function usesGammaSlider(monitor) {
 export function isAdjustableDisplay(monitor) {
     return (monitor?.type !== "none" || usesGammaSlider(monitor))
 }
+
+const inputNames = {
+    1: "VGA-1",
+    2: "VGA-2",
+    3: "DVI-1",
+    4: "DVI-2",
+    5: "Composite video 1",
+    6: "Composite video 2",
+    7: "S-Video-1",
+    8: "S-Video-2",
+    9: "Tuner-1",
+    10: "Tuner-2",
+    11: "Tuner-3",
+    12: "Component video (YPrPb/YCrCb) 1",
+    13: "Component video (YPrPb/YCrCb) 2",
+    14: "Component video (YPrPb/YCrCb) 3",
+    15: "DisplayPort-1",
+    16: "DisplayPort-2",
+    17: "HDMI-1",
+    18: "HDMI-2"
+}
+
+// VCP 0x60 reports [current input, available inputs]. Monitors can repeat
+// codes or advertise vendor-specific inputs with no standard name.
+export function getInputSources(feature) {
+    if (!Array.isArray(feature) || !Array.isArray(feature[1])) return []
+    const [current, codes] = feature
+    return [...new Set(codes)]
+        .filter(code => Number.isInteger(code) && code >= 0 && code <= 0xFFFF)
+        .map(code => ({
+            code,
+            label: inputNames[code] ?? "0x" + code.toString(16).toUpperCase().padStart(2, "0"),
+            active: code === current
+        }))
+}

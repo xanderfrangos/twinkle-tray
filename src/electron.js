@@ -1728,13 +1728,7 @@ async function updateKnownDisplays(force = false, immediate = false) {
 
   const doFunc = () => {
     try {
-      // Get from file
-      let known = getKnownDisplays(true)
-
-      // Save to memory
-      lastKnownDisplays = known
-
-      // Write back to file
+      const known = getKnownDisplays(true)
       fs.writeFileSync(knownDisplaysPath, JSON.stringify(known))
       console.log(`\x1b[36mSaved known displays!\x1b[0m`)
     } catch (e) {
@@ -1754,28 +1748,83 @@ async function updateKnownDisplays(force = false, immediate = false) {
 
 }
 
+function brightnessMode(monitor) {
+  if (settings.disableHDR) return
+  if (monitor?.hdr === "active") return "hdr"
+  // Both are non-HDR readings. A missing reading doesn't tell us the mode.
+  if (monitor?.hdr === "supported" || monitor?.hdr === "unsupported") return "sdr"
+}
+
+function mainBrightnessLevel(monitor) {
+  // Windows' SDR content level is a separate control unless it drives the main slider.
+  if (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key]) return monitor.sdrLevel
+  return monitor.brightness
+}
+
+function canRestoreBrightness(monitor) {
+  return monitor.type === "wmi" || monitor.type === "studio-display" || monitor.type === "software"
+    || (monitor.type === "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)
+    || (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key])
+}
+
+function rememberDisplay(known, key, monitor) {
+  const previous = known[key]?.id === monitor.id ? known[key] : undefined
+  const levels = { ...previous?.brightnessByMode }
+  // Also seed the mode of an older known-displays entry before replacing it.
+  for (const display of [previous, monitor]) {
+    const mode = brightnessMode(display)
+    if (!mode || !canRestoreBrightness(display)) continue
+    const level = mainBrightnessLevel(display)
+    if (Number.isFinite(level) && level >= 0 && level <= 100) levels[mode] = level
+  }
+  const snapshot = JSON.parse(JSON.stringify(monitor))
+  if (Object.keys(levels).length) snapshot.brightnessByMode = levels
+  known[key] = snapshot
+}
+
 // Get known displays from file, along with current displays
 function getKnownDisplays(useCurrentMonitors) {
-  let known
   if (!lastKnownDisplays) {
     try {
       // Load known displays DB
-      known = fs.readFileSync(knownDisplaysPath)
-      known = JSON.parse(known)
-      lastKnownDisplays = known
+      lastKnownDisplays = JSON.parse(fs.readFileSync(knownDisplaysPath))
     } catch (e) {
-      known = {}
+      lastKnownDisplays = {}
     }
-  } else {
-    known = lastKnownDisplays
   }
 
   // Merge with existing displays
   if (useCurrentMonitors) {
-    known = Object.assign(known, JSON.parse(JSON.stringify(monitors)))
+    for (const key in monitors) rememberDisplay(lastKnownDisplays, key, monitors[key])
   }
 
-  return known
+  return lastKnownDisplays
+}
+
+function savedBrightness(saved, monitor) {
+  const mode = brightnessMode(monitor)
+  const previousMode = brightnessMode(saved)
+  // Don't guess which level to apply during a failed HDR query or on first use.
+  if (!settings.disableHDR && !mode && (previousMode || saved.brightnessByMode)) return
+  if (mode && mode !== previousMode) return saved.brightnessByMode?.[mode]
+  return mainBrightnessLevel(saved)
+}
+
+function brightnessOnModeChange(monitor, current) {
+  if (!current || current.id !== monitor.id || isUserIdle || isWindowsUserIdle) return
+  const from = brightnessMode(current)
+  const to = brightnessMode(monitor)
+  if (from === to) return
+
+  // A second switch can arrive before the delayed save. Capture the outgoing
+  // slider value now, while it's still available, even on a brightness-only read.
+  const known = getKnownDisplays()
+  if (from) rememberDisplay(known, monitor.key, current)
+  const saved = known[monitor.key]
+  if (!to || saved?.id !== monitor.id || brightnessMode(saved) === to) return
+  if (settings.disableAutoApply || settings.disableAutoRefresh || shouldSkipDisplay(monitor, true)
+    || !canRestoreBrightness(monitor)) return
+  return savedBrightness(saved, monitor)
 }
 
 // Look up all known displays and re-apply last brightness
@@ -1796,35 +1845,24 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
   applyOrder(profile)
   applyRemaps(profile)
 
-  if (useTransition) {
-    // If using smooth transition
-    let transitionMonitors = []
-    for (const hwid in profile) {
-      try {
-        const monitor = profile[hwid]
-        if(shouldSkipDisplay(monitor)) continue;
-        transitionMonitors[monitor.id] = monitor.brightness
-      } catch (e) { console.log("Couldn't set brightness for known display!") }
-    }
-    transitionBrightness(50, transitionMonitors, transitionSpeed)
-  } else {
-    // If not using a transition
-    for (const hwid in profile) {
-      try {
-        const monitor = profile[hwid]
-        if(shouldSkipDisplay(monitor)) continue;
-
-        // Apply brightness to valid display types
-        if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)) {
-          // Replace DDC/CI brightness with SDR
-          if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
-            monitor.brightness = monitor.sdrLevel
-          }
-          updateBrightness(monitor.id, monitor.brightness)
-        }
-      } catch (e) { console.log("Couldn't set brightness for known display!") }
-    }
+  const transitionMonitors = {}
+  for (const key in profile) {
+    try {
+      const saved = profile[key]
+      const monitor = monitors[key]
+      if (!monitor || saved.id !== monitor.id || shouldSkipDisplay(monitor) || !canRestoreBrightness(monitor)) continue
+      const level = savedBrightness(saved, monitor)
+      if (level === undefined) continue
+      // A display event can reapply the profile just after the refresh restored it.
+      if (brightnessMode(saved) !== brightnessMode(monitor) && level === monitor.brightness) continue
+      if (useTransition) {
+        transitionMonitors[monitor.id] = level
+      } else {
+        updateBrightness(monitor.id, level)
+      }
+    } catch (e) { console.log("Couldn't set brightness for known display!") }
   }
+  if (useTransition) transitionBrightness(50, transitionMonitors, transitionSpeed)
   
   sendToAllWindows('monitors-updated', monitors);
 }
@@ -2906,11 +2944,15 @@ function settleBrightnessReading(monitor, current, readStartedAt) {
   }
 
   if (keepCurrent) {
+    // A stale read must not relabel a newer slider write as the other mode.
+    // The next fresh reading will pick up any mode change.
+    monitor.hdr = current.hdr
     for (const field of ["brightness", "brightnessRaw", "gammaBrightness", "sdrLevel"]) {
       if (current[field] !== undefined) monitor[field] = current[field]
     }
+    return
   }
-  return keepCurrent
+  return brightnessOnModeChange(monitor, current)
 }
 
 // Keep any DDC/CI feature values the app wrote since the read started.
@@ -2933,7 +2975,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
     const known = knownBrightness?.[monitor.id]
     if (!known) continue
     const reading = Object.assign({}, monitor, known)
-    settleBrightnessReading(reading, monitor, readStartedAt)
+    const restoreLevel = settleBrightnessReading(reading, monitor, readStartedAt)
     for (const field of ["brightness", "brightnessRaw", "brightnessMax", "gammaBrightness", "sdrLevel", "hdr"]) {
       if (reading[field] !== undefined) monitor[field] = reading[field]
     }
@@ -2946,6 +2988,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
         }
       }
     }
+    if (restoreLevel !== undefined) updateBrightness(monitor.id, restoreLevel)
   }
 }
 
@@ -2955,16 +2998,20 @@ function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 
   applyHotkeys(newMonitors)
 
   // Normalize values
+  const restoreLevels = new Map()
   for (let id in newMonitors) {
     const monitor = newMonitors[id]
     const current = monitors[id]
     restoreGammaAfterReset(monitor, oldMonitors[id])
-    settleBrightnessReading(monitor, current, readStartedAt)
+    const restoreLevel = settleBrightnessReading(monitor, current, readStartedAt)
+    if (restoreLevel !== undefined) restoreLevels.set(monitor.id, restoreLevel)
 
     settleFeatureReadings(monitor, current, readStartedAt)
   }
 
   monitors = newMonitors
+  // Route writes through the new mode's main slider and calibration.
+  for (const [id, level] of restoreLevels) updateBrightness(id, level)
   lastCompletedRefresh = Date.now()
   lightSensor.setMonitors(monitors)
   flushDeferredFeatureUpdates()

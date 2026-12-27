@@ -78,7 +78,7 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-inputs" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE839;</span></div>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "3px" }}>
+                            <div className="input-buttons">
                                 {inputs.map(({ code, label, active }) =>
                                     <button key={code} className={active ? "button disabled" : "button"} disabled={active} onClick={() => setVCP(monitor.id, 0x60, code, true)}>{label}</button>
                                 )}

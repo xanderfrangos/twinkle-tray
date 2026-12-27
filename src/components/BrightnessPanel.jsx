@@ -63,6 +63,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
   const isSliderInUse = (key) => (sliderInUse.current[key]?.until > Date.now())
 
+  const isLinkedDisplay = (monitor) => state.hideDisplays?.[monitor.key] !== true && isAdjustableDisplay(monitor)
+
   // Handle <Slider> changes
   const handleChange = (level, slider) => {
     const monitors = { ...state.monitors }
@@ -71,6 +73,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       // Update all monitors (linked)
       for (let key in monitors) {
         const monitor = monitors[key]
+        if (!isLinkedDisplay(monitor)) continue
         monitor.brightness = level
         changedMonitors.current.add(key)
         markSliderInUse(key, level)
@@ -266,22 +269,14 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       }
       return (<div className="no-displays-message">{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
     } else {
-      if (state.linkedLevelsActive) {
-        // Combine all monitors
-        let lastValidMonitor
-        for(const key in state.monitors) {
-          const monitor = state.monitors[key]
-          if(monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor)) {
-           lastValidMonitor = monitor 
-          }
-        }
-        if (lastValidMonitor) {
-          const monitor = lastValidMonitor
-          return (
-            <Slider name={T.t("GENERIC_ALL_DISPLAYS")} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
-          )
-        }
-        return (<div className="no-displays-message">{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
+      // Use the same starting level as scrolling on the tray icon. Displays
+      // with only an HDR slider still need their individual controls.
+      const linkedDisplay = state.linkedLevelsActive && Object.values(state.monitors).find(isLinkedDisplay)
+      if (linkedDisplay) {
+        const monitor = linkedDisplay
+        return (
+          <Slider name={T.t("GENERIC_ALL_DISPLAYS")} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
+        )
       } else {
         // Show all valid monitors individually
         const sorted = Object.values(state.monitors).slice(0).sort((a, b) => {

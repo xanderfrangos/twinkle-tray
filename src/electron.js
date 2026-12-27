@@ -3552,41 +3552,32 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
 
 function updateAllBrightness(brightness, mode = "offset") {
 
+  // The first visible slider supplies the shared level. Skip hidden displays
+  // before changing their cached brightness or queuing any writes.
+  const targets = Object.values(monitors).filter(monitor =>
+    settings.hideDisplays?.[monitor.key] !== true && (monitor.type !== "none" || usesGammaSlider(monitor)))
   let linkedLevelVal
 
-  // Update internal brightness values
-  for (let key in monitors) {
-    const monitor = monitors[key]
-    if (monitor.type !== "none" || usesGammaSlider(monitor)) {
+  for (const monitor of targets) {
+    const useSDR = settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active"
+    const current = useSDR ? monitor.sdrLevel : monitor.brightness
+    let level = minMax(mode === "set" ? brightness : brightness + current)
 
-      // Replace DDC/CI brightness with SDR
-      if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
-        monitor.brightness = monitor.sdrLevel
-      }
-
-      let normalizedAdjust = minMax(mode == "set" ? brightness : brightness + monitor.brightness)
-
-      // Use linked levels, if applicable
-      if (settings.linkedLevelsActive) {
-        // Set shared brightness value if not set
-        if (linkedLevelVal) {
-          normalizedAdjust = linkedLevelVal
-        } else {
-          linkedLevelVal = normalizedAdjust
-        }
-      }
-
-      monitors[key].brightness = normalizedAdjust
-      if(settings.sdrAsMainSliderDisplays?.[monitor.key]) monitors[key].sdrLevel = normalizedAdjust;
+    if (settings.linkedLevelsActive) {
+      linkedLevelVal ??= level
+      level = linkedLevelVal
     }
+
+    monitor.brightness = level
+    if (useSDR) monitor.sdrLevel = level
   }
 
   // Update UI
   sendToAllWindows('monitors-updated', monitors);
 
   // Send brightness updates
-  for (let key in monitors) {
-    updateBrightnessThrottle(monitors[key].id, monitors[key].brightness, true, false)
+  for (const monitor of targets) {
+    updateBrightnessThrottle(monitor.id, monitor.brightness, true, false)
   }
 }
 

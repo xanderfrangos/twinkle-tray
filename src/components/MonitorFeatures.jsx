@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react"
 import { useObject } from "../hooks/useObject"
+import { getInputSources } from "./utilts/monitor.util"
 import { SettingsOption, SettingsChild } from "./SettingsOption";
 import Slider from "./Slider"
 import VCP from "../vcp-codes"
@@ -19,27 +20,6 @@ export default function MonitorFeatures(props) {
 
     if (monitor.featuresRefreshing) {
         extraHTML.push(<div className="description" style={{padding: "8px 0"}} key="features-refreshing">Refreshing display features…</div>)
-    }
-
-    const inputsData = {
-        1: "VGA-1",
-        2: "VGA-2",
-        3: "DVI-1",
-        4: "DVI-2",
-        5: "Composite video 1",
-        6: "Composite video 2",
-        7: "S-Video-1",
-        8: "S-Video-2",
-        9: "Tuner-1",
-        10: "Tuner-2",
-        11: "Tuner-3",
-        12: "Component video (YPrPb/YCrCb) 1",
-        13: "Component video (YPrPb/YCrCb) 2",
-        14: "Component video (YPrPb/YCrCb) 3",
-        15: "DisplayPort-1",
-        16: "DisplayPort-2",
-        17: "HDMI-1",
-        18: "HDMI-2"
     }
 
     // Keep the custom brightness VCP override available when feature detection
@@ -90,10 +70,10 @@ export default function MonitorFeatures(props) {
         }
 
         // Input
-        if (monitor.features["0x60"] && Array.isArray(monitor.features["0x60"]) && monitor.features["0x60"][1]) {
+        const inputs = getInputSources(monitor.features["0x60"])
+        if (inputs.length) {
             const vcp = "0x60"
-            const settings = window.settings?.monitorFeaturesSettings?.[monitor?.hwid[1]]?.[vcp]
-            const enabled = monitorFeatures?.["0x60"];
+            const enabled = monitorFeatures?.[vcp];
             extraHTML.push(
                 <SettingsOption className="monitor-feature-item" key={vcp} icon="e839" title={`${T.t("PANEL_LABEL_INPUTS")} ⚠️`} expandable={true} input={
                     <div className="inputToggle-generic"><input onChange={() => { props?.toggleFeature(monitor.hwid[1], vcp) }} checked={(enabled ? true : false)} data-checked={(enabled ? true : false)} type="checkbox" /></div>
@@ -101,8 +81,8 @@ export default function MonitorFeatures(props) {
                     <SettingsChild description={
                         <>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                                {(Array.isArray(monitor.features["0x60"][1]) ? monitor.features["0x60"][1] : [])?.map(e =>
-                                    <div key={e + monitor.id} className="button" style={{ color: monitor.features[vcp] === e ? "red" : '' }} disabled={monitor.features[vcp] === e}>{inputsData[e]}</div>
+                                {inputs.map(({ code, label, active }) =>
+                                    <div key={code} className={active ? "button disabled" : "button"}>{label}</div>
                                 )}
                             </div>
                             <div style={{ marginTop: "10px" }}>

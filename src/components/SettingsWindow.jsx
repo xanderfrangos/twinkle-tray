@@ -20,6 +20,7 @@ import { SettingsOption, SettingsChild } from "./SettingsOption";
 import SafeRender from "./SafeRender";
 import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
+const { matchesAppPath, appendAppPath } = require("../profile-utils")
 
 import DefaultIcon from "../assets/tray-icons/dark/icon@4x.png"
 import MDL2Icon from "../assets/tray-icons/dark/mdl2@4x.png"
@@ -1677,7 +1678,7 @@ export default class SettingsWindow extends PureComponent {
                                     <div className="sectionTitle">{T.t("SETTINGS_PROFILES_TITLE")}</div>
                                     <p>{T.t("SETTINGS_PROFILES_DESC")}</p>
                                     <div className="hotkey-profiles">
-                                        {this.state.rawSettings?.profiles?.map((profile, idx) => <AppProfile key={`${idx}__${profile.uuid}`} profile={profile} monitors={this.state.monitors} updateValue={(key, value) => {
+                                        {this.state.rawSettings?.profiles?.map((profile, idx) => <AppProfile key={`${idx}__${profile.uuid}`} profile={profile} monitors={this.state.monitors} windowHistory={this.state.windowHistory} updateValue={(key, value) => {
                                             profile[key] = value
                                             sendSettings({ profiles: this.state.rawSettings?.profiles })
                                             this.forceUpdate()
@@ -1883,8 +1884,10 @@ function getProfileMonitors(monitors, profile, onChange) {
 }
 
 function AppProfile(props) {
-    const { profile, updateValue, onDelete, monitors } = props
+    const { profile, updateValue, onDelete, monitors, windowHistory } = props
     if (!profile.monitors) profile.monitors = {};
+    const recentApps = windowHistory.filter(app => !matchesAppPath(app.path, profile.path))
+    const pathInputId = `profile-path-${profile.uuid}`
 
     return (
         <SettingsOption title={<input type="text" placeholder={T.t("SETTINGS_PROFILES_NAME")} value={profile.name} onChange={e => updateValue("name", e.target.value)} style={{width:"100%"}}></input>} expandable={true} input={<a className="add-new button button-primary block" onClick={onDelete}>{ deleteIcon } <span>{T.t("GENERIC_DELETE")}</span></a>} className="appProfileItem win10-has-background" key={profile.id}>
@@ -1912,9 +1915,16 @@ function AppProfile(props) {
                     <div className="option-title">{T.t("SETTINGS_PROFILES_TRIGGER_TITLE")} ({T.t("GENERIC_OPTIONAL")})</div>
                     <br />
 
-                    <label>{T.t("SETTINGS_PROFILES_APP_PATH")}</label>
+                    <label htmlFor={pathInputId}>{T.t("SETTINGS_PROFILES_APP_PATH")}</label>
                     <p>{T.t("SETTINGS_PROFILES_APP_DESC")}</p>
-                    <input type="text" placeholder={T.t("SETTINGS_PROFILES_APP_PATH")} value={profile.path} onChange={e => updateValue("path", e.target.value)} style={{width:"100%"}}></input>
+                    <div className="profile-app-path">
+                        <input id={pathInputId} type="text" placeholder="vlc.exe" value={profile.path ?? ""} onChange={e => updateValue("path", e.target.value)} />
+                        <select aria-label={T.t("SETTINGS_PROFILES_ADD_RECENT")} value="" disabled={!recentApps.length}
+                            onChange={e => updateValue("path", appendAppPath(profile.path, e.target.value))}>
+                            <option value="" disabled>{T.t("SETTINGS_PROFILES_ADD_RECENT")}</option>
+                            {recentApps.map(({ app, path }) => <option key={path} value={path}>{app ? `${app} (${path})` : path}</option>)}
+                        </select>
+                    </div>
                     <label>{T.t("SETTINGS_PROFILES_OVERLAY_TITLE")}</label>
                     <p>{T.t("SETTINGS_PROFILES_OVERLAY_DESC")}</p>
                     <select value={profile.overlayType} onChange={e => updateValue("overlayType", e.target.value)}>

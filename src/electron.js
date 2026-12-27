@@ -88,6 +88,7 @@ const AccentColors = require("windows-accent-colors")
 const Acrylic = require("acrylic")
 
 const ActiveWindow = require('@paymoapp/active-window').default;
+const { matchesAppPath } = require('./profile-utils')
 ActiveWindow.initialize()
 
 const reg = require('native-reg');
@@ -1442,10 +1443,10 @@ function processSettings(newSettings = {}, sendUpdate = true) {
 
     if (settings.profiles) {
       rebuildTray = true
-      if(settings.profiles?.length > 0) {
-        if(!focusTrackingID) startFocusTracking();
-      } else if(focusTrackingID) {
+      if (!settings.profiles.length && focusTrackingID) {
         stopFocusTracking()
+      } else if (focusTrackingReady && newSettings.profiles?.length) {
+        startFocusTracking()
       }
     }
 
@@ -4349,65 +4350,31 @@ let forcedFocusID = 0n
 let currentProfile
 const ignoreAppList = [
   "twinkletray.exe",
+  "twinkle tray.exe",
   "explorer.exe",
   "electron.exe"
 ]
 const windowHistory = []
-let preProfileBrightness = {}
+let preProfileBrightness
+let focusTrackingReady = false
 let focusTrackingID = 0
 function startFocusTracking() {
-  if(focusTrackingID) return false; // Already tracking
+  if (!settings.profiles?.length) return
+  if (!focusTrackingID) {
+    focusTrackingID = ActiveWindow.subscribe(handleFocusedWindow)
+    console.log(`Starting focus tracking... (#${focusTrackingID})`)
+  }
 
-  focusTrackingID = ActiveWindow.subscribe(async window => {
-    if (!window) return false;
-    if (settings.profiles?.length == 0) return false;
-
-    const hwnd = WindowUtils.getForegroundWindow()
-    const profile = windowMatchesProfile(window)
-
-    if (ignoreAppList.includes(path.basename(window.path)) === false) {
-      // Remove from history if exists
-      const isInHistory = windowHistory.find((w, idx) => {
-        if (w.path === window.path) {
-          windowHistory.splice(idx, 1)
-          return true
-        }
-        return false
-      })
-
-      // Add current window
-      windowHistory.unshift({
-        app: window.application,
-        path: window.path
-      })
-
-      // Limit history
-      while (windowHistory.length > 8) windowHistory.pop();
-      sendToAllWindows('window-history', windowHistory)
-    }
-
-    if (forcedFocusID > 0n && forcedFocusID !== hwnd && hwnd !== getMainWindowHandle()) {
-      // This is the overlay
-      // We're going to force focus back to the previous window
-      trySetForegroundWindow(hwnd)
-    } else if (profile?.setBrightness) {
-      // Set brightness, if available
-
-      // First, save current brightness for later
-      await updateKnownDisplays(true, true)
-      preProfileBrightness = Object.assign({}, lastKnownDisplays)
-
-      // Then apply user profile brightness
-      applyProfileBrightness(profile)
-    } else if (currentProfile?.setBrightness) {
-      // Last profile had brightness settings
-      // So we should restore the last known brightness
-      applyProfile(preProfileBrightness, false)
-    }
-    currentProfile = profile
-  })
-
-  console.log(`Starting focus tracking... (#${focusTrackingID})`)
+  // The subscription only reports future events. Check the current app on
+  // startup and when the user changes their profiles.
+  let window
+  try {
+    window = ActiveWindow.getActiveWindow()
+  } catch (e) {
+    // Windows can briefly have no foreground window.
+    return
+  }
+  handleFocusedWindow(window)
 }
 
 function stopFocusTracking() {
@@ -4415,25 +4382,46 @@ function stopFocusTracking() {
     console.log("Stopping focus tracking...")
     ActiveWindow.unsubscribe(focusTrackingID)
     focusTrackingID = 0
+    setFocusedProfile(undefined)
   }
 }
 
-function windowMatchesProfile(window) {
-  if (!window) return false;
-  let foundProfile
-  if (settings.profiles?.length && window.path?.length) {
-    for (const profile of settings.profiles) {
-      if(profile.path?.length) {
-        for (const path of profile.path.split(',')) {
-          if (window.path.toLowerCase().indexOf(path.trim().toLowerCase()) > -1) {
-            foundProfile = profile
-          }
-        }
-      }
-    }
+function handleFocusedWindow(window) {
+  if (!window || !settings.profiles?.length) return
+  if (!window.path) return setFocusedProfile(undefined)
+  const hwnd = WindowUtils.getForegroundWindow()
+  if (forcedFocusID > 0n && forcedFocusID !== hwnd && hwnd !== getMainWindowHandle()) {
+    trySetForegroundWindow(hwnd)
+    return
   }
-  if(foundProfile) console.log(`Matched window to profile ${foundProfile.name}`);
-  return foundProfile
+
+  const exe = path.basename(window.path).toLowerCase()
+  if (!ignoreAppList.includes(exe) && windowHistory[0]?.path !== window.path) {
+    const index = windowHistory.findIndex(w => w.path === window.path)
+    if (index !== -1) windowHistory.splice(index, 1)
+    windowHistory.unshift({ app: window.application, path: window.path })
+    if (windowHistory.length > 8) windowHistory.pop()
+    sendToAllWindows('window-history', windowHistory)
+  }
+
+  // As before, the last matching profile takes precedence.
+  const profile = settings.profiles.findLast(p => matchesAppPath(window.path, p.path))
+  setFocusedProfile(profile)
+}
+
+function setFocusedProfile(profile) {
+  // Windows also sends notifications when a player changes its window title.
+  if (profile === currentProfile) return
+  if (profile) console.log(`Matched window to profile ${profile.name}`)
+  if (profile?.setBrightness) {
+    // Keep the original levels across direct switches between profiled apps.
+    if (!currentProfile?.setBrightness) preProfileBrightness = structuredClone(monitors)
+    applyProfileBrightness(profile)
+  } else if (currentProfile?.setBrightness) {
+    applyProfile(preProfileBrightness, false)
+    preProfileBrightness = undefined
+  }
+  currentProfile = profile
 }
 
 function applyProfileBrightness(profile) {
@@ -4712,9 +4700,15 @@ app.on("ready", async () => {
     })
 
     isRefreshing = false
-    await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
+    // A fast scan can still report a display as unsupported. Wait for its
+    // brightness control before saving levels that a profile must restore.
+    const hasAppBrightness = settings.profiles?.some(profile => profile.setBrightness && profile.path)
+    await refreshMonitors(true, true, false, hasEnabledLinkedFeatures() || hasAppBrightness)
 
     if (settings.brightnessAtStartup) setKnownBrightness();
+    // Capture the normal startup levels before applying an app's brightness.
+    focusTrackingReady = true
+    startFocusTracking()
     if (settings.checkTimeAtStartup) {
       lastTimeEvent = false;
       setTimeout(() => handleBackgroundUpdate(true), 3500)

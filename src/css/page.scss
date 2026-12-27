@@ -628,6 +628,19 @@ select {
         margin: 0;
     }
 }
+.profile-app-path {
+    display: flex;
+    gap: 10px;
+
+    input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    select {
+        max-width: 50%;
+    }
+}
 .input-row {
     display: flex;
     justify-content: flex-start;

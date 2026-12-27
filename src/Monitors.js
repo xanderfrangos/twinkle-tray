@@ -854,6 +854,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
             const monitor = featuresList[hwid2]
             const { features, id, hwid, vcpCodes, path, ddcciSupported, highLevelSupported, featureScanTimedOut } = monitor
             const canUseHighLevelBrightness = !settings.disableHighLevel && highLevelSupported?.brightness
+            const brightnessOverride = ddcBrightnessVCPs?.[hwid?.[1]]
             // A timed-out DDC scan must not trigger another DDC probe. Use the
             // standard luminance VCP as the high-level API's placeholder so
             // downstream feature and display-type handling remains valid.
@@ -862,7 +863,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
                 ? false
                 : featureScanTimedOut
                     ? (canUseHighLevelBrightness ? 0x10 : false)
-                    : (ddcciSupported || ddcBrightnessVCPs?.[hwid?.[1]]
+                    : (ddcciSupported || brightnessOverride
                         ? await determineBrightnessVCPCode(id)
                         // DDC/CI validation already failed for this display (e.g. an
                         // internal panel), so probing brightness VCPs only produces
@@ -887,9 +888,11 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
             }
 
             let brightness;
-            if(canUseHighLevelBrightness && !(brightnessType > 0x10)) {
+            // Read the same range that setBrightness writes when a VCP is specified.
+            const useVCP = !featureScanTimedOut && (brightnessOverride || brightnessType > 0x10)
+            if (canUseHighLevelBrightness && !useVCP) {
                 brightness = await getHighLevelBrightness(id)
-            } else {
+            } else if (brightnessType) {
                 brightness = await checkVCP(id, parseInt(brightnessType))
             }
             
@@ -903,14 +906,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
                 features[vcpStr(brightnessType)] = brightness
             }       
 
-            ddcciInfo.brightnessRaw = ddcciInfo.brightnessValues[0]
-            ddcciInfo.brightnessMax = ddcciInfo.brightnessValues[1]
-
-            // Get normalization info
-            ddcciInfo = applyRemap(ddcciInfo)
-
-            // Unnormalize brightness
-            ddcciInfo.brightness = normalizeBrightness(ddcciInfo.brightnessRaw, true, ddcciInfo.min, ddcciInfo.max)
+            ddcciInfo = applyDDCBrightness(ddcciInfo, ddcciInfo.brightnessValues)
             updateDisplay(foundMonitors, hwid2, ddcciInfo)
         }
         console.log(`getFeaturesDDC() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
@@ -1662,6 +1658,17 @@ getBrightnessWMI = () => {
 
 }
 
+// Both discovery and subsequent reads expose a percentage to the main process.
+// Keep the hardware values for writes and for fallback if the next read fails.
+function applyDDCBrightness(monitor, values) {
+    monitor.brightnessRaw = values[0]
+    monitor.brightnessMax = values[1] || 100
+    const percent = monitor.brightnessRaw * (100 / monitor.brightnessMax)
+    monitor = applyRemap(monitor)
+    monitor.brightness = normalizeBrightness(percent, true, monitor.min, monitor.max)
+    return monitor
+}
+
 getBrightnessDDC = (monitorObj, includeFeatures = true, reportReadFailure = false) => {
     return new Promise(async (resolve, reject) => {
         let monitor = Object.assign({}, monitorObj)
@@ -1697,14 +1704,7 @@ getBrightnessDDC = (monitorObj, includeFeatures = true, reportReadFailure = fals
                 }
             }
 
-            monitor.brightness = brightnessValues[0] * (100 / (brightnessValues[1] || 100))
-            monitor.brightnessMax = (brightnessValues[1] || 100)
-            monitor.brightnessRaw = brightnessValues[0] // Raw value from DDC/CI. Not normalized or adjusted.
-
-            // Get normalization info
-            monitor = applyRemap(monitor)
-            // Unnormalize brightness
-            monitor.brightness = normalizeBrightness(monitor.brightness, true, monitor.min, monitor.max)
+            monitor = applyDDCBrightness(monitor, brightnessValues)
 
             // Get custom DDC/CI features. "shown" skips linked features,
             // which follow brightness and aren't shown in the flyout.

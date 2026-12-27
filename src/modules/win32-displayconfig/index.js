@@ -400,6 +400,86 @@ function devicePathLookupForEnabledDisplayConfig(conf) {
   return ret;
 }
 
+const DISPLAYCONFIG_ROTATION_VALUES = {
+  0: 1,
+  90: 2,
+  180: 3,
+  270: 4,
+};
+
+module.exports.rotateDisplay = async (devicePath) => {
+  if (typeof devicePath !== "string" || devicePath.length === 0) {
+    throw new TypeError("devicePath must be a non-empty string");
+  }
+
+  const currentConfig = await module.exports.extractDisplayConfig();
+  const display = currentConfig.find(
+    (entry) =>
+      entry.devicePath === devicePath &&
+      entry.inUse &&
+      entry.targetModeBuffer !== undefined
+  );
+  if (!display) {
+    throw new Error(`Active display configuration not found for ${devicePath}`);
+  }
+
+  const nextRotation = (display.rotation + 270) % 360;
+  const config = currentConfig
+    .filter((entry) => entry.inUse && entry.targetModeBuffer !== undefined)
+    .map((entry) => ({
+      devicePath: entry.devicePath,
+      pathBuffer: Buffer.from(entry.pathBuffer).toString("base64"),
+      sourceModeBuffer: Buffer.from(entry.sourceModeBuffer).toString("base64"),
+      targetModeBuffer: Buffer.from(entry.targetModeBuffer).toString("base64"),
+    }));
+
+  const selectedConfig = config.find((entry) => entry.devicePath === devicePath);
+  // These offsets match the Windows DISPLAYCONFIG_PATH_INFO and
+  // DISPLAYCONFIG_MODE_INFO layouts copied by the native addon.
+  const pathBuffer = Buffer.from(selectedConfig.pathBuffer, "base64");
+  pathBuffer.writeUInt32LE(
+    DISPLAYCONFIG_ROTATION_VALUES[nextRotation],
+    40
+  );
+  selectedConfig.pathBuffer = pathBuffer.toString("base64");
+
+  if ((display.rotation % 180) !== (nextRotation % 180)) {
+    const sourceModeBuffer = Buffer.from(
+      selectedConfig.sourceModeBuffer,
+      "base64"
+    );
+    const width = sourceModeBuffer.readUInt32LE(16);
+    const height = sourceModeBuffer.readUInt32LE(20);
+    sourceModeBuffer.writeUInt32LE(height, 16);
+    sourceModeBuffer.writeUInt32LE(width, 20);
+    selectedConfig.sourceModeBuffer = sourceModeBuffer.toString("base64");
+  }
+
+  await module.exports.restoreDisplayConfig({
+    config,
+    persistent: false,
+    allowChanges: true,
+  });
+};
+
+module.exports.setCursorPosition = (x, y) => {
+  if (
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    x < -0x80000000 ||
+    x > 0x7fffffff ||
+    y < -0x80000000 ||
+    y > 0x7fffffff
+  ) {
+    throw new TypeError("cursor coordinates must be signed 32-bit integers");
+  }
+
+  const errorCode = addon.win32_setCursorPosition(x, y);
+  if (errorCode !== 0) {
+    throw new Win32Error(errorCode);
+  }
+};
+
 /**
  * @typedef DisplayRestorationConfigurationEntry
  * @type {object}
@@ -442,18 +522,25 @@ module.exports.displayConfigForRestoration = async () => {
   return ret;
 };
 
-async function win32_restoreDisplayConfig(configs, persistent) {
+async function win32_restoreDisplayConfig(configs, persistent, allowChanges) {
   return new Promise((resolve, reject) => {
     const ran = addon.win32_restoreDisplayConfig(
       configs,
-      (_, errorCode) => {
+      (_, errorCode, cursorPositionError) => {
         if (errorCode === 0) {
+          if (allowChanges && cursorPositionError !== 0) {
+            console.error(
+              "Could not restore the cursor position after applying the display configuration",
+              new Win32Error(cursorPositionError)
+            );
+          }
           resolve();
         } else {
           reject(new Win32Error(errorCode));
         }
       },
-      persistent
+      persistent,
+      allowChanges
     );
     if (!ran) {
       reject(new Win32Error(87));
@@ -466,6 +553,7 @@ async function win32_restoreDisplayConfig(configs, persistent) {
  * @type {object}
  * @property {DisplayRestorationConfigurationEntry[]} config
  * @property {boolean} persistent Whether to save this configuration as the default configuration
+ * @property {boolean} allowChanges Whether Windows may adjust supplied modes if required
  */
 
 /**
@@ -532,7 +620,11 @@ module.exports.restoreDisplayConfig = async (args) => {
       throw new Win32Error(87);
     }
 
-    await win32_restoreDisplayConfig(coercedState, args.persistent);
+    await win32_restoreDisplayConfig(
+      coercedState,
+      args.persistent,
+      args.allowChanges
+    );
   } else {
     const seen = new Set();
     const enable = [];

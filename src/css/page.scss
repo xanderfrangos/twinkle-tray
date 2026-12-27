@@ -116,6 +116,7 @@ body {
     }
 
     .window-controls-container {
+        --caption-icon-color: var(--titlebar-icon-hover);
 
         display: flex;
         flex-grow: 0;
@@ -127,6 +128,7 @@ body {
         height: 100%;
         width: 138px;
         margin-left: auto;
+        body[data-focused="false"] & { --caption-icon-color: var(--titlebar-icon); }
 
 
         .window-icon-bg {
@@ -136,7 +138,7 @@ body {
             width: 33.34%;
 
             &:hover .window-icon {
-                background: var(--titlebar-icon-hover);
+                background: var(--caption-icon-color);
             }
 
             &:hover {
@@ -145,7 +147,7 @@ body {
         }
 
         .window-icon {
-            background: var(--titlebar-icon);
+            background: var(--caption-icon-color);
             height: 100%;
             width: 100%;
             -webkit-mask-size: 23.1%;

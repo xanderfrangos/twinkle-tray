@@ -294,7 +294,7 @@ bindings/
 fixtures/               JSON fixtures generated from the JavaScript, and the generator
 ```
 
-The workspace's `Cargo.toml` is at the repository root. It excludes `experiments/`, whose prototypes keep their own lock files. The patched GPUI renderer goes in `vendor/gpui_renderer_d3d11` with its patch beside it. The React front-end stays in `src/` until phase 7 removes it.
+The workspace's `Cargo.toml` is at the repository root. The patched GPUI renderer goes in `vendor/gpui_renderer_d3d11` with its patch beside it. The React front-end stays in `src/` until phase 7 removes it.
 
 Pin one version of the `windows` crate for the whole workspace (`0.62` at the time of writing). The flyout depends on composition APIs that are reported to move in later versions (section 7.5).
 
@@ -435,7 +435,7 @@ A small command-line tool over these crates: list displays, read and write a VCP
 
 ## 7. The flyout window
 
-This section comes from a separate research pass (Opus 5.5, extra-high effort) on one question: how to show a window on one display only, flush with the taskbar, with real Mica or Acrylic, that slides in without ever appearing on a neighbouring display. The unabridged report, with every source, is in [RUST_FLYOUT_RESEARCH.md](RUST_FLYOUT_RESEARCH.md).
+This section comes from a separate research pass (Opus 5.5, extra-high effort) on one question: how to show a window on one display only, flush with the taskbar, with real Mica or Acrylic, that slides in without ever appearing on a neighbouring display. The unabridged report, with every source, was `RUST_FLYOUT_RESEARCH.md`. It and the experiments below (`experiments/`) were removed on 2026-12-27, once the shell and UI were built; both are in the git history (last at commit 1b4430c).
 
 Evidence tags used below:
 
@@ -747,6 +747,8 @@ Earlier drafts had today's behaviour (a transparent still window with a CSS slid
 - The `useNativeAnimation` setting has no meaning and is ignored.
 
 ### 7.8 Experiments, in priority order
+
+The experiments' code (`experiments/`) was removed on 2026-12-27 and is in the git history, last at commit 1b4430c. The paths and commands below refer to it there.
 
 Run these with the displays awake. With both physical monitors on, this machine has the exact problem layout: a display immediately to the right of the primary at x=2560.
 

@@ -28,7 +28,7 @@
 //!   what the tests drive; [`Panel`] draws it and forwards input.
 //!
 //! `examples/panel.rs` opens the panel with made-up displays and captures it
-//! in each style and theme. `examples/text_check.rs` is check G3.
+//! in each style and theme.
 //!
 //! Comments name rows of `FEATURE_CHECKLIST.md` (C19, K8, …) where a row
 //! drives the code.

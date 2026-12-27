@@ -1,9 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "bindings/*"]
-# The flyout experiments are standalone prototypes with their own lock files.
 # `vendor` holds patched copies of published crates, built as dependencies.
-exclude = ["experiments", "vendor"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"

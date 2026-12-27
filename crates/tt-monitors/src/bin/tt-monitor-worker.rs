@@ -1,5 +1,5 @@
 //! The monitor worker as its own process, for the Electron adapter
-//! (`src/monitor-worker/adapter.js`) and `fixtures/worker/compare-live.cjs`.
+//! (`src/monitor-worker/adapter.js`).
 //! The Rust app runs the same code as `twinkle-tray --monitor-worker`.
 //!
 //! ```text

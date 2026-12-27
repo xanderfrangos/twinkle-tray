@@ -1,9 +1,0 @@
-# GPUI 0.3.0 needs Rust 1.100 for one library feature (drop_guard). These two
-# settings let the installed 1.98.1 accept it. With 1.100 or later, delete both
-# this file and rust-toolchain.toml.
-[env]
-RUSTC_BOOTSTRAP = "1"
-
-# Same key as the repository's own config, so Cargo joins the two lists.
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-Zcrate-attr=feature(drop_guard)"]

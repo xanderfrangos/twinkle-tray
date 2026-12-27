@@ -1,5 +1,5 @@
 //! The card's material (plan section 7.3, "Material"): the Acrylic recipe
-//! fitted to Quick Settings in experiment 4 (`experiments/flyout-exp4`), or
+//! fitted to Quick Settings in experiment 4 (plan section 7.8), or
 //! a solid colour. (Electron's Windows 11 flyout imitated Mica with a copy
 //! of the wallpaper; Quick Settings uses Acrylic.)
 //!

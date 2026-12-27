@@ -103,7 +103,7 @@ About 1,200 lines of Rust removed (1,419 out, 244 in), plus the comparison scrip
   - `exit_code` and `signal_code` became one `exited()`
   - the unused `pid()` is gone
 - **ttctl:** the comparison scripts against the C++ add-ons and the `report` command are removed. The live worker comparison keeps its diff helper, now `fixtures/worker/diff.cjs`.
-- **UI examples:** the style list, displays, theme, colours and text now live in one place, `examples/support/scene.rs`. `text_check` uses the shared capture.
+- **UI examples:** the style list, displays, theme, colours and text now live in one place, `examples/support/scene.rs`. `text_check` used the shared capture until it was removed with the other research files.
 
 ### Kept, with reasons
 
@@ -147,7 +147,7 @@ These copy how JavaScript and Node run, so the port could follow `electron.js` l
   - `real.rs` (555 lines) turns typed results back into Node shapes, with about 20 JavaScript error texts.
   - The replay tests use 1.1 MB of recordings from the JavaScript worker. They're good regression tests, but they lock in the JavaScript's order of hardware calls.
 - **CI's "Fixtures match the JavaScript" step** regenerates fixtures from `src/*.js`. It breaks once the Electron `src/` folder is deleted. Freeze the fixtures, or drop the step at that point.
-- **`experiments/`:** 6,980 lines of prototypes, already excluded from the build.
+- **`experiments/`:** removed on 2026-12-27, with `RUST_FLYOUT_RESEARCH.md`, the GPUI text checks (`text_check`, `paragraph_check`) and the live worker comparison (`fixtures/worker/compare-live.cjs`). They're in the git history.
 
 ---
 

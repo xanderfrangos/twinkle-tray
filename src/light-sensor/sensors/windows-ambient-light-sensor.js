@@ -1,4 +1,4 @@
-const { applyMonitorBrightnessFromLux, getBrightnessFromLux } = require('../light-sensor.utilts');
+const { applyMonitorBrightnessFromLux } = require('../light-sensor.utilts');
 const { getAmbientLightSensors, getLuxValue } = require("windows-ambient-sensor");
 
 class WindowsAmbientLightSensor {
@@ -11,7 +11,7 @@ class WindowsAmbientLightSensor {
     this.interval = null;
     this.sensorsAvailable = [];
     this.currentLux = null;
-    this.lastAppliedBrightness = null;
+    this.lastAppliedLevels = null;
   }
 
   initialize(settings, monitors, sendToAllWindows, updateBrightnessThrottle) {
@@ -47,7 +47,7 @@ class WindowsAmbientLightSensor {
     }
     this.sensorsAvailable = [];
     this.currentLux = null;
-    this.lastAppliedBrightness = null;
+    this.lastAppliedLevels = null;
     this._sendStatus();
     console.log("Windows Ambient Light Sensor: Stopped");
   }
@@ -96,17 +96,12 @@ class WindowsAmbientLightSensor {
       return;
     }
 
-    const brightness = getBrightnessFromLux(this.currentLux);
-    if (brightness === this.lastAppliedBrightness) {
-      return;
-    }
-    this.lastAppliedBrightness = brightness;
-
-    applyMonitorBrightnessFromLux(
+    this.lastAppliedLevels = applyMonitorBrightnessFromLux(
       this.currentLux,
       this.monitors,
       this.settings.monitorSettings,
-      this.updateBrightnessThrottle
+      this.updateBrightnessThrottle,
+      this.lastAppliedLevels
     );
   }
 }

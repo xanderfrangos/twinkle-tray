@@ -10,9 +10,12 @@ function getBrightnessFromLux(lux, minLux = 5, maxLux = 250) {
     );
 }
 
-function applyMonitorBrightnessFromLux(lux, monitors, monitorSettings, updateBrightnessThrottle) {
+function applyMonitorBrightnessFromLux(lux, monitors, monitorSettings, updateBrightnessThrottle, previousLevels) {
+    // Compare the final levels after applying each display's own lux range.
+    // Rebuild the map so a display returning after an empty scan gets a write.
+    const levels = new Map();
     for (const [key, monitor] of Object.entries(monitors ?? {})) {
-        const monitorSetting = monitorSettings[key];
+        const monitorSetting = monitorSettings?.[key];
 
         if (!monitorSetting?.enabled) {
             continue;
@@ -23,9 +26,12 @@ function applyMonitorBrightnessFromLux(lux, monitors, monitorSettings, updateBri
             continue;
         }
         const brightness = getBrightnessFromLux(lux, minLux, maxLux);
-
-        updateBrightnessThrottle(monitor.id, brightness, true, false);
+        if (previousLevels?.get(monitor.id) !== brightness) {
+            updateBrightnessThrottle(monitor.id, brightness, true, false);
+        }
+        levels.set(monitor.id, brightness);
     }
+    return levels;
 }
 
 module.exports = { applyMonitorBrightnessFromLux, getBrightnessFromLux };

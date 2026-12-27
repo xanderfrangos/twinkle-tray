@@ -1918,12 +1918,12 @@ async function doHotkey(hotkey, options = {}) {
 
             if (applicable) {
               // Determine new value
-              newValue = 0
+              let newValue
 
               if (action.type === "offset") {
                 let currentValue = 0
                 if (action.target === "brightness") {
-                  currentValue = monitor.brightness
+                  currentValue = Number(monitor.brightness)
                 } else if (action.target === "sdr") {
                   currentValue = monitor.sdrLevel ?? 0
                 } else if (action.target === "contrast") {
@@ -1980,11 +1980,16 @@ async function doHotkey(hotkey, options = {}) {
                   }
                 }
 
-                newValue = action.values[hotkeyCycleIndexes[hotkey.id]];
+                // Settings stores edited entries as strings. Keep the selected
+                // level numeric for the next offset hotkey or tray scroll.
+                const value = action.values[hotkeyCycleIndexes[hotkey.id]]
+                if (value == null || String(value).trim() === "") continue
+                newValue = Number(value)
               } else if (action.type === "set") {
                 newValue = parseInt(action.value);
               }
 
+              if (!Number.isFinite(newValue)) continue
               hotkeyMonitors.push({
                 monitor,
                 value: newValue

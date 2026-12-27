@@ -2035,7 +2035,7 @@ function ActionItem(props) {
                             )
                         })}
                         <p><a className="button button-primary" onClick={() => {
-                            action.values.push([0])
+                            action.values.push(0)
                             props.onChange?.(action)
                         }}>+ {T.t("SETTINGS_HOTKEY_ADD_VALUE")}</a></p>
                     </div>

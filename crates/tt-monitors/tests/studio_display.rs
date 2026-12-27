@@ -21,7 +21,8 @@ struct State {
     displays: Vec<FakeDisplay>,
     /// `extractDisplayConfig` entries.
     win32: Vec<Value>,
-    /// `module.function` names that throw on their next call.
+    /// `module.function` names, or `module.function@serial`, that throw on
+    /// their next matching call.
     failing: Vec<&'static str>,
     calls: Vec<(String, Vec<Value>)>,
     sent: Vec<Value>,
@@ -41,18 +42,11 @@ fn display_json(d: &FakeDisplay) -> Value {
 }
 
 impl State {
-    fn display(
-        &mut self,
-        args: &[Option<Value>],
-        module: bool,
-    ) -> Result<&mut FakeDisplay, HwError> {
+    fn display(&mut self, args: &[Option<Value>]) -> Result<&mut FakeDisplay, HwError> {
         let serial = args.first().cloned().flatten();
         self.displays
             .iter_mut()
-            .find(|d| {
-                serial.as_ref().and_then(Value::as_str) == Some(d.serial)
-                    && (!module || sd::is_module_product(d.product))
-            })
+            .find(|d| serial.as_ref().and_then(Value::as_str) == Some(d.serial))
             .ok_or_else(|| HwError::new("Studio Display not found"))
     }
 }
@@ -67,7 +61,16 @@ impl Hardware for Fake {
                 .map(|a| a.clone().unwrap_or(json!({ "$js": "undefined" })))
                 .collect(),
         ));
-        if let Some(i) = s.failing.iter().position(|f| *f == name) {
+        let serial = args.first().cloned().flatten();
+        let with_serial = format!(
+            "{name}@{}",
+            serial.as_ref().and_then(Value::as_str).unwrap_or("")
+        );
+        if let Some(i) = s
+            .failing
+            .iter()
+            .position(|f| *f == name || *f == with_serial)
+        {
             s.failing.remove(i);
             return Err(HwError::new(format!("{name} failed")));
         }
@@ -80,51 +83,17 @@ impl Hardware for Fake {
             "@hensm/ddcci._setLogLevel" | "@hensm/ddcci._refresh" => Ok(None),
             "windows-hdr.getDisplays" => Ok(Some(json!([]))),
             "studio-display-control.getDisplays" => Ok(Some(Value::Array(
-                s.displays
-                    .iter()
-                    .filter(|d| sd::is_module_product(d.product))
-                    .map(display_json)
-                    .collect(),
+                s.displays.iter().map(display_json).collect(),
             ))),
             "studio-display-control.Display.getBrightness" => {
-                let nits = s.display(args, true)?.nits;
+                let nits = s.display(args)?.nits;
                 Ok(Some(json!(sd::nits_to_percent(f64::from(nits)))))
             }
             "studio-display-control.Display.setBrightness" => {
                 let percent = number(1).ok_or_else(|| HwError::new("Invalid arguments"))?;
                 let nits = sd::module_nits(percent).map_err(|e| HwError::new(e.to_string()))?;
-                s.display(args, true)?.nits = nits;
+                s.display(args)?.nits = nits;
                 Ok(None)
-            }
-            "usb.getDeviceList" => Ok(Some(Value::Array(
-                s.displays
-                    .iter()
-                    .map(|d| {
-                        json!({
-                            "deviceDescriptor": { "idVendor": sd::VENDOR_ID, "idProduct": d.product },
-                            "serialNumber": d.serial,
-                        })
-                    })
-                    .collect(),
-            ))),
-            "usb.Device.controlTransfer" => {
-                let request = (number(1), number(2), number(3), number(4));
-                let display = s.display(args, false)?;
-                if request == (Some(161.0), Some(1.0), Some(769.0), Some(7.0)) {
-                    return Ok(Some(json!(sd::brightness_report(display.nits))));
-                }
-                if request == (Some(33.0), Some(9.0), Some(769.0), Some(7.0)) {
-                    let data: Vec<u8> = args[5]
-                        .as_ref()
-                        .and_then(Value::as_array)
-                        .map(|a| a.iter().map(|b| b.as_u64().unwrap() as u8).collect())
-                        .unwrap();
-                    let nits = sd::write_report_nits(&data)
-                        .ok_or_else(|| HwError::new("not a brightness report"))?;
-                    display.nits = sd::check_nits(nits).map_err(|e| HwError::new(e.to_string()))?;
-                    return Ok(Some(json!(data.len())));
-                }
-                Err(HwError::new("unsupported request"))
             }
             _ => Err(HwError::new(format!("{name} is not faked"))),
         }
@@ -139,8 +108,8 @@ const NEW_KEY: &str = "APLSTD-F2026B-NUM1";
 const MODULE_ID: &str = r"\\?\\\?\DISPLAY#APPAE3A#APLSTD-F0XDR1-NUM0";
 const NEW_ID: &str = r"\\?\\\?\DISPLAY#APPAE3A#APLSTD-F2026B-NUM1";
 
-/// A Studio Display XDR the module finds, at 50%, and a 2026 Studio
-/// Display only the fallback finds, at 20246 (33.3% as read).
+/// A Studio Display XDR at 50%, and a 2026 Studio Display at 20246
+/// (33.3% as read).
 fn two_displays() -> State {
     State {
         displays: vec![
@@ -199,12 +168,12 @@ fn started(state: State, extra_settings: Value) -> (Worker<Fake, VirtualClock>, 
     (worker, shared)
 }
 
-/// The Studio Display and usb calls made so far, then forgotten.
+/// The Studio Display calls made so far, then forgotten.
 fn studio_calls(shared: &Shared) -> Vec<(String, Vec<Value>)> {
     let calls = std::mem::take(&mut shared.borrow_mut().calls);
     calls
         .into_iter()
-        .filter(|(name, _)| name.starts_with("studio-display-control.") || name.starts_with("usb."))
+        .filter(|(name, _)| name.starts_with("studio-display-control."))
         .collect()
 }
 
@@ -224,10 +193,7 @@ fn last_sent(shared: &Shared, kind: &str) -> Value {
 }
 
 fn list_calls() -> Vec<(String, Vec<Value>)> {
-    vec![
-        call("studio-display-control.getDisplays", json!([])),
-        call("usb.getDeviceList", json!([])),
-    ]
+    vec![call("studio-display-control.getDisplays", json!([]))]
 }
 
 fn read_calls() -> Vec<(String, Vec<Value>)> {
@@ -237,8 +203,8 @@ fn read_calls() -> Vec<(String, Vec<Value>)> {
             json!([MODULE_SERIAL]),
         ),
         call(
-            "usb.Device.controlTransfer",
-            json!([NEW_SERIAL, 161, 1, 769, 7, 7]),
+            "studio-display-control.Display.getBrightness",
+            json!([NEW_SERIAL]),
         ),
     ]
 }
@@ -247,8 +213,7 @@ fn read_calls() -> Vec<(String, Vec<Value>)> {
 fn finds_both_displays_twice_per_scan_and_reports_them() {
     let (mut worker, shared) = started(two_displays(), json!({}));
 
-    // getAllMonitors lists them before DDC/CI and again after (:836, :923).
-    // The usb list has the XDR too; the fallback leaves it to the module.
+    // getAllMonitors lists them before DDC/CI and again after (:836, :923)
     let scan: Vec<_> = [list_calls(), read_calls()].concat();
     assert_eq!(studio_calls(&shared), [scan.clone(), scan].concat());
 
@@ -274,8 +239,8 @@ fn finds_both_displays_twice_per_scan_and_reports_them() {
     );
     assert_eq!(xdr["num"], 0);
 
-    // Port: the JavaScript throws on the fallback display's missing
-    // getModelName and finds neither display
+    // Port: the JavaScript found the 2026 model through its usb fallback,
+    // then threw on that display's missing getModelName and found neither
     let new = &monitors[NEW_KEY];
     assert_eq!(new["type"], "studio-display");
     assert_eq!(new["name"], "Apple Studio Display");
@@ -290,7 +255,7 @@ fn finds_both_displays_twice_per_scan_and_reports_them() {
         known,
         json!({
             MODULE_KEY: { "serialNumber": MODULE_SERIAL, "productId": 0x1116, "modelName": "Apple Studio Display XDR" },
-            NEW_KEY: { "deviceDescriptor": { "idVendor": 0x05AC, "idProduct": 0x1118 }, "serialNumber": NEW_SERIAL },
+            NEW_KEY: { "serialNumber": NEW_SERIAL, "productId": 0x1118, "modelName": "Apple Studio Display" },
         })
     );
 }
@@ -345,7 +310,7 @@ fn reads_known_brightness_and_reports_the_unreadable() {
     shared
         .borrow_mut()
         .failing
-        .push("usb.Device.controlTransfer");
+        .push("studio-display-control.Display.getBrightness@F2026B");
 
     worker.handle_message(&json!({ "type": "readKnownBrightness", "requestId": "r1" }));
     // Only the displays already known are read, not listed again
@@ -367,14 +332,12 @@ fn reads_known_brightness_and_reports_the_unreadable() {
 }
 
 #[test]
-fn sets_brightness_through_the_module_and_the_fallback() {
+fn sets_brightness_on_both_models() {
     let (mut worker, shared) = started(two_displays(), json!({}));
     studio_calls(&shared);
 
     worker.handle_message(&json!({ "type": "brightness", "brightness": 40, "id": MODULE_ID }));
     worker.handle_message(&json!({ "type": "brightness", "brightness": 33.3, "id": NEW_ID }));
-    // The module drops the fraction of the nits; the fallback rounds it
-    // (20246.8 is 20247, 0x4F17)
     assert_eq!(
         studio_calls(&shared),
         [
@@ -383,13 +346,15 @@ fn sets_brightness_through_the_module_and_the_fallback() {
                 json!([MODULE_SERIAL, 40])
             ),
             call(
-                "usb.Device.controlTransfer",
-                json!([NEW_SERIAL, 33, 9, 769, 7, [1, 0x17, 0x4F, 0, 0, 0, 0]])
+                "studio-display-control.Display.setBrightness",
+                json!([NEW_SERIAL, 33.3])
             ),
         ]
     );
+    // The fraction of the nits is dropped (20246.8 is 20246). The
+    // JavaScript's usb fallback rounded it for the 2026 model.
     assert_eq!(shared.borrow().displays[0].nits, 24240);
-    assert_eq!(shared.borrow().displays[1].nits, 20247);
+    assert_eq!(shared.borrow().displays[1].nits, 20246);
 
     // The display reads back what was set
     worker.handle_message(&json!({ "type": "readKnownBrightness" }));
@@ -397,16 +362,21 @@ fn sets_brightness_through_the_module_and_the_fallback() {
     assert_eq!(reply["brightness"][MODULE_ID]["brightness"], 40);
     studio_calls(&shared);
 
-    // Out of range: the module refuses; the fallback's buffer write throws
-    // before anything is sent (400 + 59600 * 1.5 = 89800)
+    // Out of range: refused for both
     worker.handle_message(&json!({ "type": "brightness", "brightness": 150, "id": MODULE_ID }));
     worker.handle_message(&json!({ "type": "brightness", "brightness": 150, "id": NEW_ID }));
     assert_eq!(
         studio_calls(&shared),
-        [call(
-            "studio-display-control.Display.setBrightness",
-            json!([MODULE_SERIAL, 150])
-        )]
+        [
+            call(
+                "studio-display-control.Display.setBrightness",
+                json!([MODULE_SERIAL, 150])
+            ),
+            call(
+                "studio-display-control.Display.setBrightness",
+                json!([NEW_SERIAL, 150])
+            ),
+        ]
     );
     let logs = shared.borrow().logs.clone();
     let failures: Vec<_> = logs
@@ -414,11 +384,13 @@ fn sets_brightness_through_the_module_and_the_fallback() {
         .filter(|l| l.starts_with("setStudioDisplayBrightness(): failed to set brightness"))
         .collect();
     assert_eq!(failures.len(), 2);
-    assert!(failures[0].ends_with("expected percent within range [0, 100]"));
-    assert!(failures[1].ends_with(
-        "The value of \"value\" is out of range. It must be >= 0 and <= 65535. Received 89800"
-    ));
+    assert!(
+        failures
+            .iter()
+            .all(|f| f.ends_with("expected percent within range [0, 100]"))
+    );
     assert_eq!(shared.borrow().displays[0].nits, 24240);
+    assert_eq!(shared.borrow().displays[1].nits, 20246);
 }
 
 #[test]
@@ -449,8 +421,8 @@ fn sets_brightness_by_listing_again_when_the_last_scan_failed() {
         [
             list_calls(),
             vec![call(
-                "usb.Device.controlTransfer",
-                json!([NEW_SERIAL, 33, 9, 769, 7, [1, 0x90, 0x01, 0, 0, 0, 0]])
+                "studio-display-control.Display.setBrightness",
+                json!([NEW_SERIAL, 0])
             )]
         ]
         .concat()
@@ -467,33 +439,19 @@ fn sets_brightness_by_listing_again_when_the_last_scan_failed() {
 }
 
 #[test]
-fn a_serial_the_module_listed_is_not_listed_twice() {
-    let mut state = two_displays();
-    state.displays[1].serial = MODULE_SERIAL;
-    let (_worker, shared) = started(state, json!({}));
-    let scan: Vec<_> = [list_calls(), read_calls()[..1].to_vec()].concat();
-    assert_eq!(studio_calls(&shared), [scan.clone(), scan].concat());
-    let monitors = last_sent(&shared, "refreshMonitors")["monitors"].clone();
-    assert_eq!(
-        monitors.as_object().unwrap().keys().collect::<Vec<_>>(),
-        [MODULE_KEY]
-    );
-}
-
-#[test]
 fn a_failed_read_while_listing_forgets_every_display() {
     let (mut worker, shared) = started(two_displays(), json!({}));
     studio_calls(&shared);
     shared
         .borrow_mut()
         .failing
-        .push("usb.Device.controlTransfer");
+        .push("studio-display-control.Display.getBrightness@F2026B");
     worker.handle_message(&json!({ "type": "refreshMonitors", "fullRefresh": false }));
     // The scan stops at the second display's read (:1176), so the worker
     // knows neither, though the first was updated
     assert_eq!(studio_calls(&shared), [list_calls(), read_calls()].concat());
     assert!(shared.borrow().logs.iter().any(|l| l
-        == "getStudioDisplay(): failed to access Studio Display usb.Device.controlTransfer failed"));
+        == "getStudioDisplay(): failed to access Studio Display studio-display-control.Display.getBrightness failed"));
     worker.handle_message(&json!({ "type": "getReport" }));
     let known = last_sent(&shared, "getReport")["report"]["monitorsAppleStudio"].clone();
     assert_eq!(known, json!({}));
@@ -518,7 +476,7 @@ fn disable_apple_studio_leaves_the_displays_alone() {
 }
 
 #[test]
-fn no_display_makes_only_the_two_list_calls() {
+fn no_display_makes_only_the_list_calls() {
     let (mut worker, shared) = started(State::default(), json!({}));
     assert_eq!(studio_calls(&shared), [list_calls(), list_calls()].concat());
     worker.handle_message(&json!({ "type": "readKnownBrightness" }));

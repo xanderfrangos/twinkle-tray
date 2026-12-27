@@ -3402,14 +3402,6 @@
 		},
 		{
 			"call": {
-				"module": "usb",
-				"fn": "getDeviceList",
-				"args": [],
-				"result": []
-			}
-		},
-		{
-			"call": {
 				"module": "@hensm/ddcci",
 				"fn": "_setLogLevel",
 				"args": [
@@ -3798,14 +3790,6 @@
 			"call": {
 				"module": "studio-display-control",
 				"fn": "getDisplays",
-				"args": [],
-				"result": []
-			}
-		},
-		{
-			"call": {
-				"module": "usb",
-				"fn": "getDeviceList",
 				"args": [],
 				"result": []
 			}
@@ -4560,14 +4544,6 @@
 		},
 		{
 			"call": {
-				"module": "usb",
-				"fn": "getDeviceList",
-				"args": [],
-				"result": []
-			}
-		},
-		{
-			"call": {
 				"module": "windows-hdr",
 				"fn": "getDisplays",
 				"args": [],
@@ -5211,14 +5187,6 @@
 			"call": {
 				"module": "studio-display-control",
 				"fn": "getDisplays",
-				"args": [],
-				"result": []
-			}
-		},
-		{
-			"call": {
-				"module": "usb",
-				"fn": "getDeviceList",
 				"args": [],
 				"result": []
 			}
@@ -8859,14 +8827,6 @@
 		},
 		{
 			"call": {
-				"module": "usb",
-				"fn": "getDeviceList",
-				"args": [],
-				"result": []
-			}
-		},
-		{
-			"call": {
 				"module": "@hensm/ddcci",
 				"fn": "getAllMonitors",
 				"args": [
@@ -9089,14 +9049,6 @@
 			"call": {
 				"module": "studio-display-control",
 				"fn": "getDisplays",
-				"args": [],
-				"result": []
-			}
-		},
-		{
-			"call": {
-				"module": "usb",
-				"fn": "getDeviceList",
 				"args": [],
 				"result": []
 			}

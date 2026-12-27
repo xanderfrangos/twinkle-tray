@@ -2,7 +2,7 @@
 
 A sweep of `crates/` (2026-12-27) for code ported from Electron that the Rust app no longer needs. Every item was checked with a search for callers or readers. Line counts are rough.
 
-Groups 1 and 2 are done, and most of group 3; group 4 is open. Groups 5 and 6 list what stays.
+Groups 1, 2 and 3 are done; group 4 is open. Groups 5 and 6 list what stays.
 
 ---
 
@@ -110,14 +110,19 @@ About 1,200 lines of Rust removed (1,419 out, 244 in), plus the comparison scrip
 - **`tt-ui/src/json.rs`:** replacing it would make tt-ui depend on tt-settings to save about 50 lines. The two also differ: different signatures, and how "inf" and "nan" are read.
 - **The worker's deferred "Channel closed" error:** the host recovers the worker on an error event. Without it, a worker whose input broke but which didn't exit would not be recovered.
 
-### Still open
+### Done, second batch (2026-12-27)
 
-- **Studio Display "usb" route** (`tt-monitors/src/worker.rs` fallback, `real.rs` `usb_call`, USB constants in tt-studio-display): about 300 lines.
-  - Every worker recording has `usb.getDeviceList` calls. All of them returned `[]`, so they can be stripped from the recordings by a script.
-  - `tests/studio_display.rs` needs its fallback cases moved onto the module path. In Rust the module path knows the 2026 model too.
-- **`tt-displayconfig` shaped like the Node module:** an estimated 400 lines.
-  - The worker reads only these fields: `inUse`, `devicePath`, `outputTechnology`, `sourceConfigId.id`, `scaling`, `sourceMode` and `displayName`.
-  - The recordings don't go through tt-displayconfig, so they need no change. To check a rewrite, compare `ttctl displayconfig extract` output before and after on real displays.
+About 800 lines of Rust removed (1,341 out, 554 in; most of the new lines are the rewritten tt-displayconfig), plus 480 lines of recordings. All 558 tests pass and clippy is clean. A dev run found the same four displays as before.
+
+- **tt-displayconfig:** cut from 880 lines to about 460.
+  - It now returns only the seven fields the worker reads.
+  - The raw struct bytes, mode and signal types, `queryDisplayConfig` and ttctl's `query` command are gone.
+  - Before and after, `ttctl displayconfig extract` gave identical values for all 12 display paths on this machine.
+- **Studio Display "usb" route:**
+  - tt-studio-display lists the 2026 model with the other two. The worker uses one route for all three.
+  - The fallback code in the worker, `usb_call` in `real.rs`, and the libusb request constants are gone.
+  - Each worker recording lost its `usb.getDeviceList` calls (480 lines, all of which had returned `[]`). `fixtures/worker/README.md` says so.
+  - One small change for the 2026 model: setting its brightness now drops the fraction of the nits, as the other two models always did. The old route rounded it (a difference of at most 1 in 60,000).
 
 ---
 
@@ -140,7 +145,7 @@ These copy how JavaScript and Node run, so the port could follow `electron.js` l
 - **The worker talks to hardware through Node module names:**
   - `Hardware::call("@hensm/ddcci" | "usb" | "win32-displayconfig", …)`.
   - `real.rs` (555 lines) turns typed results back into Node shapes, with about 20 JavaScript error texts.
-  - The replay tests use 1.1 MB of recordings from the JavaScript worker. They're good regression tests, but they lock in the JavaScript's order of hardware calls, which is what keeps the Studio Display and displayconfig items above harder.
+  - The replay tests use 1.1 MB of recordings from the JavaScript worker. They're good regression tests, but they lock in the JavaScript's order of hardware calls.
 - **CI's "Fixtures match the JavaScript" step** regenerates fixtures from `src/*.js`. It breaks once the Electron `src/` folder is deleted. Freeze the fixtures, or drop the step at that point.
 - **`experiments/`:** 6,980 lines of prototypes, already excluded from the build.
 

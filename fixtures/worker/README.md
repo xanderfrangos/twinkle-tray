@@ -36,7 +36,8 @@ Calls recorded, and nothing else:
 | `windows-hdr` | `getDisplays`, `setSDRBrightness` |
 | `tt-windows-utils` | `DisplayBrightness.getBrightness`, `DisplayBrightness.setBrightness` |
 | `studio-display-control` | `getDisplays` |
-| `usb` | `getDeviceList` |
+
+The JavaScript also called `usb.getDeviceList` on every refresh, for its second route to the 2026 Studio Display. Every recorded call returned `[]`, and the Rust worker doesn't make it (tt-studio-display knows that model), so those calls were removed from the recordings on 2026-12-27. A new recording needs the same: drop its `usb` calls.
 
 The capabilities parser (`_parseCapabilitiesString`) is pure and not recorded; the Rust worker uses its own port of it.
 

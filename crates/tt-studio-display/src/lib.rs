@@ -1,6 +1,6 @@
 //! Apple Studio Display brightness over USB HID. Replaces the npm module
-//! `studio-display-control` 0.2.1 and the `usb` fallback `Monitors.js:1054`
-//! adds for the 2026 Studio Display.
+//! `studio-display-control` 0.2.1, and knows the 2026 Studio Display, which
+//! `Monitors.js` reached through a `usb` fallback (`Monitors.js:1054`).
 //!
 //! The display takes its brightness as HID feature report 1 on USB
 //! interface 7: the report ID, the brightness as a little-endian 16-bit
@@ -23,8 +23,8 @@
 //!
 //! Port: differences from the module, all on the side of not writing.
 //! - A write outside 400 to 60000 is refused ([`check_nits`]). The module's
-//!   range check keeps it inside; the fallback had no check, so above 100%
-//!   it wrote more than 60000.
+//!   range check keeps it inside; `Monitors.js`'s usb fallback had no check,
+//!   so above 100% it wrote more than 60000.
 //! - A NaN percentage is refused. The module's range check let it through and
 //!   its buffer write turned it into 0.
 //! - libusb passed the driver the report's 7 bytes (8 to read). Windows wants
@@ -40,17 +40,16 @@ use std::fmt;
 /// Apple's USB vendor ID.
 pub const VENDOR_ID: u16 = 0x05AC;
 
-/// The product IDs `studio-display-control` 0.2.1 finds, with its model
-/// names (`SUPPORTED_PRODUCT_NAMES`, module line 15).
-pub const MODULE_PRODUCTS: [(u16, &str); 2] = [
+/// The Studio Display product IDs, with their model names: the two
+/// `studio-display-control` 0.2.1 knew (`SUPPORTED_PRODUCT_NAMES`, module
+/// line 15), then the 2026 Studio Display (`STUDIO_DISPLAY_PRODUCT_IDS`,
+/// `Monitors.js:1033`), which takes the module's name for a product it
+/// didn't know.
+pub const PRODUCTS: [(u16, &str); 3] = [
     (0x1114, "Apple Studio Display"),
     (0x1116, "Apple Studio Display XDR"),
+    (0x1118, "Apple Studio Display"),
 ];
-
-/// The product IDs `Monitors.js`'s usb fallback finds
-/// (`STUDIO_DISPLAY_PRODUCT_IDS`, `Monitors.js:1033`): the 2026 Studio
-/// Display, which the module doesn't know.
-pub const FALLBACK_PRODUCT_IDS: [u16; 1] = [0x1118];
 
 /// The USB interface that carries the brightness report.
 pub const BRIGHTNESS_INTERFACE: u8 = 7;
@@ -68,23 +67,6 @@ pub const BRIGHTNESS_MIN: f64 = 400.0;
 pub const BRIGHTNESS_MAX: f64 = 60000.0;
 
 const BRIGHTNESS_RANGE: f64 = BRIGHTNESS_MAX - BRIGHTNESS_MIN;
-
-/// `bmRequestType` of the module's reads: device to host, class, interface
-/// (`makeRequestType`, module line 113).
-pub const REQUEST_TYPE_IN: u8 = 0x80 | 0x20 | 0x01;
-
-/// `bmRequestType` of the module's writes: host to device, class, interface.
-pub const REQUEST_TYPE_OUT: u8 = 0x20 | 0x01;
-
-/// The HID class request that reads a report.
-pub const GET_REPORT: u8 = 1;
-
-/// The HID class request that writes a report.
-pub const SET_REPORT: u8 = 9;
-
-/// `wValue` of both requests: the feature report type (3) in the high byte,
-/// the report ID in the low (`HID_REPORT_TYPE_FEATURE | SD_REPORT_ID`).
-pub const REPORT_VALUE: u16 = 0x0300 | REPORT_ID as u16;
 
 /// Why a call failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,22 +99,15 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Whether a USB device is a Studio Display this crate talks to: one the
-/// module finds or one the fallback finds.
+/// Whether a USB device is a Studio Display this crate talks to.
 pub fn is_studio_display(vendor_id: u16, product_id: u16) -> bool {
-    vendor_id == VENDOR_ID
-        && (is_module_product(product_id) || FALLBACK_PRODUCT_IDS.contains(&product_id))
+    vendor_id == VENDOR_ID && PRODUCTS.iter().any(|(id, _)| *id == product_id)
 }
 
-/// `isSupportedProductId` (module line 116): a product the module finds.
-pub fn is_module_product(product_id: u16) -> bool {
-    MODULE_PRODUCTS.iter().any(|(id, _)| *id == product_id)
-}
-
-/// `getDisplayModelName` (module line 119): the module's name for a
-/// product, "Apple Studio Display" for one it doesn't know.
+/// `getDisplayModelName` (module line 119): the model's name, "Apple
+/// Studio Display" for a product this crate doesn't know.
 pub fn model_name(product_id: u16) -> &'static str {
-    MODULE_PRODUCTS
+    PRODUCTS
         .iter()
         .find(|(id, _)| *id == product_id)
         .map_or("Apple Studio Display", |(_, name)| name)
@@ -182,13 +157,6 @@ pub fn brightness_report(nits: u16) -> [u8; REPORT_LEN] {
 /// (module line 43). `None` when the report is too short to hold it.
 pub fn report_nits(report: &[u8]) -> Option<u16> {
     Some(u16::from_le_bytes([*report.get(1)?, *report.get(2)?]))
-}
-
-/// The brightness a write report carries, when the report is exactly what
-/// [`brightness_report`] builds: the report ID, the brightness, then zeros.
-pub fn write_report_nits(report: &[u8]) -> Option<u16> {
-    (report.len() == REPORT_LEN && report[0] == REPORT_ID && report[3..].iter().all(|&b| b == 0))
-        .then(|| u16::from_le_bytes([report[1], report[2]]))
 }
 
 /// Four or two hex digits, and nothing else.
@@ -670,20 +638,6 @@ mod tests {
         assert_eq!(report_nits(&[1, 0x90, 0x01]), Some(400));
         assert_eq!(report_nits(&[1, 0x90]), None);
         assert_eq!(report_nits(&[]), None);
-        for nits in [400, 30200, 60000] {
-            assert_eq!(write_report_nits(&brightness_report(nits)), Some(nits));
-        }
-        assert_eq!(write_report_nits(&[1, 0x90, 0x01, 0, 0, 0]), None);
-        assert_eq!(write_report_nits(&[2, 0x90, 0x01, 0, 0, 0, 0]), None);
-        assert_eq!(write_report_nits(&[1, 0x90, 0x01, 0, 0, 0, 1]), None);
-        assert_eq!(write_report_nits(&[1, 0x90, 0x01, 0, 0, 0, 0, 0]), None);
-    }
-
-    #[test]
-    fn requests_are_the_module_requests() {
-        assert_eq!(REQUEST_TYPE_IN, 0xA1);
-        assert_eq!(REQUEST_TYPE_OUT, 0x21);
-        assert_eq!(REPORT_VALUE, 0x0301);
     }
 
     #[test]
@@ -694,8 +648,6 @@ mod tests {
         assert!(!is_studio_display(0x05AC, 0x1115));
         assert!(!is_studio_display(0x05AC, 0x9243)); // Pro Display XDR
         assert!(!is_studio_display(0x1234, 0x1114));
-        assert!(is_module_product(0x1114) && is_module_product(0x1116));
-        assert!(!is_module_product(0x1118));
         assert_eq!(model_name(0x1114), "Apple Studio Display");
         assert_eq!(model_name(0x1116), "Apple Studio Display XDR");
         assert_eq!(model_name(0x1118), "Apple Studio Display");

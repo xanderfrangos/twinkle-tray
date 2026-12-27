@@ -1,6 +1,6 @@
 [package]
 name = "tt-displayconfig"
-description = "Port of win32-displayconfig: display paths, names and the display-change listener"
+description = "The display list the monitor worker reads (win32-displayconfig's extractDisplayConfig)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,9 +14,6 @@ serde.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Devices_Display",
-    "Win32_UI_WindowsAndMessaging",
-    "Win32_System_LibraryLoader",
-    "Win32_System_Threading",
 ] }
 
 [dev-dependencies]

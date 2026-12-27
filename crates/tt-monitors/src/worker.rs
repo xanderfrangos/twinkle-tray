@@ -11,10 +11,6 @@ type Throws<T> = Result<T, JsThrow>;
 
 const SOFTWARE_BRIGHTNESS_MIN: f64 = 20.0;
 const DDCCI: &str = "@hensm/ddcci";
-const STUDIO_DISPLAY_VENDOR_ID: f64 = 0x05ac as f64;
-const STUDIO_DISPLAY_PRODUCT_IDS: [f64; 1] = [0x1118 as f64];
-const STUDIO_DISPLAY_BRIGHTNESS_INTERFACE: f64 = 7.0;
-const STUDIO_DISPLAY_REPORT_ID: f64 = 1.0;
 const INTERNAL_CONNECTORS: [&str; 5] = [
     "internal",
     "displayport_embedded",
@@ -1331,120 +1327,43 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
 
     // ---- Apple Studio Display, :1031 ---------------------------------------
     //
-    // The JavaScript holds the modules' objects: the module's `Display`s and
-    // the fallback's wrappers around `usb` devices. Here a display is what
-    // its list gave (see hardware.rs): a module display is
-    // `{ serialNumber, productId, modelName }`, a fallback one
-    // `{ deviceDescriptor, serialNumber }`, and its methods are calls that
-    // name it by serial number. `monitorsAppleStudio` keeps these.
+    // The JavaScript holds the module's `Display` objects. Here a display is
+    // what the list gave (see hardware.rs), `{ serialNumber, productId,
+    // modelName }`, and its methods are calls that name it by serial number.
+    // `monitorsAppleStudio` keeps these.
     //
     // Port: `getSerialNumber()` was a hardware call (twice per display in
     // getStudioDisplay); the serial number now comes with the list, read
-    // once.
+    // once. The JavaScript also found the 2026 Studio Display, which the
+    // npm module didn't know, through a second route over raw `usb`
+    // transfers (`getFallbackStudioDisplays`, :1054). tt-studio-display knows
+    // all three models, so the module's list has it and that route is gone.
 
-    /// `getFallbackStudioDisplays` (:1054): the 2026 Studio Displays the
-    /// module doesn't know, from the usb device list. A serial number the
-    /// module already listed reads as `undefined`, as the fallback's
-    /// `getSerialNumber` returned it.
-    fn get_fallback_studio_displays(&mut self, existing_serials: &[Js]) -> Vec<Js> {
-        let found: Throws<Vec<Js>> = (|| {
-            let devices = self.hw("usb", "getDeviceList", &[])?;
-            if !devices.is_array() {
-                return Err(JsThrow::new(
-                    "usb.getDeviceList(...).filter is not a function",
-                ));
-            }
-            let mut displays = Vec::new();
-            for dev in devices.items() {
-                let desc = read_prop(&dev, "deviceDescriptor")?;
-                let vendor = read_prop(&desc, "idVendor")?;
-                let product = desc.get("idProduct");
-                if !vendor.strict_eq(&num(STUDIO_DISPLAY_VENDOR_ID))
-                    || !STUDIO_DISPLAY_PRODUCT_IDS
-                        .iter()
-                        .any(|&id| product.strict_eq(&num(id)))
-                {
-                    continue;
-                }
-                let serial = dev.get("serialNumber");
-                let serial = if existing_serials.iter().any(|s| s.strict_eq(&serial)) {
-                    Js::Undefined
-                } else {
-                    serial
-                };
-                displays.push(obj([("deviceDescriptor", desc), ("serialNumber", serial)]));
-            }
-            Ok(displays)
-        })();
-        found.unwrap_or_else(|e| {
-            self.log(&format!("Fallback Studio Display detection failed {e}"));
-            Vec::new()
-        })
-    }
-
-    /// `sdctl.getDisplays()` plus the fallback's, as getStudioDisplay (:1135)
-    /// and setStudioDisplayBrightness (:1190) both build the list.
+    /// `sdctl.getDisplays()`, as getStudioDisplay (:1135) and
+    /// setStudioDisplayBrightness (:1190) both build the list.
     fn list_studio_displays(&mut self) -> Throws<Vec<Js>> {
         let studio_displays = self.hw("studio-display-control", "getDisplays", &[])?;
         if !studio_displays.is_array() {
             return Err(JsThrow::new("studioDisplays is not iterable"));
         }
-        let mut list = studio_displays.items();
-        let existing_serials: Vec<Js> = list.iter().map(|d| d.get("serialNumber")).collect();
-        list.extend(self.get_fallback_studio_displays(&existing_serials));
-        Ok(list)
+        Ok(studio_displays.items())
     }
 
-    /// `display.getBrightness()`: the module's (module line 41) or the
-    /// fallback's (:1094).
+    /// `display.getBrightness()` (module line 41).
     fn studio_display_get_brightness(&mut self, display: &Js) -> Throws<Js> {
         let serial = display.get("serialNumber");
-        if !is_fallback_studio_display(display) {
-            return self.hw("studio-display-control", "Display.getBrightness", &[serial]);
-        }
-        let response = self.hw(
-            "usb",
-            "Device.controlTransfer",
-            &[
-                serial,
-                num(f64::from(0x80 | 0x20 | 0x01)),
-                num(1.0),
-                num(f64::from(0x0300) + STUDIO_DISPLAY_REPORT_ID),
-                num(STUDIO_DISPLAY_BRIGHTNESS_INTERFACE),
-                num(7.0),
-            ],
-        )?;
-        Ok(num(tt_studio_display::nits_to_percent(read_uint16_le(
-            &response, 1,
-        )?)))
+        self.hw("studio-display-control", "Display.getBrightness", &[serial])
     }
 
-    /// `display.setBrightness(percent)`: the module's (module line 45) or
-    /// the fallback's (:1100).
+    /// `display.setBrightness(percent)` (module line 45).
     fn studio_display_set_brightness(&mut self, display: &Js, percent: &Js) -> Throws<()> {
         let serial = display.get("serialNumber");
-        if !is_fallback_studio_display(display) {
-            // The module compares and divides the level, so it uses it as a
-            // number; NaN goes as null (see real.rs)
-            self.hw(
-                "studio-display-control",
-                "Display.setBrightness",
-                &[serial, num(percent.to_number())],
-            )?;
-            return Ok(());
-        }
-        let data = make_studio_display_request_data(percent)?;
+        // The module compares and divides the level, so it uses it as a
+        // number; NaN goes as null (see real.rs)
         self.hw(
-            "usb",
-            "Device.controlTransfer",
-            &[
-                serial,
-                num(f64::from(0x20 | 0x01)),
-                num(9.0),
-                num(f64::from(0x0300) + STUDIO_DISPLAY_REPORT_ID),
-                num(STUDIO_DISPLAY_BRIGHTNESS_INTERFACE),
-                data,
-            ],
+            "studio-display-control",
+            "Display.setBrightness",
+            &[serial, num(percent.to_number())],
         )?;
         Ok(())
     }
@@ -1478,10 +1397,6 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
                 } else {
                     hwid.clone()
                 };
-                // Port: the fallback's displays have no getModelName, so the
-                // JavaScript throws here for a 2026 Studio Display and finds
-                // no Studio Display at all. Theirs reads as undefined, and the
-                // name falls back to "Apple Studio Display".
                 let model_name = display.get("modelName");
                 used_keys.push(monitor_key.clone());
                 let id = format!(
@@ -2480,68 +2395,6 @@ pub fn update_display(monitors: &Js, hwid2: &str, info: &Js) {
         );
     }
     monitors.get(hwid2).assign(info);
-}
-
-/// `x.key` where it throws on undefined and null.
-fn read_prop(value: &Js, key: &str) -> Throws<Js> {
-    if value.is_nullish() {
-        return Err(JsThrow::new(format!(
-            "Cannot read properties of {} (reading '{key}')",
-            value.to_js_string()
-        )));
-    }
-    Ok(value.get(key))
-}
-
-/// Whether a listed Studio Display is one of the fallback's (:1069) rather
-/// than the module's. See the Studio Display section of the worker.
-fn is_fallback_studio_display(display: &Js) -> bool {
-    display.has("deviceDescriptor")
-}
-
-/// `buffer.readUInt16LE(offset)` on the bytes a call returned.
-fn read_uint16_le(buffer: &Js, offset: usize) -> Throws<f64> {
-    if !buffer.is_array() {
-        return Err(JsThrow::new(if buffer.is_nullish() {
-            format!(
-                "Cannot read properties of {} (reading 'readUInt16LE')",
-                buffer.to_js_string()
-            )
-        } else {
-            "response.readUInt16LE is not a function".to_owned()
-        }));
-    }
-    let (first, last) = (buffer.at(offset), buffer.at(offset + 1));
-    if first.is_undefined() || last.is_undefined() {
-        // Node's boundsError
-        let length = buffer.len() as f64 - 2.0;
-        return Err(JsThrow::new(if length < 0.0 {
-            "Attempt to access memory outside buffer bounds".to_owned()
-        } else {
-            format!(
-                "The value of \"offset\" is out of range. It must be >= 0 and <= {length}. Received {offset}"
-            )
-        }));
-    }
-    Ok(first.to_number() + last.to_number() * 256.0)
-}
-
-/// `makeStudioDisplayRequestData` (:1047): the report bytes for a level,
-/// with the nits rounded. `writeUInt16LE` throws outside 0 to 65535 and
-/// writes NaN as 0 (which tt-studio-display then refuses to send).
-fn make_studio_display_request_data(percent: &Js) -> Throws<Js> {
-    let nits = crate::util::js_round(tt_studio_display::percent_to_nits(percent.to_number()));
-    if nits < 0.0 || nits > 65535.0 {
-        return Err(JsThrow::new(format!(
-            "The value of \"value\" is out of range. It must be >= 0 and <= 65535. Received {}",
-            num(nits).to_js_string()
-        )));
-    }
-    let nits = if nits.is_nan() { 0 } else { nits as u16 };
-    Ok(arr(tt_studio_display::brightness_report(nits)
-        .iter()
-        .map(|&b| num(f64::from(b)))
-        .collect()))
 }
 
 /// `isStudioDisplayAlias` (:1112): a display Windows lists that is a

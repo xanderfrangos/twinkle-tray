@@ -123,6 +123,7 @@ module.exports = {
             // Show panel
             if (arg.indexOf("--panel") === 0) {
                 validArgs.ShowPanel = true
+                if (arg === "--panelonce") validArgs.PanelOnce = true
             }
 
         })
@@ -213,6 +214,9 @@ Flag to show brightness levels in the overlay
 \x1b[36m--Panel\x1b[0m
 Flag to show brightness levels in the panel
 \x1b[2mExample: --Panel\x1b[0m
+
+\x1b[36m--PanelOnce\x1b[0m
+Open the brightness panel and quit when dismissed. An existing instance stays running.
 `)
         } else {
             console.log("OK")

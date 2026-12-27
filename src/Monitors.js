@@ -5,7 +5,7 @@ console.log("Monitors.js starting. If you see this again, something bad happened
 const w32disp = require("win32-displayconfig");
 const wmibridge = require("wmi-bridge");
 const hdr = require("windows-hdr");
-const { exec } = require('child_process');
+const exec = require('util').promisify(require('child_process').exec)
 require("os").setPriority(0, require("os").constants.priority.PRIORITY_BELOW_NORMAL)
 
 let lastDDCCIList = []
@@ -211,8 +211,11 @@ async function handleMonitorMessage(data) {
                 failed: !results
             })
         } else if (data.type === "brightness") {
-            setBrightness(data.brightness, data.id)
-        }  else if (data.type === "sdr") {
+            await setBrightness(data.brightness, data.id)
+        } else if (data.type === "flush-writes") {
+            // Messages run in order, so all earlier writes have finished.
+            process.send({ type: "writes-complete" })
+        } else if (data.type === "sdr") {
             setSDRBrightness(data.brightness, data.id)
         } else if (data.type === "gamma") {
             setGammaBrightness(data.brightness, data.id)
@@ -266,7 +269,7 @@ async function handleMonitorMessage(data) {
         } else if (data.type === "localization") {
             localization = data.localization
         } else if (data.type === "vcp") {
-            setVCP(data.monitor, data.code, data.value)
+            await setVCP(data.monitor, data.code, data.value)
         } else if (data.type === "flushvcp") {
             vcpCache = {}
             monitorReports = {}
@@ -1765,7 +1768,7 @@ function setSDRBrightness(brightness, id) {
     }
 }
 
-function setBrightness(brightness, id) {
+async function setBrightness(brightness, id) {
     try {
         if (id) {
             let monitor = Object.values(monitors).find(mon => mon.id?.indexOf(id) >= 0)
@@ -1773,16 +1776,16 @@ function setBrightness(brightness, id) {
                 // Check if user has set a custom brightness VCP code for this monitor
                 const hasCustomBrightnessVCP = monitor.hwid && ddcBrightnessVCPs[monitor.hwid[1]]
                 if (monitor.type == "studio-display") {
-                    setStudioDisplayBrightness(monitor.serial, brightness)
+                    await setStudioDisplayBrightness(monitor.serial, brightness)
                 } else if (monitor.type === "software") {
                     if (setSoftwareBrightness(monitor, brightness) === false) {
                         console.log(`Couldn't set software brightness for monitor ${monitor.id}`)
                         return false
                     }
                 } else if(!settings.disableHighLevel && monitor.highLevelSupported?.brightness && !hasCustomBrightnessVCP) {
-                    setHighLevelBrightness(monitor.hwid.join("#"), brightness)
+                    await setHighLevelBrightness(monitor.hwid.join("#"), brightness)
                 } else {
-                    setVCP(monitor.hwid.join("#"), monitor.brightnessType, brightness)
+                    await setVCP(monitor.hwid.join("#"), monitor.brightnessType, brightness)
                 }
                 // Update tracked brightness values
                 const brightnessRaw = monitor.type === "software"
@@ -1801,10 +1804,10 @@ function setBrightness(brightness, id) {
             monitor.brightnessRaw = brightness
             if (canUseWmiBridgeNow()) {
                 // Set brightness via native WMI
-                wmibridge.setBrightness(brightness);
+                await wmibridge.setBrightness(brightness);
             } else {
                 // If native WMI is unavailable, fall back to old method
-                exec(`powershell.exe -NoProfile (Get-WmiObject -Namespace root\\wmi -Class WmiMonitorBrightnessMethods).wmisetbrightness(0, ${brightness})`)
+                await exec(`powershell.exe -NoProfile (Get-WmiObject -Namespace root\\wmi -Class WmiMonitorBrightnessMethods).wmisetbrightness(0, ${brightness})`, { timeout: 5000 })
             }
         }
     } catch (e) {

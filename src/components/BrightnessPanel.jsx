@@ -200,15 +200,19 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
   useEffect(() => {
     resetBrightnessInterval()
-    // The window can close before the first interval or even the first state update.
-    const flushChanges = () => syncBrightness(true)
-    if (panelOnce) window.addEventListener("beforeunload", flushChanges)
     return () => {
-      if (panelOnce) window.removeEventListener("beforeunload", flushChanges)
       clearInterval(updateInterval)
     }
-  }, [state.monitors, state.updateInterval, numMonitors, doBackgroundEvent, levelsChanged, init, panelOnce])
+  }, [state.monitors, state.updateInterval, numMonitors, doBackgroundEvent, levelsChanged, init])
 
+  // The one-shot window can close before a timer starts. Keep its final
+  // write independent of the interval used for normal slider updates.
+  React.useLayoutEffect(() => {
+    if (!panelOnce) return
+    const flushChanges = () => syncBrightness(true)
+    window.addEventListener("beforeunload", flushChanges)
+    return () => window.removeEventListener("beforeunload", flushChanges)
+  }, [panelOnce, state.monitors, numMonitors, doBackgroundEvent])
 
   useEffect(() => {
     const handleMonitorsUpdated = (e) => recievedMonitors(e)

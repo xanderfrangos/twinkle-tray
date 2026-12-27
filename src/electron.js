@@ -5117,6 +5117,9 @@ function createSettings() {
 
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
 
+  // Sort before serializing the settings, without moving rows while editing.
+  sortAdjustmentTimes()
+
   settingsWindow = new BrowserWindow({
     width: (width >= 1200 ? 1024 : 600),
     height: (height >= 768 ? 720 : 500),
@@ -5201,16 +5204,6 @@ function createSettings() {
       settingsWindow.show()
     }, 100)
   })
-
-  // Sort Time of Day Adjustments
-  // We're doing it here as it's least obtrusive to the UI. Refreshing when re-opening the window.
-  if (settings.adjustmentTimes?.length) {
-    settings.adjustmentTimes.sort((a, b) => {
-      const aVal = Utils.parseTime(a.time)
-      const bVal = Utils.parseTime(b.time)
-      return aVal - bVal
-    })
-  }
 
 }
 
@@ -5859,6 +5852,22 @@ function idleCheckShort() {
 }
 
 
+function getAdjustmentMinutes(event) {
+  const time = event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time
+  return Utils.parseTime(time || "")
+}
+
+function sortAdjustmentTimes() {
+  if (!settings.adjustmentTimes?.length) return
+  // Resolve each solar event once. Some events don't occur at all latitudes.
+  const minutes = new Map()
+  for (const event of settings.adjustmentTimes) {
+    const value = getAdjustmentMinutes(event)
+    minutes.set(event, Number.isFinite(value) ? value : Infinity)
+  }
+  settings.adjustmentTimes.sort((a, b) => minutes.get(a) - minutes.get(b))
+}
+
 // Get the currently applicable Time of Day Adjustment
 function getCurrentAdjustmentEvent() {
 
@@ -5869,8 +5878,8 @@ function getCurrentAdjustmentEvent() {
   let foundEvent = false
   try {
     for (let event of settings.adjustmentTimes) {
-      const eventTime = (event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time)
-      const eventValue = Utils.parseTime(eventTime)
+      const eventValue = getAdjustmentMinutes(event)
+      if (!Number.isFinite(eventValue)) continue
 
       // Check if event is not later than current time, last event time, or last found time
       if (eventValue <= nowValue) {
@@ -5898,8 +5907,8 @@ function getNextAdjustmentEvent() {
 
   try {
     for (let event of settings.adjustmentTimes) {
-      const eventTime = (event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time)
-      const eventValue = Utils.parseTime(eventTime)
+      const eventValue = getAdjustmentMinutes(event)
+      if (!Number.isFinite(eventValue)) continue
 
       // Check if event is later than current time, and less than the last found event
       if (eventValue > currentEvent.value && (!closestEvent || eventValue < closestEvent.value)) {
@@ -5929,7 +5938,7 @@ function getCurrentAdjustmentEventLERP() {
     const current = getCurrentAdjustmentEvent()
     const next = getNextAdjustmentEvent()
 
-    if (!current || !next) return false;
+    if (!current || !next || current.value === next.value) return false;
 
     const date = new Date()
     const nowValue = (date.getHours() * 60) + (date.getMinutes() * 1)
@@ -6050,10 +6059,11 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
 }
 
 
+// When the startup check is disabled, skip only events already due at launch.
+const startupTime = new Date()
 let lastTimeEvent = {
-  hour: new Date().getHours(),
-  minute: new Date().getMinutes(),
-  day: new Date().getDate()
+  value: startupTime.getHours() * 60 + startupTime.getMinutes(),
+  day: startupTime.getDate()
 }
 function handleBackgroundUpdate(force = false) {
   console.log("Event: handleBackgroundUpdate");

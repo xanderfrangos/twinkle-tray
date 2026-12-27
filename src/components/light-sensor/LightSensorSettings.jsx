@@ -4,6 +4,7 @@ import { getMonitorName } from "../utilts/monitor.util";
 import { YoctoSettings } from "./sensors/YoctoSettings";
 import { FakeSensorSettings } from "./sensors/FakeSettings";
 import { WindowsSettings } from "./sensors/WindowsSettings";
+import { AppleDisplaySettings } from "./sensors/AppleDisplaySettings";
 
 export function LightSensorSettings({ T, renderToggle, monitors }) {
 
@@ -20,7 +21,10 @@ export function LightSensorSettings({ T, renderToggle, monitors }) {
         fake: {
             overriddenLux: 2
         },
-        windows: {}
+        windows: {},
+        apple: {
+            sensorMode: "max"
+        }
     },
     "monitorSettings": {}
 };
@@ -114,6 +118,7 @@ export function LightSensorSettings({ T, renderToggle, monitors }) {
                 <option value="yocto">{T.t("SETTINGS_LIGHT_SENSOR_TYPE_YOCTO")}</option>
                 <option value="fake">{T.t("SETTINGS_LIGHT_SENSOR_TYPE_FAKE")}</option>
                 <option value="windows">{T.t("SETTINGS_LIGHT_SENSOR_TYPE_WINDOWS")}</option>
+                <option value="apple">{T.t("SETTINGS_LIGHT_SENSOR_TYPE_APPLE")}</option>
             </select>
           }></SettingsChild>
           <SettingsChild title={T.t("SETTINGS_LIGHT_SENSOR_POLLING_TITLE")} description={T.t("SETTINGS_LIGHT_SENSOR_POLLING_DESC")} input={
@@ -132,6 +137,7 @@ export function LightSensorSettings({ T, renderToggle, monitors }) {
           {activeSensor === 'yocto' && <YoctoSettings T={T} lightSensorSettings={lightSensorSettings} />}
           {activeSensor === 'fake' && <FakeSensorSettings T={T} lightSensorSettings={lightSensorSettings} />}
           {activeSensor === 'windows' && <WindowsSettings T={T} />}
+          {activeSensor === 'apple' && <AppleDisplaySettings T={T} lightSensorSettings={lightSensorSettings} />}
 
           <SettingsOption title={T.t("SETTINGS_LIGHT_SENSOR_MONITORS_TITLE")} description={
             <>

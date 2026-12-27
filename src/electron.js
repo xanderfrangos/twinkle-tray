@@ -1045,9 +1045,9 @@ function readSettings(doProcessSettings = true) {
     } else {
       fs.writeFileSync(settingsPath, JSON.stringify({}))
     }
-    //debug.log('Settings loaded:', settings)
   } catch (e) {
-    debug.error("Couldn't load settings", e)
+    // Syntax errors can quote the contents of the settings file.
+    debug.error("Couldn't load settings", e instanceof SyntaxError ? "Invalid JSON" : e)
   }
 
   // Overrides
@@ -2397,7 +2397,6 @@ function sendToAllWindows(eventName, data) {
 }
 
 ipcMain.on('send-settings', (event, data) => {
-  console.log("Recieved new settings", data.newSettings)
   if (data.newSettings?.preferredDDCCIMethod === "accurate" && getDDCSafetyStatus()) {
     retryDDCCIValidation(data.newSettings)
     return
@@ -6369,18 +6368,11 @@ const handleClientMessage = async (message, remote) => {
   const type = (remote ? `UDP` : `PIPE`)
 
   try {
-    if(remote) {
-      console.log(`[${type}] Got: ${message} from ${remote.address}:${remote.port}`)
-    } else {
-      console.log(`[${type}] Got: ${message}`)
-    }
-    
     const data = JSON.parse(message)
     if (typeof data !== "object" || !data?.type) {
       throw(`[${type}] Invalid command`)
     }
 
-    console.log(data.key, settings.udpKey)
     if (remote && data.key !== settings.udpKey) {
       throw("[UDP] Missing or invalid key")
     }
@@ -6496,7 +6488,8 @@ const handleClientMessage = async (message, remote) => {
     }
 
   } catch (e) {
-    console.log(`[${type}] Error:`, e)
+    // Neither the original message nor parser errors are safe to log.
+    console.log(`[${type}]`, e instanceof SyntaxError ? "Invalid JSON" : "Command failed")
   }
 }
 
@@ -6609,7 +6602,6 @@ const pipe = {
     const server = require('net').createServer(function(stream) {
       stream.on('data', async function(message) {
 
-        console.log('server data:', message.toString());
         const sendResponse = response => stream.write(`${response}`)
         try {
           const response = await handleClientMessage(message)

@@ -286,6 +286,11 @@ async function handleMonitorMessage(data) {
                 value: vcp
             })
         } else if (data.type === "getReport") {
+            // Reports are often shared publicly. Only redact the report copy.
+            const reportSettings = deepCopy(settings)
+            if (reportSettings?.udpKey !== undefined) reportSettings.udpKey = "[redacted]"
+            const yocto = reportSettings?.lightSensor?.sensors?.yocto
+            if (yocto?.hubUrl !== undefined) yocto.hubUrl = "[redacted]"
             process.send({
                 type: `getReport`,
                 report: {
@@ -297,7 +302,7 @@ async function handleMonitorMessage(data) {
                     monitorReports,
                     monitorReportsRaw,
                     lastRefresh,
-                    settings,
+                    settings: reportSettings,
                     unstableDDC,
                     ddcSafetyFallback: getDDCSafetyReport()
                 }

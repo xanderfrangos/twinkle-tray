@@ -45,7 +45,7 @@ class YoctoLightSensor {
       await YAPI.LogUnhandledPromiseRejections();
       await YAPI.DisableExceptions();
 
-      console.log(`Yoctohub url: ${this.settings.sensors.yocto.hubUrl}`);
+      // The hub address can contain credentials, including in driver errors.
       const res = await YAPI.RegisterHub(this.settings.sensors.yocto.hubUrl);
       if (res === YAPI.SUCCESS) {
         this.hubConnected = true;
@@ -72,8 +72,8 @@ class YoctoLightSensor {
       } else {
         throw new Error("Hub connection failed");
       }
-    } catch (err) {
-      console.error("Yocto connection error:", err);
+    } catch {
+      console.error("Yocto connection error");
       this.hubConnected = false;
       this.sensorConnected = false;
       this._sendStatus();
@@ -88,8 +88,8 @@ class YoctoLightSensor {
     } 
     try {
       await YAPI.FreeAPI();
-    } catch (e) {
-      console.error("Error freeing YAPI", e);
+    } catch {
+      console.error("Error freeing YAPI");
     }
     this.hubConnected = false;
     this.sensorConnected = false;
@@ -107,8 +107,8 @@ class YoctoLightSensor {
       console.log("Attempting Yocto reconnect...");
       try {
         await YAPI.FreeAPI();
-      } catch (e) {
-        console.error("Error freeing YAPI", e);
+      } catch {
+        console.error("Error freeing YAPI");
       }
       this.connect();
     }, 500);
@@ -155,8 +155,8 @@ class YoctoLightSensor {
       }
 
       this._sendStatus();
-    } catch (err) {
-      console.error("Yocto polling error:", err);
+    } catch {
+      console.error("Yocto polling error");
       this.hubConnected = false;
       this._sendStatus();
       this._stopPolling();

@@ -62,6 +62,30 @@ test('solar adjustments use their resolved time and offset for ordering and exec
     assert.equal(context.getNextAdjustmentEvent().brightness, 40)
 })
 
+test('solar offsets agree with Settings across the spring clock change', t => {
+    const previousZone = process.env.TZ
+    t.after(() => {
+        if (previousZone === undefined) delete process.env.TZ
+        else process.env.TZ = previousZone
+    })
+    process.env.TZ = 'America/New_York'
+    const event = { useSunCalc: true, sunCalc: 'sunrise', offset: '-360' }
+    const times = [{ time: '01:00' }, event]
+    const { context } = schedule(times)
+    context.SunCalc.getTimes = () => ({ sunrise: new Date('2026-03-08T07:20:00-04:00') })
+    const preload = fs.readFileSync(require.resolve('../src/settings-preload.js'), 'utf8')
+    const fn = require('@babel/parser').parse(preload).program.body.find(n => n.id?.name === 'getSunCalcTimes')
+    vm.runInNewContext(preload.slice(fn.start, fn.end), context)
+
+    const expected = new Date('2026-03-08T00:20:00-05:00')
+    assert.equal(context.getSunCalcTimes(40.71, -74, event.offset).sunrise,
+        expected.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+    assert.equal(context.getAdjustmentMinutes(event), 20)
+    context.sortAdjustmentTimes()
+    assert.equal(times[0], event)
+    assert.ok(Number.isNaN(context.getAdjustmentMinutes({ ...event, sunCalc: 'unknown' })))
+})
+
 test('a single valid event has no interval to interpolate', () => {
     const { context } = schedule([
         { useSunCalc: true, sunCalc: 'night' }, { time: '08:00', brightness: 60 }

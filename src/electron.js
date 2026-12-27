@@ -5978,8 +5978,10 @@ function getCurrentAdjustmentEventLERP() {
 
 function getSunCalcTime(timeName = "solarNoon", offsetMinutes = 0) {
   const localTimes = SunCalc.getTimes(new Date(), settings.adjustmentTimeLatitude, settings.adjustmentTimeLongitude)
-  const time = new Date(localTimes[timeName])
-  time.setMinutes(time.getMinutes() + (parseInt(offsetMinutes) || 0))
+  const timestamp = localTimes[timeName]?.getTime?.()
+  if (!Number.isFinite(timestamp)) return ""
+  // Match the elapsed minutes shown in Settings, even across a clock change.
+  const time = new Date(timestamp + (parseInt(offsetMinutes) || 0) * 60000)
   return `${time.getHours()}:${time.getMinutes()}`
 }
 

@@ -1,6 +1,6 @@
 require('yoctolib-es2017/yocto_api.js');
 require('yoctolib-es2017/yocto_lightsensor.js');
-const { applyMonitorBrightnessFromLux, getBrightnessFromLux } = require('../light-sensor.utilts');
+const { applyMonitorBrightnessFromLux } = require('../light-sensor.utilts');
 
 class YoctoLightSensor {
   constructor() {
@@ -15,7 +15,7 @@ class YoctoLightSensor {
     this.monitors = null;
     this.sendToAllWindows = null;
     this.updateBrightnessThrottle = null;
-    this.lastAppliedBrightness = null;
+    this.lastAppliedLevels = null;
   }
 
   initialize(settings, monitors, sendToAllWindows, updateBrightnessThrottle) {
@@ -94,7 +94,7 @@ class YoctoLightSensor {
     this.hubConnected = false;
     this.sensorConnected = false;
     this.currentLux = null;
-    this.lastAppliedBrightness = null;
+    this.lastAppliedLevels = null;
     this._sendStatus();
   }
 
@@ -179,13 +179,13 @@ class YoctoLightSensor {
       return;
     }
 
-    const brightness = getBrightnessFromLux(this.currentLux);
-    if (brightness === this.lastAppliedBrightness) {
-      return;
-    }
-    this.lastAppliedBrightness = brightness;
-
-    applyMonitorBrightnessFromLux(this.currentLux, this.monitors, this.settings.monitorSettings, this.updateBrightnessThrottle);
+    this.lastAppliedLevels = applyMonitorBrightnessFromLux(
+      this.currentLux,
+      this.monitors,
+      this.settings.monitorSettings,
+      this.updateBrightnessThrottle,
+      this.lastAppliedLevels
+    );
   }
 
   _getStatus() {

@@ -2283,22 +2283,38 @@ const localization = {
   languages: []
 }
 let T = new Translate(localization.desired, localization.default)
-function getLocalization() {
-  // Detect language
-  let detected = app.getLocale()
 
-  if (detected === "zh-CN") {
-    detected = "zh_Hans"
-  } else if (detected === "zh-TW" || detected === "zh-HK" || detected === "zh-MO") {
-    detected = "zh-Hant"
-  } else if (detected?.split("-")[0] === "pt") {
-    detected = app.getLocale()
-  } else {
-    detected = detected?.split("-")[0]
+function getSystemLanguage() {
+  // Keep the original file IDs (including zh_Hans) for loading and Settings.
+  const available = new Map(localization.languages.map(({ id }) => [id.replaceAll("_", "-"), id]))
+  let preferred = []
+  try {
+    preferred = app.getPreferredSystemLanguages?.() ?? []
+  } catch (e) {
+    console.log("Couldn't read preferred system languages.", e)
   }
 
-  // Use detected if user has not selected one
-  localization.detected = (settings.language == "system" ? detected : settings.language)
+  // Chromium's application locale can be English on a non-English system.
+  for (const tag of [...preferred, app.getLocale()]) {
+    let locale
+    try {
+      locale = new Intl.Locale(tag.replaceAll("_", "-"))
+    } catch {
+      continue
+    }
+    const { language, region } = locale
+    // Infer the script for region-only tags such as zh-TW and zh-SG.
+    const id = available.get(locale.baseName)
+      || available.get(`${language}-${locale.maximize().script}`)
+      || available.get(`${language}-${region}`)
+      || available.get(language)
+    if (id) return id
+  }
+  return "en"
+}
+
+function getLocalization() {
+  localization.detected = settings.language === "system" ? getSystemLanguage() : settings.language
 
   // Get default localization file
   try {

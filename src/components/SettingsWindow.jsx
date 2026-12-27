@@ -1327,7 +1327,7 @@ export default class SettingsWindow extends PureComponent {
         const isActive = (this.state.rawSettings?.[setting] ? true : false)
         const isVisiblyActive = (inverse ? !isActive : isActive)
         return (<div className="inputToggle-generic" data-textside={textSide}>
-            <SettingsOptionLabel.Consumer>{labelId => <input aria-labelledby={labelId} onChange={(e) => { this.setSetting(setting, e.target.checked) }} checked={isActive} data-checked={isVisiblyActive} type="checkbox" />}</SettingsOptionLabel.Consumer>>
+            <SettingsOptionLabel.Consumer>{labelId => <input aria-labelledby={labelId} onChange={(e) => { this.setSetting(setting, e.target.checked) }} checked={isActive} data-checked={isVisiblyActive} type="checkbox" />}</SettingsOptionLabel.Consumer>
             <div className="text">{(isVisiblyActive ? T.t("GENERIC_ON") : T.t("GENERIC_OFF"))}</div>
         </div>)
     }

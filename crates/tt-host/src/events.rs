@@ -137,39 +137,21 @@ pub trait EventsPlatform {
         None
     }
 
-    /// `app.relaunch(); app.exit()` for `restartOnWake`: start a new copy
-    /// of the app with the same arguments and end this one (the quit
-    /// handlers run, so the tray icon is removed). Returns false if it
-    /// can't, and the core then recovers from the resume itself.
-    fn relaunch(&self) -> bool {
-        false
-    }
-
     /// `recreateTray()` (`electron.js` 4874): remove and re-add the tray
     /// icon (the `recreateTray` setting, after hardware changes and resume).
     fn recreate_tray(&self) {}
-
-    /// `restartPanel(show)` (`electron.js` 4266): destroy and re-create the
-    /// flyout window, showing it if `show`.
-    fn restart_panel(&self, _show: bool) {}
-
-    /// `panelSize.visible`: the flyout is on screen (shown, not hidden).
-    fn panel_visible(&self) -> bool {
-        false
-    }
 
     /// `panelState`: hidden, visible, or showing the hotkey overlay.
     fn panel_state(&self) -> PanelState {
         PanelState::Hidden
     }
 
-    /// `toggleTray(doRefresh, isOverlay)` (`electron.js` 5062): show or
-    /// hide the flyout. Its core half is the platform's to call when it
-    /// shows the flyout with `do_refresh` and not as an overlay:
+    /// `toggleTray(true)` (`electron.js` 5062): show or hide the flyout.
+    /// Its core half is the platform's to call when it shows the flyout:
     /// `app.toggle_tray_refresh()` (an eager update, which clears a stale
     /// sliders lock, the theme, the settings, the accent colours and the
     /// update notice).
-    fn toggle_tray(&self, _do_refresh: bool, _is_overlay: bool) {}
+    fn toggle_tray(&self) {}
 
     /// `createSettings()`: open the settings window, or bring it forward.
     fn open_settings_window(&self) {}
@@ -411,14 +393,6 @@ impl App {
                 }
                 app.handle_background_update(true); // Apply Time Of Day Adjustments
 
-                // If displays not shown, refresh mainWindow
-                if app.reload_flyout_setting()
-                    && !app.panel_visible()
-                    && let Some(platform) = app.events_platform()
-                {
-                    platform.restart_panel(false);
-                }
-
                 // Fix (plan section 11): only if a newer event didn't
                 // replace this timer while the refresh ran
                 let mut s = app.st();
@@ -473,16 +447,6 @@ impl App {
         }
         let mut block = Some(self.block_bad_displays("powerMonitor:resume"));
         self.set_recently_interacted(false);
-
-        if self.settings().get("restartOnWake").truthy() {
-            // The quit handler cleans up the tray icon if it exists.
-            if self.events_platform().is_some_and(|p| p.relaunch()) {
-                return;
-            }
-            // Port: Electron could always relaunch. A host that can't
-            // recovers as if the setting were off.
-            info!("Couldn't relaunch after resume. Recovering instead.");
-        }
 
         if let Err(error) = self.recover_after_resume(&mut block).await {
             if let Some(block) = block.take() {
@@ -552,16 +516,10 @@ impl App {
             if !settings.get("disableAutoApply").truthy() && !recently_interacted {
                 self.set_known_brightness(false, false, 1.0);
             }
-            if let Some(platform) = self.events_platform() {
-                if self.reload_tray_setting() {
-                    platform.recreate_tray();
-                }
-                // Fix (plan section 11): this read `recreateFlyout`, which
-                // the settings window never sets; it now reads
-                // `reloadFlyout`, as the hardware-change path does.
-                if self.reload_flyout_setting() && !platform.panel_visible() {
-                    platform.restart_panel(false);
-                }
+            if self.reload_tray_setting()
+                && let Some(platform) = self.events_platform()
+            {
+                platform.recreate_tray();
             }
 
             // Check if time adjustments should apply
@@ -704,18 +662,5 @@ impl App {
         // `recreateTray` (a default that nothing sets), so the toggle did
         // nothing. Both are read, as for the flyout.
         settings.get("reloadTray").truthy() || settings.get("recreateTray").truthy()
-    }
-
-    fn reload_flyout_setting(&self) -> bool {
-        let settings = self.settings();
-        // Fix (plan section 11): the settings window sets only
-        // `reloadFlyout`; `recreateFlyout` (a default that nothing sets) is
-        // still honoured for hand-edited files.
-        settings.get("reloadFlyout").truthy() || settings.get("recreateFlyout").truthy()
-    }
-
-    /// `panelSize.visible`, false without a flyout.
-    fn panel_visible(&self) -> bool {
-        self.events_platform().is_some_and(|p| p.panel_visible())
     }
 }

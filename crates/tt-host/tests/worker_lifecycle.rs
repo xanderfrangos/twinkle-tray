@@ -42,7 +42,7 @@ fn startup_configures_the_worker_and_runs_a_full_refresh() {
 }
 
 #[test]
-fn a_crash_restarts_the_worker_after_a_second_and_shows_the_message_once() {
+fn a_crash_restarts_the_worker_after_a_second() {
     run(|| async {
         let h = harness(Script::default(), json!({}));
         started(&h).await;
@@ -53,7 +53,6 @@ fn a_crash_restarts_the_worker_after_a_second_and_shows_the_message_once() {
         let spawns = p.rec.spawns.borrow().clone();
         assert_eq!(spawns.len(), 2);
         assert!(spawns[1] >= crashed_at + 1000, "restarts are paced by 1 s");
-        assert_eq!(p.rec.dialogs.borrow().len(), 1);
 
         // The replacement gets a full inventory refresh
         let refreshes: Vec<_> = p
@@ -64,17 +63,10 @@ fn a_crash_restarts_the_worker_after_a_second_and_shows_the_message_once() {
         assert_eq!(refreshes.len(), 1);
         assert_eq!(refreshes[0].message["fullRefresh"], true);
 
-        // Another crash within 30 s doesn't show the message again
+        // And again for the next crash
         p.worker().crash(1);
         advance(5000).await;
         assert_eq!(p.rec.spawns.borrow().len(), 3);
-        assert_eq!(p.rec.dialogs.borrow().len(), 1);
-
-        // Once a worker has stayed up 30 s, a crash shows it again
-        advance(31000).await;
-        p.worker().crash(1);
-        advance(5000).await;
-        assert_eq!(p.rec.dialogs.borrow().len(), 2);
     });
 }
 
@@ -86,7 +78,6 @@ fn a_deliberate_stop_never_triggers_crash_recovery() {
         h.app.stop_monitor_thread().wait().await.unwrap();
         advance(5000).await;
         assert_eq!(h.platform.rec.spawns.borrow().len(), 1);
-        assert!(h.platform.rec.dialogs.borrow().is_empty());
         assert!(h.app.st().monitors_thread_real.is_none());
     });
 }

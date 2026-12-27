@@ -1,8 +1,8 @@
 //! The UI, drawn with GPUI (plan section 4.5).
 //!
-//! Phase 5c step 1: the flyout panel and the hotkey overlay ([`Panel`]),
-//! ported from `src/components/BrightnessPanel.jsx` and the components and
-//! styles it uses. Settings and intro arrive with phase 5d. This crate has no
+//! The flyout panel and the hotkey overlay ([`Panel`]), ported from
+//! `src/components/BrightnessPanel.jsx` and the components and styles it
+//! uses, plus the settings and intro windows. This crate has no
 //! Win32 code: `tt-shell` creates the windows and the flyout's composition
 //! card, and the views talk to the core only through the UI messages
 //! `tt-host` already sends and receives (plan section 13.4).

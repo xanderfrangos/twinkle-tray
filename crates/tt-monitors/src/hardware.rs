@@ -67,12 +67,6 @@ pub type HwResult = Result<Option<Value>, HwError>;
 pub trait Hardware {
     fn call(&mut self, module: &str, function: &str, args: &[Option<Value>]) -> HwResult;
 
-    /// Whether a module that `Monitors.js` loads lazily can load
-    /// (`tt-windows-utils` for gamma ramps). Not a hardware call.
-    fn module_available(&mut self, _module: &str) -> bool {
-        true
-    }
-
     /// The PowerShell fallback `setBrightness` uses for an internal panel
     /// when the WMI bridge is unusable (`Monitors.js:1809`). Not recorded:
     /// the JavaScript runs it as a separate process.

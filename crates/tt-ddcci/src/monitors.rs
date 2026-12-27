@@ -134,7 +134,7 @@ impl Ddcci {
             physical: BTreeMap::new(),
             capabilities: BTreeMap::new(),
             log_level: 0,
-            logger: Box::new(|line| eprintln!("[node-ddcci] {line}")),
+            logger: Box::new(|line| eprintln!("[ddcci] {line}")),
         };
         drop(win::all_handles(&|_| {}));
         ddcci

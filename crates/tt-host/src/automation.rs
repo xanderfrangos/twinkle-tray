@@ -152,27 +152,15 @@ pub trait AutomationPlatform {
 
     // --- The hotkey overlay (electron.js 2123-2236) ---
 
-    /// The window half of `hotkeyOverlayShow`: clear `startHideTimeout`,
-    /// `showInactive`, always on top (`"screen-saver"` level when
-    /// `overlay_type` is `"aggressive"`, minimizing the settings window,
-    /// else `"modal-panel"`), send `display-mode` `"overlay"`, set
-    /// `panelState = "overlay"`, acrylic, `toggleTray(true, true)`, size and
-    /// place it for `monitor_count` sliders (Windows 11 and 10 layouts, the
-    /// taskbar gap), then the delayed `display-mode` and opacity. Returns
-    /// false, doing nothing, if there's no panel window.
+    /// The window half of `hotkeyOverlayShow`: show the overlay without
+    /// taking focus, for `monitor_count` sliders; the `"aggressive"`
+    /// `overlay_type` also minimizes the settings window. Returns false,
+    /// doing nothing, if there's no panel window.
     fn hotkey_overlay_show(&self, _monitor_count: usize, _overlay_type: &str) -> bool {
         false
     }
 
-    /// `mainWindow.isFocused()`.
-    fn panel_window_focused(&self) -> bool {
-        false
-    }
-
-    /// The window half of `hotkeyOverlayHide`: not always on top; unless
-    /// dev tools are open, send `panelBlur`, `showPanel(false)` and
-    /// `display-mode` `"normal"`; `setSize(0, 0)`; remove the blur unless
-    /// acrylic with native animation is on.
+    /// The window half of `hotkeyOverlayHide`: hide the overlay.
     fn hotkey_overlay_hide(&self) {}
 
     /// `mouseEvents.pauseMouseEvents()` or `resumeMouseEvents()`: pause or
@@ -181,11 +169,6 @@ pub trait AutomationPlatform {
     /// core keeps whether it's paused (`App::pause_mouse_events`) and calls
     /// this only on a change.
     fn pause_mouse_events(&self, _paused: bool) {}
-
-    // --- Background updates (electron.js 6133) ---
-
-    /// `sendMicaWallpaper()`: refresh the panel's Mica wallpaper copy.
-    fn send_mica_wallpaper(&self) {}
 
     // --- Coordinates (electron.js 6157-6189) ---
 

@@ -78,8 +78,6 @@ pub struct LightSensorState {
     pub initialized: bool,
     /// Every sensor's `this.monitors` (`setMonitors` sets them all).
     pub monitors: Js,
-    /// `FakeLightSensor`'s `this.settings`.
-    pub fake_settings: Js,
     pub windows: WindowsSensorState,
     pub yocto: YoctoSensorState,
 }
@@ -203,7 +201,6 @@ impl App {
             let ls = &mut s.automation.light_sensor;
             ls.initialized = true;
             ls.monitors = monitors;
-            ls.fake_settings = settings.clone();
             ls.windows.settings = settings.clone();
             ls.yocto.settings = settings.clone();
         }
@@ -417,9 +414,8 @@ impl App {
     /// settings.
     fn fake_sensor_change_settings(&self, settings: Js) {
         let (monitors, initialized) = {
-            let mut s = self.st();
-            let ls = &mut s.automation.light_sensor;
-            ls.fake_settings = settings.clone();
+            let s = self.st();
+            let ls = &s.automation.light_sensor;
             (ls.monitors.clone(), ls.initialized)
         };
         if !settings.get("enabled").truthy() {

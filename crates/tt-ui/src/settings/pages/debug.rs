@@ -766,10 +766,10 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
         "DDC/CI Scanning Mode",
         |m, v, now| m.set_setting("preferredDDCCIMethod", json!(v), now),
     );
-    let last = template_text(ui.model().setting("lastDetectedDDCCIMethod"));
+    // Electron also showed "Last test result", from a mode test that
+    // isn't ported
     let row = Row::new("debug.ddcMethod")
         .title("DDC/CI Scanning Mode")
-        .description(format!("Last test result: {last}"))
         .input(select);
     rows.push(ui.row(row));
 
@@ -794,18 +794,6 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
         "useSoftwareBrightnessFallback",
         "Gamma ramp fallback",
         "Adjust brightness with the display's gamma ramp when no hardware brightness control (DDC/CI, WMI) is available. This dims the image instead of the backlight.",
-    ));
-    rows.push(toggle_row(
-        ui,
-        "useRustDDCCI",
-        "Rust DDC/CI module (beta)",
-        "Use the Rust version of the DDC/CI module, which finds displays and changes their brightness. Changing this restarts display detection. If the Rust module can't load, the current module is used.",
-    ));
-    rows.push(toggle_row(
-        ui,
-        "useRustMonitorWorker",
-        "Rust monitor worker (beta)",
-        "Use the Rust version of the background worker that finds displays and changes their brightness. Changing this restarts display detection. If the Rust worker can't start, the current worker is used.",
     ));
 
     // SD16: translated
@@ -857,15 +845,15 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     }
 
     // SD18 to SD20. "Disable theme update detection" is SG19's setting,
-    // uninverted; "Reload tray icon…" saves `reloadTray`, which the host
-    // doesn't read (SD20, kept)
+    // uninverted. Electron's "Restart app on wake", "Reload flyout panel",
+    // "Show console window" and "Use Taskbar Registry" did nothing here
+    // and are gone (the settings stay in the file).
     for (key, title, desc) in [
         (
             "disableThemeChanges",
             "Disable theme update detection",
             "Prevent the app from detecting theme/wallpaper changes from Windows. This may help if a 3rd party app is frequently changing the theme, increasing CPU usage.",
         ),
-        ("restartOnWake", "Restart app on wake", ""),
         (
             "disableAutoRefresh",
             "Disable Auto Refresh",
@@ -886,14 +874,11 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
             "",
         ),
         ("reloadTray", "Reload tray icon on hardware events", ""),
-        ("reloadFlyout", "Reload flyout panel on hardware events", ""),
         (
             "logging",
             "Save logs to file",
             "Write a log file each session for troubleshooting. The last few sessions are kept in the app's data folder.",
         ),
-        ("showConsole", "Show console window (requires restart)", ""),
-        ("useTaskbarRegistry", "Use Taskbar Registry", ""),
         (
             "disableMouseEvents",
             "Disable Mouse Events (requires restart)",

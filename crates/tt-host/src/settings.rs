@@ -2,10 +2,10 @@
 //! core half of `processSettings`. Port of `src/electron.js` lines 1110–1578
 //! and 2434–2437.
 //!
-//! Loading and the upgrades from older files are `tt-settings`. The parts of
-//! `processSettings` that touch windows go to the platform
-//! (`Platform::settings_processed`); the theme, tray, start-up entry,
-//! updates and analytics are here, through `crate::shell`.
+//! Loading and the upgrades from older files are `tt-settings`. The theme,
+//! tray, start-up entry, updates and analytics are here, through
+//! `crate::shell`. Electron also restarted or closed its windows here; the
+//! Rust windows follow `settings-updated` themselves.
 
 use crate::app::App;
 use log::info;
@@ -36,6 +36,9 @@ pub fn load_settings(path: &Path, env: &mut Env) -> (Js, LoadReport) {
 impl App {
     /// The parts of loading that reach past the settings themselves.
     pub fn apply_load_report(&self, report: &LoadReport) {
+        for step in &report.steps {
+            info!("Settings upgraded: {step}");
+        }
         // `lastKnownDisplays = {}`: settings from before 1.16 drop the old
         // known displays, which earlier versions recorded wrongly
         if report.reset_known_displays {
@@ -97,7 +100,6 @@ impl App {
         );
 
         if settings.get("theme").truthy() {
-            self.apply_native_theme();
             self.send_to_all_windows("theme-settings", &self.last_theme());
         }
 
@@ -192,8 +194,8 @@ impl App {
                 _ => self.opts.is_really_win11,
             };
             settings.put("isWin11", is_win11);
-            new_settings.put("useAcrylic", settings.get("useAcrylic"));
-            self.send_to_all_windows("theme-settings", &self.last_theme());
+            // Electron also copied `useAcrylic` here so its panel restarted
+            // and sent `theme-settings` again; the send above covers it
         }
 
         if changed("useAcrylic") {
@@ -275,9 +277,6 @@ impl App {
         if rebuild_tray {
             self.set_tray_menu();
         }
-
-        // The windows: panel restart, materials, Mica, killWhenIdle
-        self.platform.settings_processed(new_settings, &settings);
 
         if self.st().monitors_thread_ready {
             self.monitors_thread_send(obj([

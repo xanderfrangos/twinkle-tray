@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 use tt_core::brightness::{self as b, CalibrationPoint, GammaState};
-use tt_core::{args, features, locale, schedule, taskbar, util};
+use tt_core::{args, features, locale, schedule, util};
 use tt_settings::js;
 
 fn cases(name: &str) -> Vec<Value> {
@@ -494,38 +494,6 @@ fn language() {
 }
 
 #[test]
-fn taskbar_registry() {
-    let all = cases("taskbar-registry");
-    let mut c = Check::new();
-    for case in &all {
-        let bytes: Vec<u8> = case["bytes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|b| b.as_u64().unwrap() as u8)
-            .collect();
-        let got = taskbar::parse_stuck_rects(&bytes);
-        let edge = got.edge.map_or("unchanged", taskbar::Edge::name);
-        c.eq(
-            || format!("edge {case}"),
-            edge,
-            case["edge"].as_str().unwrap(),
-        );
-        c.num(
-            || format!("height {case}"),
-            got.height,
-            num(&case["height"]),
-        );
-        c.eq(
-            || format!("auto-hide {case}"),
-            got.auto_hide,
-            case["autoHide"].as_bool().unwrap(),
-        );
-    }
-    c.done(all.len());
-}
-
-#[test]
 fn helpers() {
     let all = cases("helpers");
     let mut c = Check::new();
@@ -540,14 +508,6 @@ fn helpers() {
                     expected,
                 );
             }
-            "determineTheme" => c.eq(
-                || case.to_string(),
-                util::determine_theme(
-                    input.as_str().unwrap(),
-                    case["systemUsesLight"].as_bool().unwrap(),
-                ),
-                case["result"].as_str().unwrap(),
-            ),
             "minMax" => c.num(
                 || case.to_string(),
                 util::min_max(num(&input[0]), num(&input[1]), num(&input[2])),

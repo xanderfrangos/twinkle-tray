@@ -206,10 +206,10 @@ fn settings_changes_update_the_tray_icon_and_the_theme() {
         assert_eq!(shell.tray_icons.borrow().len(), icons + 1);
         assert_eq!(shell.tray_icons.borrow().last().unwrap().1, "fluent");
 
-        // windowsStyle sends the theme, and so does the useAcrylic it implies
+        // windowsStyle sends the theme once
         h.platform.clear();
         set(&h, json!({ "windowsStyle": "win10" }));
-        assert_eq!(h.platform.window_messages("theme-settings").len(), 3);
+        assert_eq!(h.platform.window_messages("theme-settings").len(), 1);
         assert_eq!(
             h.app.settings().get("isWin11").to_json(),
             Some(json!(false))

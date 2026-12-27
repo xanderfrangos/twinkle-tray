@@ -36,7 +36,7 @@ impl RealHardware {
     fn ddcci(&mut self) -> &mut Ddcci {
         self.ddcci.get_or_insert_with(|| {
             let mut d = Ddcci::new();
-            d.set_logger(Box::new(|line| eprintln!("[node-ddcci] {line}")));
+            d.set_logger(Box::new(|line| eprintln!("[ddcci] {line}")));
             d
         })
     }

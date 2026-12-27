@@ -141,7 +141,7 @@ fn sun_options_save_at_once_and_replace_a_waiting_list() {
     // The older list waiting in the debounce isn't sent after it
     assert!(m.flush(t0 + Duration::from_secs(5)).is_empty());
     assert!(
-        m.close_messages(t0 + Duration::from_secs(5))
+        m.close_messages()
             .iter()
             .all(|msg| msg.channel != "send-settings")
     );
@@ -256,7 +256,7 @@ fn drawing_in_per_display_mode_saves_nothing() {
     }
     assert_eq!(m.next_flush(Instant::now()), None);
     assert!(
-        m.close_messages(Instant::now())
+        m.close_messages()
             .iter()
             .all(|msg| msg.channel != "send-settings")
     );

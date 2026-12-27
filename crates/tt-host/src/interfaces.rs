@@ -240,7 +240,7 @@ impl App {
 
             // Show overlay
             if arg.starts_with("--overlay") && !panel_visible {
-                self.hotkey_overlay_start(3000.0, true);
+                self.hotkey_overlay_start(3000.0);
             }
 
             // Show panel
@@ -248,7 +248,7 @@ impl App {
                 && !panel_visible
                 && let Some(platform) = self.events_platform()
             {
-                platform.toggle_tray(true, false);
+                platform.toggle_tray();
             }
         }
 

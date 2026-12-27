@@ -273,7 +273,6 @@ crates/
   tt-core/              pure logic, fixture-tested; no Windows imports, no unsafe
   tt-host/              the app's core: electron.js without windows (state, worker, refreshes, automation, events)
   tt-jsval/             JavaScript-like values shared by the worker and host ports
-  tt-protocol/          serde types: worker messages, UI messages, pipe/UDP commands
   tt-settings/          settings schema, defaults, migrations, atomic save
   tt-ddcci/             port of node-ddcci
   tt-displayconfig/     port of win32-displayconfig
@@ -1642,7 +1641,7 @@ In Rust, give `getVCP` a request id like the others, and keep the old reply name
 
 ### 13.4 UI channels
 
-The full list is in `src/electron.js` (`ipcMain.on` calls) and the three preload files: 44 page-to-host channels and about 25 host-to-page events. `tt-protocol` defines one enum variant per channel, and `tt-host` sends and receives them (phase 4). With the UI in GPUI (section 4.5) these are no longer something outside code depends on: they stay as the boundary between `tt-host` and `tt-ui` to start with, and can become typed messages one at a time.
+The full list is in `src/electron.js` (`ipcMain.on` calls) and the three preload files: 44 page-to-host channels and about 25 host-to-page events. `tt-host` sends and receives them by name, with JSON payloads (phase 4). A typed `tt-protocol` crate was written in phase 1 but never wired in, and was removed in the cleanup of 2026-12-27 (`RUST_CLEANUP.md`). With the UI in GPUI (section 4.5) these are no longer something outside code depends on: they stay as the boundary between `tt-host` and `tt-ui` to start with, and can become typed messages one at a time.
 
 ### 13.5 Outside services
 

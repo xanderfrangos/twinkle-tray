@@ -261,17 +261,6 @@ impl App {
             .native_brightness_keys_registered
     }
 
-    /// `applyNativeBrightnessKeys()`: the panel window was (re)created, so
-    /// register against its new handle.
-    pub fn apply_native_brightness_keys(&self) -> bool {
-        self.sync_native_brightness_keys(true);
-        self.apply_hotkeys(&self.monitors());
-        self.st()
-            .automation
-            .hotkeys
-            .native_brightness_keys_registered
-    }
-
     /// The `set-native-hotkey-recording` message from the settings window,
     /// and its `closed` event (with false).
     pub fn set_native_hotkey_recording(&self, recording: bool) {
@@ -631,7 +620,7 @@ impl App {
                 .events_platform()
                 .is_some_and(|p| p.panel_state() == PanelState::Visible);
             if show_overlay && !panel_visible {
-                self.hotkey_overlay_start(3000.0, true);
+                self.hotkey_overlay_start(3000.0);
             }
         }
 
@@ -682,9 +671,9 @@ impl App {
             .is_some()
     }
 
-    /// `hotkeyOverlayStart(timeout, force)`: show the overlay (if it isn't
-    /// already) and hide it `timeout` ms from now. Defaults are 3000, true.
-    pub fn hotkey_overlay_start(&self, timeout: f64, force: bool) -> bool {
+    /// `hotkeyOverlayStart(timeout)`: show the overlay (if it isn't
+    /// already) and hide it `timeout` ms from now.
+    pub fn hotkey_overlay_start(&self, timeout: f64) -> bool {
         if self.current_overlay_type() == "disabled" {
             return false;
         }
@@ -706,8 +695,8 @@ impl App {
         if let Some(old) = self.st().automation.hotkeys.hotkey_overlay_timeout.take() {
             old.clear();
         }
-        let timer = self.set_timeout(timeout, move |app| {
-            app.hotkey_overlay_hide(force);
+        let timer = self.set_timeout(timeout, |app| {
+            app.hotkey_overlay_hide();
         });
         self.st().automation.hotkeys.hotkey_overlay_timeout = Some(timer);
         true
@@ -757,9 +746,9 @@ impl App {
         true
     }
 
-    /// `hotkeyOverlayHide(force)`: hide the overlay, unless it has focus
-    /// and isn't forced, in which case look again in 333 ms.
-    pub fn hotkey_overlay_hide(&self, force: bool) -> bool {
+    /// `hotkeyOverlayHide()`. Electron's overlay window could take focus,
+    /// so an unforced hide waited for it to lose focus; this one can't.
+    pub fn hotkey_overlay_hide(&self) -> bool {
         let Some(platform) = self.automation_platform() else {
             return false;
         };
@@ -770,11 +759,6 @@ impl App {
             }
             return false;
         }
-        if !force && platform.panel_window_focused() {
-            self.hotkey_overlay_start(333.0, true);
-            return false;
-        }
-
         if let Some(timer) = self.st().automation.hotkeys.hotkey_overlay_timeout.take() {
             timer.clear();
         }

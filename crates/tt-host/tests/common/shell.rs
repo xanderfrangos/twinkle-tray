@@ -20,13 +20,10 @@ pub struct FakeShell {
     /// Whether the mouse hook starts; counts the starts.
     pub mouse_hook_works: Cell<bool>,
     pub mouse_hook_starts: Cell<usize>,
-    /// The theme values (`None`: the key can't be opened) and the taskbar's
-    /// `StuckRects3` bytes.
+    /// The theme values (`None`: the key can't be opened).
     pub theme: RefCell<Option<ThemeRegistry>>,
-    pub taskbar: RefCell<Option<Vec<u8>>>,
     pub accent: RefCell<Option<String>>,
     pub palette: RefCell<Vec<(String, [u8; 3])>>,
-    pub native_themes: RefCell<Vec<String>>,
     pub run_at_login: RefCell<Vec<(String, bool)>>,
     pub startup_tasks: RefCell<Vec<bool>>,
     pub portable: Cell<bool>,
@@ -64,20 +61,11 @@ impl ShellPlatform for FakeShell {
     fn read_theme_registry(&self) -> Result<ThemeRegistry, String> {
         self.theme.borrow().ok_or_else(|| "no key".to_owned())
     }
-    fn read_taskbar_registry(&self) -> Result<Vec<u8>, String> {
-        self.taskbar
-            .borrow()
-            .clone()
-            .ok_or_else(|| "no key".to_owned())
-    }
     fn accent_color(&self) -> Option<String> {
         self.accent.borrow().clone()
     }
     fn accent_palette(&self) -> Vec<(String, [u8; 3])> {
         self.palette.borrow().clone()
-    }
-    fn set_native_theme(&self, theme: &str) {
-        self.native_themes.borrow_mut().push(theme.to_owned());
     }
     fn set_run_at_login(&self, value_name: &str, enabled: bool) -> Result<(), String> {
         self.run_at_login

@@ -851,7 +851,7 @@ mod tests {
         assert!(m.set_adjustment_time(0, "09:15", t0).is_empty());
         assert_eq!(m.adjustment_times()[0]["time"], "09:15");
         assert!(m.flush(t0 + Duration::from_secs(1)).is_empty());
-        let closing = m.close_messages(t0 + Duration::from_secs(1));
+        let closing = m.close_messages();
         assert_eq!(
             closing[0].data["newSettings"]["adjustmentTimes"][0]["time"],
             "09:15"

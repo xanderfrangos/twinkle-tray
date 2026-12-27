@@ -67,7 +67,7 @@ fn profile(name: &str, show_in_menu: bool, set_brightness: bool) -> Value {
     })
 }
 
-const DEBUG: &str = "DEBUG > (RESTART PANEL, RECREATE TRAY, MINIMIZE PANEL, HIDE PANEL, OPACITY 0, OPACITY 1, DO CURRENT TOD, REMOVE ACRYLIC, PAUSE MOUSE, LAST ACTIVE WIN)";
+const DEBUG: &str = "DEBUG > (RECREATE TRAY, DO CURRENT TOD, PAUSE MOUSE)";
 
 #[test]
 fn the_menu_follows_the_settings() {
@@ -261,9 +261,7 @@ fn menu_commands_run_their_actions() {
             "no such profile"
         );
 
-        // The debug items the core runs
-        assert!(h.app.tray_menu_command(ids::DEBUG_RESTART_PANEL));
-        assert_eq!(*h.platform.events.restarted_panels.borrow(), [false]);
+        // The debug items
         assert!(h.app.tray_menu_command(ids::DEBUG_RECREATE_TRAY));
         assert_eq!(h.platform.events.recreated_trays.get(), 1);
         assert!(h.app.tray_menu_command(ids::DEBUG_CURRENT_TIME_OF_DAY));
@@ -275,16 +273,8 @@ fn menu_commands_run_their_actions() {
         );
         assert!(h.app.tray_menu_command(ids::DEBUG_PAUSE_MOUSE));
 
-        // The window items are the shell's
-        for id in [
-            ids::DEBUG_MINIMIZE_PANEL,
-            ids::DEBUG_HIDE_PANEL,
-            ids::DEBUG_OPACITY_0,
-            ids::DEBUG_OPACITY_1,
-            ids::DEBUG_REMOVE_ACRYLIC,
-            ids::DEBUG_LAST_ACTIVE_WINDOW,
-            999,
-        ] {
+        // Electron's old window items, and anything else, do nothing
+        for id in [100, 102, 999] {
             assert!(!h.app.tray_menu_command(id), "{id}");
         }
 
@@ -305,7 +295,7 @@ fn a_click_toggles_the_flyout_and_a_new_icon_gets_its_menu() {
         assert!(h.platform.shell.menus.borrow().is_empty());
 
         h.app.tray_clicked();
-        assert_eq!(*h.platform.events.tray_toggles.borrow(), [(true, false)]);
+        assert_eq!(h.platform.events.tray_toggles.get(), 1);
 
         h.platform.shell.has_tray.set(true);
         h.app.tray_created();
@@ -324,20 +314,21 @@ fn mouse_moves_over_the_tray_are_throttled_to_500_ms() {
     run(|| async {
         let h = with_tray(json!({})).await;
         h.app.tray_created();
-        let unsleeps = || h.platform.window_messages("panel-unsleep").len();
+        let last = || h.app.st().shell.last_mouse_move;
+        let created = last();
 
         // The throttle starts when the icon is created
         h.app.tray_mouse_move();
-        assert_eq!(unsleeps(), 0);
+        assert_eq!(last(), created);
         advance(500).await;
         h.app.tray_mouse_move();
-        assert_eq!(unsleeps(), 1);
+        assert_eq!(last(), created + 500.0);
         advance(499).await;
         h.app.tray_mouse_move();
-        assert_eq!(unsleeps(), 1);
+        assert_eq!(last(), created + 500.0);
         advance(1).await;
         h.app.tray_mouse_move();
-        assert_eq!(unsleeps(), 2);
+        assert_eq!(last(), created + 1000.0);
     });
 }
 
@@ -375,7 +366,6 @@ fn mouse_over_the_tray_watches_the_wheel_for_10_s() {
         h.app.tray_mouse_move();
         advance(11000).await;
         assert_eq!(paused(), [true, false, true]);
-        assert!(h.platform.window_messages("panel-unsleep").len() >= 3);
     });
 }
 

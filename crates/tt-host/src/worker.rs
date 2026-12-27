@@ -380,14 +380,10 @@ impl App {
             s.monitor_thread_start_deferred = false;
         }
         info!("Starting monitor thread");
-        let skip_test = !self
-            .settings()
-            .get("preferredDDCCIMethod")
-            .loose_eq(&Js::from("auto"));
+        // Electron also passed `--apppath` (for `Monitors.js` to find its
+        // modules) and `--skiptest` (for a DDC/CI mode test that's gone)
         let args = vec![
             format!("--isdev={}", self.opts.is_dev),
-            format!("--apppath={}", self.opts.app_path.display()),
-            format!("--skiptest={skip_test}"),
             format!("--datapath={}", self.opts.user_data_dir.display()),
         ];
         let platform = self.platform.clone();
@@ -447,21 +443,9 @@ impl App {
             let mut s = self.st();
             s.monitors_thread_ready = true;
             s.monitors_thread_starting = false;
-            if let Some(timer) = s.monitors_thread_failed_reset_timer.take() {
-                timer.clear();
-            }
         }
-        // Only clear the failure flag once the replacement has stayed up for
-        // a while, so a thread that cycles ready -> error doesn't show the
-        // failure dialog on every cycle.
-        let timer = self.set_timeout(30000.0, |app| {
-            let mut s = app.st();
-            s.monitors_thread_failed = false;
-            s.monitors_thread_failed_reset_timer = None;
-        });
         let (real, settings) = {
             let mut s = self.st();
-            s.monitors_thread_failed_reset_timer = Some(timer);
             s.is_refreshing = false;
             (s.monitors_thread_real.clone(), s.settings.clone())
         };
@@ -484,7 +468,7 @@ impl App {
     /// The worker's `error` and `exit` handlers: recover, then rebuild the
     /// monitor list unless a capabilities scan will.
     fn recover_then_rebuild_inventory(&self, thread: Rc<Thread>, error: String) {
-        let recovery = self.recover_monitor_thread(Some(thread), &error, true);
+        let recovery = self.recover_monitor_thread(Some(thread), &error);
         self.spawn(|app| async move {
             let recovered = recovery.wait().await;
             if recovered && app.st().active_capabilities_enrichment_promise.is_none() {
@@ -575,13 +559,10 @@ impl App {
         self.st().monitor_inventory_recovery_timer = Some(timer);
     }
 
-    /// `recoverMonitorThread(thread, error, { showDialog })`.
-    pub fn recover_monitor_thread(
-        &self,
-        thread: Option<Rc<Thread>>,
-        error: &str,
-        show_dialog: bool,
-    ) -> Promise<bool> {
+    /// `recoverMonitorThread(thread, error)`. Electron also showed a
+    /// "Monitors thread failed" dialog, at most once until a replacement
+    /// stayed up for 30 s; the error is logged instead.
+    pub fn recover_monitor_thread(&self, thread: Option<Rc<Thread>>, error: &str) -> Promise<bool> {
         // An explicit stop (wake recovery, validation retry, timeout recovery)
         // has its own replacement/refresh path and must not race this fallback.
         let Some(thread) = thread else {
@@ -597,30 +578,7 @@ impl App {
             }
         }
 
-        log::error!("{error}");
-        let show = {
-            let mut s = self.st();
-            let show = show_dialog && !s.monitors_thread_failed;
-            if show {
-                s.monitors_thread_failed = true;
-            }
-            if let Some(timer) = s.monitors_thread_failed_reset_timer.take() {
-                timer.clear();
-            }
-            show
-        };
-        if show {
-            let detail = if error.is_empty() {
-                "Unknown error"
-            } else {
-                error
-            };
-            self.platform.show_message_box(
-                "Monitors thread failed",
-                "The monitors thread failed with the following message:",
-                detail,
-            );
-        }
+        log::error!("Monitors thread failed: {error}");
 
         let app = self.rc();
         let promise = Promise::spawn(async move {

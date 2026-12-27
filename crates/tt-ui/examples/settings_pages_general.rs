@@ -132,7 +132,6 @@ fn settings(style: Style) -> Value {
         "windowsStyle": "system",
         "defaultOverlayType": "safe",
         "preferredDDCCIMethod": "accurate",
-        "lastDetectedDDCCIMethod": "accurate",
         "udpPortStart": 14715, "udpPortActive": 14715, "udpKey": "3f1c-example",
         "branch": "master",
         "logging": true, "useWin32Event": true, "checkVCPWaitMS": 20, "scrollFlyoutAmount": 2,

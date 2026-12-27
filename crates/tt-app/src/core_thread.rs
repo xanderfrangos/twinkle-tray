@@ -90,7 +90,7 @@ pub fn dispatch(app: &Rc<App>, shell: &Shell, ui: &crate::ui_link::UiLink, event
             if ui.panel.click_is_outside(x, y) =>
         {
             if ui.panel.state() == tt_host::events::PanelState::Overlay {
-                app.hotkey_overlay_hide(true);
+                app.hotkey_overlay_hide();
             } else {
                 ui.send(crate::ui_link::UiCommand::HidePanel);
             }
@@ -116,7 +116,7 @@ pub fn dispatch(app: &Rc<App>, shell: &Shell, ui: &crate::ui_link::UiLink, event
                 app.tray_scroll(f64::from(delta) / 120.0);
             }
         }
-        // Clicking outside the flyout or overlay hides it: phase 5c
+        // Other mouse events need nothing here
         CoreEvent::Mouse(_) => {}
     }
 }
@@ -150,9 +150,8 @@ fn dispatch_shell(app: &Rc<App>, event: ShellEvent) {
         ShellEvent::TrayClick => app.tray_clicked(),
         ShellEvent::TrayMouseMove => app.tray_mouse_move(),
         ShellEvent::TrayMenu(id) => {
-            // The rest are the DEBUG menu's window items: phase 5c
             if !app.tray_menu_command(id) {
-                log::info!("That menu item needs the flyout (phase 5c).");
+                log::info!("Unknown tray menu item {id}");
             }
         }
         ShellEvent::Hotkey(token) => app.hotkey_pressed(token),

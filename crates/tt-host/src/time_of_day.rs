@@ -92,25 +92,6 @@ impl App {
         suncalc::format_sun_time(time, utc_offset, offset)
     }
 
-    /// `getSunCalcTimes()`: every sun time today as local `"H:M"`.
-    ///
-    /// Nothing in `electron.js` calls it (the settings window computes its
-    /// own); kept for the outside interfaces.
-    pub fn get_sun_calc_times(&self) -> Js {
-        let settings = self.settings();
-        let times = suncalc::get_times(
-            self.wall_now(),
-            settings.get("adjustmentTimeLatitude").to_number(),
-            settings.get("adjustmentTimeLongitude").to_number(),
-        );
-        let out = Js::obj();
-        for (name, time) in times.iter() {
-            let utc_offset = time.map_or(0, |t| self.utc_offset_minutes(t));
-            out.put(name, suncalc::format_sun_time(time, utc_offset, 0));
-        }
-        out
-    }
-
     /// `settings.adjustmentTimes` as the schedule reads it, and each
     /// event's time in minutes, up to the first that throws. `None` where
     /// `for...of` over it throws.
@@ -145,18 +126,6 @@ impl App {
         let (events, times) = self.adjustment_event_times()?;
         let (now, _) = self.local_minutes_and_date();
         let picked = schedule::current_event(&times, now)?;
-        Some(Self::adjustment_event_copy(
-            &events[picked.index],
-            picked.minutes,
-        ))
-    }
-
-    /// `getNextAdjustmentEvent()`: the event after the current one, or the
-    /// day's first.
-    pub fn get_next_adjustment_event(&self) -> Option<Js> {
-        let (events, times) = self.adjustment_event_times()?;
-        let (now, _) = self.local_minutes_and_date();
-        let picked = schedule::next_event(&times, now)?;
         Some(Self::adjustment_event_copy(
             &events[picked.index],
             picked.minutes,
@@ -357,15 +326,10 @@ impl App {
         }
     }
 
-    /// `handleBackgroundUpdate(force)`: the minute tick: the wallpaper, the
-    /// time-of-day adjustment, and (unless forced) the update check.
+    /// `handleBackgroundUpdate(force)`: the minute tick: the time-of-day
+    /// adjustment, and (unless forced) the update check.
     pub fn handle_background_update(&self, force: bool) {
         info!("Event: handleBackgroundUpdate");
-
-        // Wallpaper updates
-        if let Some(p) = self.automation_platform() {
-            p.send_mica_wallpaper();
-        }
 
         // Time of Day Adjustments
         let has_times = self

@@ -2,8 +2,8 @@
 //! gamma ramp, the locale, logging, the monitor-off broadcast, the UDP
 //! server, and the shell on the UI thread (the tray, hotkeys, raw input),
 //! the mouse hook, the display-change listener, the foreground window,
-//! media status and the light sensor. The windows come with phases 5c and
-//! 5d.
+//! media status and the light sensor. The windows themselves are
+//! `crate::ui`'s.
 //!
 //! It lives on the core thread. Calls into the UI thread go through
 //! [`tt_shell::Shell`], which never makes the core wait longer than a
@@ -218,10 +218,6 @@ impl ShellPlatform for AppPlatform {
         })
     }
 
-    fn read_taskbar_registry(&self) -> Result<Vec<u8>, String> {
-        tt_shell::system::read_stuck_rects()
-    }
-
     fn accent_color(&self) -> Option<String> {
         tt_shell::system::accent_color()
     }
@@ -232,9 +228,6 @@ impl ShellPlatform for AppPlatform {
             .map(|(name, rgb)| (name.to_owned(), rgb))
             .collect()
     }
-
-    /// `nativeTheme.themeSource`: for the windows (phase 5c).
-    fn set_native_theme(&self, _theme: &str) {}
 
     /// `enableStartup` / `disableStartup`: the value runs this executable.
     fn set_run_at_login(&self, value_name: &str, enabled: bool) -> Result<(), String> {
@@ -416,10 +409,6 @@ impl AutomationPlatform for AppPlatform {
         self.ui.panel.has_window()
     }
 
-    fn panel_window_focused(&self) -> bool {
-        self.ui.panel.focused()
-    }
-
     fn hotkey_overlay_show(&self, monitor_count: usize, overlay_type: &str) -> bool {
         if !self.ui.panel.has_window() {
             return false;
@@ -445,10 +434,6 @@ impl AutomationPlatform for AppPlatform {
     fn settings_window_focused(&self) -> bool {
         self.ui.panel.settings_focused()
     }
-
-    /// Dropped: the composition material replaces the fake Mica's
-    /// wallpaper copy (plan section 7.3).
-    fn send_mica_wallpaper(&self) {}
 
     fn has_raw_input_window(&self) -> bool {
         true
@@ -522,29 +507,17 @@ impl EventsPlatform for AppPlatform {
         self.shell.recreate_tray();
     }
 
-    fn panel_visible(&self) -> bool {
-        self.ui.panel.state() == PanelState::Visible
-    }
-
     fn panel_state(&self) -> PanelState {
         self.ui.panel.state()
     }
 
-    /// `toggleTray`. The overlay half is `hotkey_overlay_show`. Opening the
-    /// flyout with `do_refresh` runs the core's refresh first, as the
-    /// JavaScript did before showing it.
-    fn toggle_tray(&self, do_refresh: bool, is_overlay: bool) {
-        if is_overlay {
-            return;
-        }
-        if do_refresh && self.ui.panel.state() != PanelState::Visible {
+    /// `toggleTray(true)`. Opening the flyout runs the core's refresh
+    /// first, as the JavaScript did before showing it.
+    fn toggle_tray(&self) {
+        if self.ui.panel.state() != PanelState::Visible {
             let _ = self.events.send(CoreEvent::TrayRefresh);
         }
         self.ui.send(UiCommand::Toggle);
-    }
-
-    fn restart_panel(&self, show: bool) {
-        self.ui.send(UiCommand::RestartPanel { show });
     }
 
     fn open_settings_window(&self) {

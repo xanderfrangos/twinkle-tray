@@ -13,5 +13,4 @@ pub mod features;
 pub mod locale;
 pub mod schedule;
 pub mod suncalc;
-pub mod taskbar;
 pub mod util;

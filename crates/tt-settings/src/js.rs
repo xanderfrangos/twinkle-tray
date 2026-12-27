@@ -3,7 +3,6 @@
 //! coerced them with `Number()`, `parseInt()` and truthiness. Porting those
 //! rules once keeps every reader of the file consistent with the old app.
 
-use serde::{Deserialize, Deserializer, Serializer};
 use serde_json::Value;
 
 /// `Number(value)`.
@@ -258,57 +257,6 @@ pub fn to_json_number(n: f64) -> Value {
         return Value::from(n as i64);
     }
     serde_json::Number::from_f64(n).map_or(Value::Null, Value::Number)
-}
-
-// Serde helpers for lenient fields. A settings file must always load, so these
-// never fail: a value of the wrong type becomes what the old app made of it.
-
-/// Reads a flag by JS truthiness.
-pub fn de_bool<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
-    Ok(truthy(&Value::deserialize(d)?))
-}
-
-/// Reads a number with `Number()`.
-pub fn de_num<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
-    Ok(number(&Value::deserialize(d)?))
-}
-
-/// Reads an optional number with `Number()`; null and absent stay `None`.
-pub fn de_opt_num<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
-    Ok(match Value::deserialize(d)? {
-        Value::Null => None,
-        v => Some(number(&v)),
-    })
-}
-
-/// Reads a string with `String()`; null becomes empty.
-pub fn de_string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-    Ok(match Value::deserialize(d)? {
-        Value::Null => String::new(),
-        v => to_js_string(&v),
-    })
-}
-
-/// Reads any type, falling back to its default when the shape is wrong.
-pub fn de_or_default<'de, D, T>(d: D) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    T: serde::de::DeserializeOwned + Default,
-{
-    Ok(T::deserialize(Value::deserialize(d)?).unwrap_or_default())
-}
-
-/// Writes a number the way `JSON.stringify` does.
-pub fn ser_num<S: Serializer>(n: &f64, s: S) -> Result<S::Ok, S::Error> {
-    serde::Serialize::serialize(&to_json_number(*n), s)
-}
-
-/// Writes an optional number the way `JSON.stringify` does.
-pub fn ser_opt_num<S: Serializer>(n: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
-    match n {
-        Some(n) => ser_num(n, s),
-        None => s.serialize_none(),
-    }
 }
 
 #[cfg(test)]

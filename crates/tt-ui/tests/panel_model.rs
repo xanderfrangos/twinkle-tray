@@ -82,7 +82,7 @@ impl Rig {
         model.host_event("settings-updated", &settings, t0);
         model.host_event("sliders-locked", &json!(false), t0);
         model.host_event("monitors-updated", &monitors, t0);
-        model.host_event("tray-clicked", &Value::Null, t0);
+        model.set_visible(true);
         Self { model, t0 }
     }
 
@@ -227,7 +227,7 @@ fn brightness_goes_in_a_trailing_batch() {
 #[test]
 fn brightness_waits_while_hidden() {
     let mut rig = Rig::new(real(), settings());
-    rig.event("panelBlur", Value::Null, 0);
+    rig.model.set_visible(false);
     let id = SliderId::Brightness(DELL.into());
     rig.model.set_slider(&id, 10.0, rig.at(400));
     // C22
@@ -791,9 +791,9 @@ fn theme_translations_and_mode_from_events() {
     );
     assert_eq!(rig.model.titlebar().title, "Helligkeit anpassen");
     assert_eq!(rig.model.titlebar().settings, "Settings");
-    rig.event("display-mode", json!("overlay"), 0);
+    rig.model.set_mode(DisplayMode::Overlay);
     assert_eq!(rig.model.mode(), DisplayMode::Overlay);
-    rig.event("display-mode", json!("normal"), 0);
+    rig.model.set_mode(DisplayMode::Normal);
     assert_eq!(rig.model.mode(), DisplayMode::Normal);
 }
 

@@ -4,7 +4,7 @@
 use serde_json::Value;
 use std::cell::Cell;
 use std::rc::Rc;
-use tt_settings::{Env, Settings, SettingsFile};
+use tt_settings::{Env, SettingsFile};
 
 fn fixture() -> Vec<Value> {
     let path = concat!(
@@ -55,11 +55,6 @@ fn loads_every_era_like_the_old_app() {
             "{name}: read error"
         );
         assert_eq!(
-            report.show_console,
-            case["showConsole"].as_bool().unwrap(),
-            "{name}: show console"
-        );
-        assert_eq!(
             report.reset_known_displays,
             case["resetKnownDisplays"].as_bool().unwrap(),
             "{name}: reset"
@@ -89,37 +84,6 @@ fn paths(value: &Value, prefix: &str, out: &mut Vec<String>) {
             }
         }
         _ => {}
-    }
-}
-
-#[test]
-fn a_load_and_save_through_the_typed_view_keeps_every_key() {
-    for case in fixture() {
-        let name = case["name"].as_str().unwrap();
-        let (mut file, _) = SettingsFile::from_text(case["text"].as_str(), &mut env_for(&case));
-        let before = file.to_json();
-        let typed = file.typed();
-        file.apply(&typed);
-        assert_eq!(
-            file.to_json(),
-            before,
-            "{name}: an unchanged typed view must not change the file"
-        );
-
-        // Change one value and check only that key changes
-        let mut changed: Settings = file.typed();
-        changed.hotkey_percent += 1.0;
-        file.apply(&changed);
-        let mut a = Vec::new();
-        let mut b = Vec::new();
-        paths(&serde_json::from_str(&before).unwrap(), "", &mut a);
-        paths(&serde_json::from_str(&file.to_json()).unwrap(), "", &mut b);
-        assert_eq!(a, b, "{name}: keys changed");
-        assert_eq!(
-            file.typed().hotkey_percent,
-            typed.hotkey_percent + 1.0,
-            "{name}"
-        );
     }
 }
 
@@ -186,10 +150,8 @@ fn the_local_settings_file_round_trips() {
     };
     let text = std::fs::read_to_string(path).unwrap();
     let case = &fixture()[0];
-    let (mut file, _) = SettingsFile::from_text(Some(&text), &mut env_for(case));
+    let (file, _) = SettingsFile::from_text(Some(&text), &mut env_for(case));
     let before = file.to_json();
-    file.apply(&file.typed());
-    assert_eq!(file.to_json(), before);
     let original: Value = serde_json::from_str(&text).unwrap();
     let saved: Value = serde_json::from_str(&before).unwrap();
     let mut a = Vec::new();

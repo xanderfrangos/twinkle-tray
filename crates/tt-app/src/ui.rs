@@ -89,18 +89,9 @@ pub struct UiSetup {
 }
 
 /// The panel's messages that are the window's business, not the core's
-/// (`channels.rs` leaves them to the shell). The Mica and height messages
-/// were Electron workarounds and are dropped.
-const WINDOW_CHANNELS: &[&str] = &[
-    "blur-panel",
-    "panel-hidden",
-    "open-settings",
-    "show-acrylic",
-    "panel-height",
-    "log",
-    "mica-wallpaper-same",
-    "mica-wallpaper-data",
-];
+/// (`channels.rs` leaves them to the shell). Electron's panel also sent Mica,
+/// acrylic and height messages; the GPUI panel doesn't.
+const WINDOW_CHANNELS: &[&str] = &["blur-panel", "open-settings"];
 
 /// The settings window's messages that are the shell's (see
 /// `tt_ui::settings`). The rest go to the core.
@@ -376,14 +367,6 @@ impl UiState {
                 }
             }
             UiCommand::HideOverlay | UiCommand::HidePanel => self.begin_hide(cx),
-            UiCommand::RestartPanel { show } => {
-                // Port: GPUI's window is kept; the panel starts over from
-                // hidden, which is what the restart was for
-                self.begin_hide(cx);
-                if show {
-                    self.open(false, false, cx);
-                }
-            }
             UiCommand::OpenSettings {
                 settings,
                 theme,
@@ -404,7 +387,6 @@ impl UiState {
                 self.hidden(cx);
             }
             UiEvent::Activation(active) => {
-                self.mirror.set_focused(active);
                 // Losing focus dismisses the panel; the overlay never has it
                 if !active && self.mirror.state() == PanelState::Visible {
                     self.begin_hide(cx);
@@ -582,17 +564,12 @@ impl UiState {
         }
     }
 
-    fn window_message(&self, channel: &str, data: &Value, cx: &mut AsyncApp) {
+    fn window_message(&self, channel: &str, _data: &Value, cx: &mut AsyncApp) {
         match channel {
             "blur-panel" => self.begin_hide(cx),
             "open-settings" => {
                 let _ = self.core.send(CoreEvent::OpenSettings);
             }
-            "log" => log::info!(
-                "{}",
-                data.as_str()
-                    .map_or_else(|| data.to_string(), str::to_owned)
-            ),
             _ => {}
         }
     }

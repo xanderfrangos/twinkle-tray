@@ -1,6 +1,7 @@
 //! The card's material (plan section 7.3, "Material"): the Acrylic recipe
-//! fitted to Quick Settings in experiment 4 (`experiments/flyout-exp4`),
-//! Mica from the blurred wallpaper, or a solid colour.
+//! fitted to Quick Settings in experiment 4 (`experiments/flyout-exp4`), or
+//! a solid colour. (Electron's Windows 11 flyout imitated Mica with a copy
+//! of the wallpaper; Quick Settings uses Acrylic.)
 //!
 //! Each material is two layers: a base, then a colour layer on top shown at
 //! the layer's opacity. Keep the fitted values here, in one place: a
@@ -31,8 +32,6 @@ pub enum Material {
     /// as Quick Settings does. The default.
     #[default]
     Acrylic,
-    /// The blurred desktop wallpaper.
-    Mica,
     /// One opaque colour: for when transparency effects, energy saver or
     /// high contrast say so, and on Windows 10.
     Solid,
@@ -59,10 +58,6 @@ const fn grey(a: u8, v: u8) -> Color {
 /// opacity, and the grain's strength.
 const ACRYLIC_DARK: (Color, f32, f32) = (grey(222, 0x2A), 0.60, 0.040);
 const ACRYLIC_LIGHT: (Color, f32, f32) = (grey(225, 0xF1), 0.45, 0.111);
-/// Mica: the colour and tint opacity of the system's Mica (`MicaController`
-/// defaults), over the blurred wallpaper. No grain.
-const MICA_DARK: (Color, f32) = (grey(255, 0x20), 0.80);
-const MICA_LIGHT: (Color, f32) = (grey(255, 0xF3), 0.50);
 /// Solid: the flyout fallback colours.
 const SOLID_DARK: Color = grey(255, 0x2C);
 const SOLID_LIGHT: Color = grey(255, 0xF9);
@@ -357,24 +352,9 @@ fn acrylic(compositor: &Compositor, dark: bool) -> Result<Layers> {
     })
 }
 
-fn mica(compositor: &Compositor, dark: bool) -> Result<Layers> {
-    let (tint, opacity) = if dark { MICA_DARK } else { MICA_LIGHT };
-    let wallpaper = compositor.TryCreateBlurredWallpaperBackdropBrush()?;
-    let backdrop: IGraphicsEffectSource =
-        CompositionEffectSourceParameter::Create(&HSTRING::from("backdrop"))?.cast()?;
-    let base = compositor
-        .CreateEffectFactory(&colour_blend(&backdrop, tint)?)?
-        .CreateBrush()?;
-    base.SetSourceParameter(&HSTRING::from("backdrop"), &wallpaper)?;
-    Ok(Layers {
-        base: base.cast()?,
-        top: Some((colour(compositor, tint)?, opacity)),
-    })
-}
-
-/// The layers for a material. Acrylic and Mica need Windows 11 (the host
-/// backdrop of a Win32 window and the blurred wallpaper are not there on
-/// Windows 10); without it, or when building them fails, the card is solid.
+/// The layers for a material. Acrylic needs Windows 11 (the host backdrop
+/// of a Win32 window isn't there on Windows 10); without it, or when
+/// building it fails, the card is solid.
 pub(crate) fn layers(
     compositor: &Compositor,
     material: Material,
@@ -383,7 +363,6 @@ pub(crate) fn layers(
 ) -> Result<Layers> {
     let built = match material {
         Material::Acrylic if windows11 => acrylic(compositor, dark),
-        Material::Mica if windows11 => mica(compositor, dark),
         _ => return solid(compositor, dark),
     };
     built.or_else(|e| {

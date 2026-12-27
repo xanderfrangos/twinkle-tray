@@ -183,7 +183,7 @@ fn started(state: State, extra_settings: Value) -> (Worker<Fake, VirtualClock>, 
     let mut worker = Worker::new(
         Fake(shared.clone()),
         VirtualClock::default(),
-        &Options::from_args(&["--isdev=false", "--skiptest=true"]),
+        &Options::from_args(&["--isdev=false"]),
         Box::new(move |m| sent.borrow_mut().sent.push(m)),
         Box::new(move |line| logs.borrow_mut().logs.push(line.to_owned())),
     );

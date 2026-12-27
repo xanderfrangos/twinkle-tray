@@ -10,7 +10,6 @@
 
 use crate::app::App;
 use crate::rt::Timeout;
-use crate::theme::DetectedTaskbar;
 use futures::future::LocalBoxFuture;
 use log::info;
 use serde_json::{Value, json};
@@ -116,12 +115,6 @@ pub trait ShellPlatform {
         Err("The registry isn't available".into())
     }
 
-    /// The `Settings` bytes under
-    /// `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3`.
-    fn read_taskbar_registry(&self) -> Result<Vec<u8>, String> {
-        Err("The registry isn't available".into())
-    }
-
     /// `systemPreferences.getAccentColor()`: eight hex digits, `rrggbbaa`.
     /// `None` where it can't be read.
     fn accent_color(&self) -> Option<String> {
@@ -135,10 +128,6 @@ pub trait ShellPlatform {
     fn accent_palette(&self) -> Vec<(String, [u8; 3])> {
         Vec::new()
     }
-
-    /// `nativeTheme.themeSource = theme` (`"light"` or `"dark"`): the theme
-    /// the windows draw in.
-    fn set_native_theme(&self, _theme: &str) {}
 
     // --- Start with Windows (electron.js 2302-2342) ---
 
@@ -245,10 +234,6 @@ pub struct ShellState {
     pub will_pause_mouse_events_timeout: Option<Timeout>,
     /// `lastTheme`: `false`, then the last `theme-settings` object.
     pub last_theme: Js,
-    /// `nativeTheme.themeSource`.
-    pub native_theme_source: String,
-    /// `detectedTaskbarPos`, `detectedTaskbarHeight`, `detectedTaskbarHide`.
-    pub taskbar: DetectedTaskbar,
     /// `handleAccentChangeTimeout`.
     pub handle_accent_change_timeout: Option<Timeout>,
     /// `latestVersion`: `false`, or the newest release found.
@@ -271,8 +256,6 @@ impl Default for ShellState {
             mouse_events_paused: true,
             will_pause_mouse_events_timeout: None,
             last_theme: Js::Bool(false),
-            native_theme_source: "system".into(),
-            taskbar: DetectedTaskbar::default(),
             handle_accent_change_timeout: None,
             latest_version: Js::Bool(false),
             last_check: None,

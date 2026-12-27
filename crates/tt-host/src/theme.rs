@@ -10,23 +10,7 @@
 use crate::app::App;
 use crate::shell::ThemeRegistry;
 use log::info;
-use tt_core::taskbar::Edge;
 use tt_jsval::{Js, obj};
-
-/// `detectedTaskbarPos`, `detectedTaskbarHeight` and `detectedTaskbarHide`:
-/// what the `StuckRects3` registry value last said, for placing the flyout
-/// when the taskbar auto-hides.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct DetectedTaskbar {
-    /// `detectedTaskbarPos`: `None` until a value names an edge (it starts
-    /// `false`); a later value outside 0-3 leaves it as it was.
-    pub position: Option<Edge>,
-    /// `detectedTaskbarHeight`: `None` until read; NaN when the value was
-    /// too short.
-    pub height: Option<f64>,
-    /// `detectedTaskbarHide`.
-    pub auto_hide: bool,
-}
 
 impl ThemeRegistry {
     /// A value as `reg.getValue` gave it: the number, or null when missing.
@@ -43,36 +27,10 @@ impl App {
         self.st().shell.last_theme.clone()
     }
 
-    /// `nativeTheme.themeSource`: `"system"` until settings are processed,
-    /// then `"light"` or `"dark"`.
-    pub fn native_theme_source(&self) -> String {
-        self.st().shell.native_theme_source.clone()
-    }
-
-    /// What the taskbar registry value last said.
-    pub fn detected_taskbar(&self) -> DetectedTaskbar {
-        self.st().shell.taskbar
-    }
-
-    /// `determineTheme(themeName)`: the user's choice, or Windows' app theme
-    /// from `lastTheme.SystemUsesLightTheme`.
-    pub fn determine_theme(&self, theme_name: &Js) -> &'static str {
-        let light = self.last_theme().get("SystemUsesLightTheme").truthy();
-        tt_core::util::determine_theme(&theme_name.to_js_string(), light)
-    }
-
-    /// `nativeTheme.themeSource = determineTheme(settings.theme)`.
-    pub fn apply_native_theme(&self) {
-        let source = self.determine_theme(&self.settings().get("theme"));
-        self.st().shell.native_theme_source = source.to_owned();
-        if let Some(platform) = self.shell_platform() {
-            platform.set_native_theme(source);
-        }
-    }
-
     /// `getThemeRegistry()`: send the last theme, read Windows'
-    /// personalization values, send and keep them, update the tray icon, and
-    /// read where the taskbar is.
+    /// personalization values, send and keep them, and update the tray icon.
+    /// Electron also read the taskbar's saved position here; the flyout
+    /// finds the taskbar itself.
     pub fn get_theme_registry(&self) {
         info!("Function: getThemeRegistry");
 
@@ -113,25 +71,6 @@ impl App {
         self.send_to_all_windows("theme-settings", &theme_settings);
         self.st().shell.last_theme = theme_settings;
         self.update_tray_icon();
-
-        // Taskbar position, for use only if auto-hide is on
-        let bytes = match self.shell_platform() {
-            Some(platform) => platform.read_taskbar_registry(),
-            None => Err("No registry".to_owned()),
-        };
-        match bytes {
-            Ok(bytes) => {
-                let rects = tt_core::taskbar::parse_stuck_rects(&bytes);
-                let mut s = self.st();
-                let taskbar = &mut s.shell.taskbar;
-                taskbar.height = Some(rects.height);
-                taskbar.auto_hide = rects.auto_hide;
-                if rects.edge.is_some() {
-                    taskbar.position = rects.edge;
-                }
-            }
-            Err(e) => info!("Couldn't access taskbar registry {e}"),
-        }
     }
 
     /// `getTrayIconPath()` as its parts: the light icons when Windows' system
@@ -168,8 +107,7 @@ impl App {
     }
 
     /// `handleAccentChange()`: 2 s after the last call, send the accent
-    /// colours, read the theme again, refresh the Mica wallpaper 100 ms
-    /// later, and update the tray icon.
+    /// colours, read the theme again and update the tray icon.
     pub fn handle_accent_change(&self) {
         if let Some(timer) = self.st().shell.handle_accent_change_timeout.take() {
             timer.clear();
@@ -178,11 +116,6 @@ impl App {
             info!("Event: handleAccentChange");
             app.send_to_all_windows("update-colors", &app.get_accent_colors());
             app.get_theme_registry();
-            app.set_timeout(100.0, |app| {
-                if let Some(platform) = app.automation_platform() {
-                    platform.send_mica_wallpaper();
-                }
-            });
             app.update_tray_icon();
             app.st().shell.handle_accent_change_timeout = None;
         });

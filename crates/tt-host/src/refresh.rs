@@ -795,11 +795,7 @@ impl App {
                             // worker's ready signal, even when that refresh has
                             // already superseded this generation.
                             let recovered = app
-                                .recover_monitor_thread(
-                                    Some(worker.clone()),
-                                    &error.to_string(),
-                                    true,
-                                )
+                                .recover_monitor_thread(Some(worker.clone()), &error.to_string())
                                 .wait()
                                 .await;
                             if generation == app.st().monitor_refresh_generation {

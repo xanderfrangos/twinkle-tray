@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 use tt_core::features::{scale_feature, scale_volume, unscale_feature, unscale_volume};
 
 use crate::i18n::Translations;
-use crate::json::{js_round, number, parse_int, path, str_field, to_number, truthy};
+use crate::json::{display_order, js_round, number, parse_int, path, str_field, to_number, truthy};
 use crate::theme::{Fonts, Theme};
 
 /// A slider stays the user's for this long after their last input: new
@@ -471,15 +471,8 @@ impl PanelModel {
             // where the host never downloads, so listening always is the same
             "updateProgress" => self.update_progress = to_number(data),
             "sliders-locked" => self.sliders_locked = truthy(Some(data)),
-            "display-mode" => {
-                self.mode = if data.as_str() == Some("overlay") {
-                    DisplayMode::Overlay
-                } else {
-                    DisplayMode::Normal
-                }
-            }
-            "tray-clicked" => self.visible = true,
-            "panelBlur" => self.visible = false,
+            // `display-mode`, `tray-clicked` and `panelBlur` are
+            // `set_mode` and `set_visible`, called by the window's owner
             _ => {}
         }
     }
@@ -687,15 +680,7 @@ impl PanelModel {
     /// `usesGammaSlider`: the main slider drives the display's gamma ramp.
     pub fn uses_gamma_slider(&self, monitor: &Value) -> bool {
         let key = str_field(monitor, "key").unwrap_or_default();
-        if !truthy(self.per_display("gammaAsMainSliderDisplays", key)) {
-            return false;
-        }
-        if str_field(monitor, "hdr") == Some("active") {
-            return false;
-        }
-        monitor
-            .get("gammaBrightness")
-            .is_some_and(|g| to_number(g) >= 0.0)
+        crate::json::uses_gamma_slider(monitor, self.per_display("gammaAsMainSliderDisplays", key))
     }
 
     /// `isAdjustableDisplay`.
@@ -740,16 +725,12 @@ impl PanelModel {
 
     /// C6: by `order`, missing last, ties in the order received.
     fn sorted(&self) -> Vec<(&String, &Value)> {
-        let order = |m: &Value| {
-            let o = m.get("order").map_or(999.0, to_number);
-            if o.is_nan() { 999.0 } else { o }
-        };
         let mut sorted: Vec<_> = self
             .monitors
             .iter()
             .filter(|(_, m)| m.is_object())
             .collect();
-        sorted.sort_by(|a, b| order(a.1).total_cmp(&order(b.1)));
+        sorted.sort_by(|a, b| display_order(a.1).total_cmp(&display_order(b.1)));
         sorted
     }
 

@@ -8,8 +8,10 @@ use crate::rt;
 use log::info;
 use tt_jsval::{Js, arr, obj};
 
-/// `ignoreAppList`: apps left out of the window history.
-pub const IGNORE_APP_LIST: [&str; 3] = ["twinkletray.exe", "explorer.exe", "electron.exe"];
+/// `ignoreAppList`: apps left out of the window history. Electron's list
+/// named `twinkletray.exe` and its dev binary `electron.exe`; the Rust app
+/// ships as `Twinkle Tray.exe` and runs as `twinkle-tray.exe` in development.
+pub const IGNORE_APP_LIST: [&str; 3] = ["Twinkle Tray.exe", "twinkle-tray.exe", "explorer.exe"];
 
 /// The profiles' part of `electron.js`'s module-level variables.
 pub struct ProfileState {

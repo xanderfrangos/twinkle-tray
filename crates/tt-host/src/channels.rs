@@ -5,9 +5,9 @@
 //! declines itself.
 //!
 //! Port: left to the shell, being window work: `open-settings-file`,
-//! `open-settings`, `log`, `open-url`, `panel-height`, `panel-hidden`,
-//! `blur-panel`, `show-acrylic`, `close-intro`, the window buttons and the
-//! Mica wallpaper messages. The update messages are in
+//! `open-settings`, `open-url`, `blur-panel`, `close-intro` and the window
+//! buttons. Electron's panel height, acrylic and Mica wallpaper messages
+//! have no Rust counterpart. The update messages are in
 //! [`crate::updates`], `save-report` in [`crate::shell`].
 //! `get-window-history` and `set-native-hotkey-recording` come from the
 //! settings window and are answered from automation's state.
@@ -206,7 +206,7 @@ impl App {
 
         // If overlay is visible, keep it open
         if self.hotkey_overlay_active() {
-            self.hotkey_overlay_start(3000.0, true);
+            self.hotkey_overlay_start(3000.0);
         }
     }
 

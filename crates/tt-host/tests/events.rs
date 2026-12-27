@@ -389,8 +389,9 @@ fn resume_restarts_the_worker_and_waits_wake_restore_seconds() {
         assert_eq!(refresh.message["fullRefresh"], true);
         assert!(!h.app.st().events.resume_recovery_in_progress);
         assert!(h.app.st().events.resume_recovery_handled);
-        assert!(
-            h.platform.rec.dialogs.borrow().is_empty(),
+        assert_eq!(
+            h.platform.rec.spawns.borrow().len(),
+            2,
             "a deliberate restart isn't a crash"
         );
 
@@ -502,45 +503,19 @@ fn hardware_events_are_dropped_during_resume_recovery() {
 }
 
 #[test]
-fn restart_on_wake_relaunches_instead_of_recovering() {
+fn reload_tray_applies_after_hardware_changes_and_resume() {
     run(|| async {
-        let h = harness(Script::default(), json!({ "restartOnWake": true }));
-        h.platform.events.can_relaunch.set(true);
-        started(&h).await;
-        h.app.handle_system_event(SystemEvent::Resume);
-        advance(10000).await;
-        assert_eq!(h.platform.events.relaunches.get(), 1);
-        assert_eq!(h.platform.rec.spawns.borrow().len(), 1);
-    });
-}
-
-#[test]
-fn reload_flyout_applies_after_hardware_changes_and_resume() {
-    run(|| async {
-        let h = harness(
-            Script::default(),
-            json!({ "reloadFlyout": true, "recreateTray": true }),
-        );
+        let h = harness(Script::default(), json!({ "reloadTray": true }));
         started(&h).await;
         advance(5000).await;
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         advance(6000).await;
-        assert_eq!(*h.platform.events.restarted_panels.borrow(), [false]);
         assert_eq!(h.platform.events.recreated_trays.get(), 1);
 
-        // Fix: resume read `recreateFlyout`, which the settings window
-        // never sets
         h.app.handle_system_event(SystemEvent::Resume);
         advance(10000).await;
-        assert_eq!(*h.platform.events.restarted_panels.borrow(), [false, false]);
         assert_eq!(h.platform.events.recreated_trays.get(), 2);
-
-        // Not while the flyout is open
-        h.platform.events.panel_visible.set(true);
-        h.app.handle_system_event(SystemEvent::Resume);
-        advance(10000).await;
-        assert_eq!(h.platform.events.restarted_panels.borrow().len(), 2);
     });
 }
 

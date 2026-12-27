@@ -50,14 +50,6 @@ impl Emitter {
         self.entries.borrow_mut().retain(|e| e.id != id);
     }
 
-    pub fn listener_count(&self, event: &str) -> usize {
-        self.entries
-            .borrow()
-            .iter()
-            .filter(|e| e.event == event)
-            .count()
-    }
-
     /// `emitter.emit(event, arg)`. Returns whether anything listened.
     pub fn emit(&self, event: &str, arg: &Js) -> bool {
         let snapshot: Vec<Listener> = {

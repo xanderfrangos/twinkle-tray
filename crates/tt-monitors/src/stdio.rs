@@ -1,7 +1,7 @@
 //! The monitor worker as its own process (plan phase 3, step 3, and 4.1).
 //!
 //! ```text
-//! <exe> --monitor-worker --isdev=… --apppath=… --skiptest=… --datapath=…
+//! <exe> --monitor-worker --isdev=… --datapath=…
 //! ```
 //!
 //! Reads one JSON message per line on standard input, writes one per line
@@ -20,9 +20,7 @@ use std::process::ExitCode;
 /// must include `--monitor-worker`.
 pub fn run(args: &[String]) -> ExitCode {
     if !args.iter().any(|a| a == "--monitor-worker") {
-        eprintln!(
-            "usage: tt-monitor-worker --monitor-worker --isdev=<bool> --apppath=<path> --skiptest=<bool> --datapath=<dir>"
-        );
+        eprintln!("usage: tt-monitor-worker --monitor-worker --isdev=<bool> --datapath=<dir>");
         return ExitCode::from(2);
     }
     let options = crate::Options::from_args(args);

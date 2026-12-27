@@ -114,7 +114,6 @@ pub struct Sent {
 pub struct Recorder {
     pub to_worker: RefCell<Vec<Sent>>,
     pub to_windows: RefCell<Vec<(u64, String, Value)>>,
-    pub dialogs: RefCell<Vec<(u64, String)>>,
     pub spawns: RefCell<Vec<u64>>,
     pub kills: RefCell<Vec<(u64, usize)>>,
     pub gamma_restores: RefCell<Vec<String>>,
@@ -142,7 +141,7 @@ pub struct FakePlatform {
     pub events: FakeEvents,
     /// The automation platform (idle, sensors, hotkeys, the overlay).
     pub automation: FakeAutomation,
-    /// The shell platform (tray, theme, start-up, network, dialogs).
+    /// The shell platform (tray, theme, start-up, network, save dialogs).
     pub shell: FakeShell,
 }
 
@@ -521,13 +520,6 @@ impl Platform for Handle {
         ));
     }
 
-    fn show_message_box(&self, _title: &str, _message: &str, detail: &str) {
-        self.rec
-            .dialogs
-            .borrow_mut()
-            .push((self.now(), detail.to_owned()));
-    }
-
     fn set_gamma_ramp(&self, path: &str, _level: f64) -> bool {
         self.rec.gamma_restores.borrow_mut().push(path.to_owned());
         self.rec.log.borrow_mut().push(format!("gamma:{path}"));
@@ -580,7 +572,6 @@ pub fn harness_with(
     let mut opts = Options {
         config_dir: dir.clone(),
         user_data_dir: dir.clone(),
-        app_path: dir.clone(),
         is_dev: false,
         app_version: "1.18.0".into(),
         app_build: None,

@@ -87,6 +87,23 @@ pub fn path<'a>(value: &'a Value, keys: &[&str]) -> Option<&'a Value> {
     keys.iter().try_fold(value, |v, k| v.get(*k))
 }
 
+/// `usesGammaSlider`: the main slider drives the display's gamma ramp.
+/// `gamma_main` is the display's `gammaAsMainSliderDisplays` entry.
+pub fn uses_gamma_slider(monitor: &Value, gamma_main: Option<&Value>) -> bool {
+    truthy(gamma_main)
+        && str_field(monitor, "hdr") != Some("active")
+        && monitor
+            .get("gammaBrightness")
+            .is_some_and(|g| to_number(g) >= 0.0)
+}
+
+/// A display's `order` for sorting (`monitorSort`): missing or not a number
+/// sorts last.
+pub fn display_order(monitor: &Value) -> f64 {
+    let o = monitor.get("order").map_or(999.0, to_number);
+    if o.is_nan() { 999.0 } else { o }
+}
+
 /// JavaScript's `Math.round`: halves round up.
 pub fn js_round(value: f64) -> f64 {
     (value + 0.5).floor()

@@ -126,9 +126,5 @@ fn sleep_wake_hot_plug_and_lock_cycles_leave_nothing_stuck() {
 
         let workers = h.platform.workers.borrow().len();
         assert!(workers > 60, "every resume restarts the worker ({workers})");
-        assert!(
-            h.platform.rec.dialogs.borrow().len() <= 6,
-            "the crash message isn't repeated for wake restarts"
-        );
     });
 }

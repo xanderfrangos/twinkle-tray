@@ -221,31 +221,12 @@ for (const locale of ['en-US', 'en-GB', 'en', 'zh-CN', 'zh-TW', 'zh-HK', 'zh-MO'
     }
 write('language', 'src/electron.js getLocalization', languages)
 
-// ---- Taskbar ---------------------------------------------------------------
-
-const taskbar = []
-const stuck = (edge, height, flags) => { const b = Buffer.alloc(48); b[8] = flags; b[12] = edge; b[20] = height; return b }
-for (const bytes of [stuck(3, 48, 2), stuck(3, 48, 3), stuck(0, 62, 0), stuck(1, 40, 1), stuck(2, 255, 2), stuck(7, 48, 2), Buffer.alloc(4), Buffer.alloc(13)]) {
-    const ctx = load('src/electron.js', ['getThemeRegistry'], {
-        console: quiet, sendToAllWindows() {}, lastTheme: false, settings: {}, tray: null, parseInt,
-        reg: { HKCU: 0, Access: { ALL_ACCESS: 0 }, openKey: (k, p) => p, getValue: (key, _, name) => (name === 'Settings' ? bytes : 0) },
-        taskbarPos: null, detectedTaskbarHeight: null, detectedTaskbarHide: null, detectedTaskbarPos: 'unchanged',
-    })
-    ctx.getThemeRegistry()
-    taskbar.push({ bytes: [...bytes], edge: ctx.detectedTaskbarPos, height: ctx.detectedTaskbarHeight, autoHide: ctx.detectedTaskbarHide })
-}
-write('taskbar-registry', 'src/electron.js getThemeRegistry', taskbar)
-
 // ---- Small helpers ---------------------------------------------------------
 
 const helpers = []
-const h = load('src/electron.js', ['minMax', 'determineTheme', 'parseBrightnessVCP'], { lastTheme: false, theme: null, Number, parseInt })
+const h = load('src/electron.js', ['minMax', 'parseBrightnessVCP'], { lastTheme: false, theme: null, Number, parseInt })
 for (const v of ['13', '0x10', 16, '100', 'zz', 0, 1.5, true, null, 'ff', 'FF', '1g', ' 1A', '-5', '0x', 255, 256, '256']) {
     helpers.push({ fn: 'parseBrightnessVCP', input: v, result: h.parseBrightnessVCP(v) })
-}
-for (const name of ['dark', 'Light', 'DARK', 'default', 'system', '']) for (const light of [false, true]) {
-    h.lastTheme = light ? { SystemUsesLightTheme: 1 } : { SystemUsesLightTheme: 0 }
-    helpers.push({ fn: 'determineTheme', input: name, systemUsesLight: light, result: h.determineTheme(name) })
 }
 for (const [v, min, max] of [[5, 0, 100], [-1, 0, 100], [101, 0, 100], [NaN, 0, 100], [50, 60, 40], [20, 20, 100]]) {
     helpers.push({ fn: 'minMax', input: [v, min, max], result: h.minMax(v, min, max) })

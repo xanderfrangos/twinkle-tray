@@ -62,9 +62,6 @@ pub trait Platform {
     /// `sendToAllWindows(channel, data)`.
     fn send_to_all_windows(&self, _channel: &str, _data: &Js) {}
 
-    /// `dialog.showMessageBox` with a title, message and detail.
-    fn show_message_box(&self, _title: &str, _message: &str, _detail: &str) {}
-
     /// Whether the tray icon exists (`if (tray)`).
     fn has_tray(&self) -> bool {
         false
@@ -95,18 +92,6 @@ pub trait Platform {
 
     /// `logger.setLoggingEnabled(enabled)`.
     fn set_logging_enabled(&self, _enabled: bool) {}
-
-    /// The window half of `processSettings` (`electron.js` 1356). With the
-    /// flyout open (`mainWindow`): close it when `killWhenIdle` is set and
-    /// it isn't always on top, and restart it (`restartPanel()`) when
-    /// `order`, `windowsStyle` or `useAcrylic` changed. On a `windowsStyle`
-    /// or `useAcrylic` change, update the settings window's material
-    /// (`updateSettingsWindowMaterial`); when `useAcrylic` turned on, send
-    /// the Mica wallpaper again (`currentWallpaperTime = false;
-    /// sendMicaWallpaper()`). The core does the rest: theme, accent,
-    /// start-up entry, tray icon and menu, updates, analytics.
-    /// `new_settings` holds only the keys that changed.
-    fn settings_processed(&self, _new_settings: &Js, _settings: &Js) {}
 
     /// Services for automation (`crate::automation`).
     fn automation(&self) -> Option<&dyn crate::automation::AutomationPlatform> {

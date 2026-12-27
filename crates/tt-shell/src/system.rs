@@ -43,14 +43,13 @@ mod win {
     use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
     use windows::Win32::Graphics::Dwm::DwmGetColorizationColor;
     use windows::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ, RRF_RT_REG_BINARY,
-        RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW, RegGetValueW,
-        RegOpenKeyExW, RegSetKeyValueW,
+        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ, RRF_RT_REG_DWORD,
+        RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW, RegGetValueW, RegOpenKeyExW,
+        RegSetKeyValueW,
     };
     use windows::core::{BOOL, HSTRING, PCWSTR};
 
     const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    const STUCK_RECTS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3";
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const STARTUP_APPROVED_RUN: &str =
         r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
@@ -116,54 +115,6 @@ mod win {
             system_uses_light_theme: dword(&key, "SystemUsesLightTheme"),
             color_prevalence: dword(&key, "ColorPrevalence"),
         })
-    }
-
-    /// The taskbar's `Settings` value from
-    /// `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3`
-    /// (`electron.js:2559`), for `tt_core::taskbar::parse_stuck_rects`.
-    pub fn read_stuck_rects() -> Result<Vec<u8>, String> {
-        let key = open_read(STUCK_RECTS)?;
-        let name = HSTRING::from("Settings");
-        // The value can change size between the two calls; try a few times
-        for _ in 0..3 {
-            let mut size = 0u32;
-            // SAFETY: a size query with no buffer.
-            let status = unsafe {
-                RegGetValueW(
-                    key.0,
-                    PCWSTR::null(),
-                    &name,
-                    RRF_RT_REG_BINARY,
-                    None,
-                    None,
-                    Some(&mut size),
-                )
-            };
-            if status.is_err() {
-                return Err(format!(
-                    "couldn't read StuckRects3 Settings: {}",
-                    describe(status)
-                ));
-            }
-            let mut bytes = vec![0u8; size as usize];
-            // SAFETY: `bytes` holds `size` bytes.
-            let status = unsafe {
-                RegGetValueW(
-                    key.0,
-                    PCWSTR::null(),
-                    &name,
-                    RRF_RT_REG_BINARY,
-                    None,
-                    Some(bytes.as_mut_ptr().cast()),
-                    Some(&mut size),
-                )
-            };
-            if status.is_ok() {
-                bytes.truncate(size as usize);
-                return Ok(bytes);
-            }
-        }
-        Err("couldn't read StuckRects3 Settings: it kept changing size".into())
     }
 
     /// `systemPreferences.getAccentColor()` on Windows: the DWM colorization
@@ -335,12 +286,6 @@ mod tests {
         let palette = accent_palette();
         let names: Vec<_> = palette.iter().map(|(name, _)| *name).collect();
         assert_eq!(names, PALETTE_NAMES);
-
-        // Not every machine has a taskbar position saved; when it does it
-        // is the 40-odd bytes parse_stuck_rects reads
-        if let Ok(bytes) = read_stuck_rects() {
-            assert!(bytes.len() > 20, "{bytes:?}");
-        }
     }
 
     /// Uses a scratch key under HKCU\Software, deleted at the end; the real

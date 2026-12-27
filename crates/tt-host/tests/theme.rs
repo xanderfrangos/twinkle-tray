@@ -7,7 +7,6 @@ mod common;
 
 use common::*;
 use serde_json::{Value, json};
-use tt_core::taskbar::Edge;
 use tt_host::shell::ThemeRegistry;
 use tt_host::theme::accent_colors;
 use tt_jsval::Js;
@@ -157,55 +156,6 @@ fn color_prevalence_is_off_when_the_user_picked_a_theme() {
 }
 
 #[test]
-fn the_taskbar_position_is_kept_for_the_flyout() {
-    run(|| async {
-        let h = harness(Script::default(), json!({}));
-        started(&h).await;
-        assert_eq!(h.app.detected_taskbar().position, None);
-
-        let mut bytes = vec![0u8; 48];
-        bytes[8] = 3;
-        bytes[12] = 1;
-        bytes[20] = 48;
-        *h.platform.shell.taskbar.borrow_mut() = Some(bytes.clone());
-        h.app.get_theme_registry();
-        let taskbar = h.app.detected_taskbar();
-        assert_eq!(taskbar.position, Some(Edge::Top));
-        assert_eq!(taskbar.height, Some(48.0));
-        assert!(taskbar.auto_hide);
-
-        // An edge outside 0-3 leaves the last one
-        bytes[12] = 9;
-        bytes[8] = 2;
-        *h.platform.shell.taskbar.borrow_mut() = Some(bytes);
-        h.app.get_theme_registry();
-        let taskbar = h.app.detected_taskbar();
-        assert_eq!(taskbar.position, Some(Edge::Top));
-        assert!(!taskbar.auto_hide);
-    });
-}
-
-#[test]
-fn the_native_theme_follows_the_setting_or_windows() {
-    run(|| async {
-        let h = harness(Script::default(), json!({}));
-        *h.platform.shell.theme.borrow_mut() = Some(registry(1.0, 1.0, None));
-        started(&h).await;
-        let shell = &h.platform.shell;
-        assert_eq!(h.app.native_theme_source(), "system");
-
-        h.app.get_settings();
-        assert_eq!(*shell.native_themes.borrow(), ["light"]);
-        h.app
-            .write_settings(&Js::from_json(&json!({ "theme": "Dark" })), true, true);
-        assert_eq!(h.app.native_theme_source(), "dark");
-        h.app
-            .write_settings(&Js::from_json(&json!({ "theme": "" })), true, true);
-        assert_eq!(shell.native_themes.borrow().len(), 2, "no theme, no change");
-    });
-}
-
-#[test]
 fn accent_changes_wait_for_the_listeners_and_settle_for_2_s() {
     run(|| async {
         let h = harness(Script::default(), json!({}));
@@ -213,7 +163,6 @@ fn accent_changes_wait_for_the_listeners_and_settle_for_2_s() {
         h.platform.shell.has_tray.set(true);
         started(&h).await;
         let colors = || h.platform.window_messages("update-colors");
-        let a = &h.platform.automation;
 
         // Before addEventListeners has run, nothing listens
         h.app.theme_changed();
@@ -224,7 +173,6 @@ fn accent_changes_wait_for_the_listeners_and_settle_for_2_s() {
         assert!(h.app.st().events.listeners_attached);
         h.platform.clear();
         let icons = h.platform.shell.tray_icons.borrow().len();
-        let mica = a.mica_sends.get();
         h.app.theme_changed();
         advance(1500).await;
         h.app.theme_changed();
@@ -236,9 +184,6 @@ fn accent_changes_wait_for_the_listeners_and_settle_for_2_s() {
         assert_eq!(h.platform.window_messages("theme-settings").len(), 2);
         // The icon is set by the registry read and again after it
         assert_eq!(h.platform.shell.tray_icons.borrow().len(), icons + 2);
-        assert_eq!(a.mica_sends.get(), mica);
-        advance(100).await;
-        assert_eq!(a.mica_sends.get(), mica + 1, "the wallpaper 100 ms later");
 
         // disableThemeChanges turns the listeners off
         h.app.settings().put("disableThemeChanges", true);

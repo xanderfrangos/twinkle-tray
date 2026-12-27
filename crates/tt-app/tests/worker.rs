@@ -23,8 +23,6 @@ fn worker_starts_answers_and_is_killed() {
         let (sink, events) = recorder();
         let args = vec![
             "--isdev=true".to_owned(),
-            "--apppath=.".to_owned(),
-            "--skiptest=true".to_owned(),
             format!("--datapath={}", data.0.display()),
         ];
         let child = spawn_worker(exe(), &args, sink).unwrap();
@@ -57,11 +55,8 @@ fn worker_starts_answers_and_is_killed() {
             let ProcessEvent::Message(report) = &events[i] else {
                 unreachable!()
             };
-            // DDC/CI loads on the first refresh
-            assert_eq!(
-                report.get("report").get("ddcciBackend").as_str(),
-                Some("not loaded")
-            );
+            // Nothing has been found yet, but the report has its parts
+            assert!(!report.get("report").get("lastRefresh").is_undefined());
         }
 
         let refresh = obj([

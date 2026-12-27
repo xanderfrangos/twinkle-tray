@@ -33,12 +33,9 @@ pub struct FakeAutomation {
     /// `(monitor_count, overlay_type)` of each overlay show.
     pub overlay_shows: RefCell<Vec<(usize, String)>>,
     pub overlay_hides: Cell<usize>,
-    pub panel_focused: Cell<bool>,
     pub mouse_paused: RefCell<Vec<bool>>,
     /// The Store build (`isAppX`).
     pub appx: Cell<bool>,
-    /// `sendMicaWallpaper` calls.
-    pub mica_sends: Cell<usize>,
     pub geo: RefCell<Option<GeoResponse>>,
     /// The Windows sensors and their next lux readings (the last repeats).
     pub ambient_sensors: RefCell<Js>,
@@ -114,17 +111,11 @@ impl AutomationPlatform for FakeAutomation {
             .push((monitor_count, overlay_type.to_owned()));
         true
     }
-    fn panel_window_focused(&self) -> bool {
-        self.panel_focused.get()
-    }
     fn hotkey_overlay_hide(&self) {
         self.overlay_hides.set(self.overlay_hides.get() + 1);
     }
     fn pause_mouse_events(&self, paused: bool) {
         self.mouse_paused.borrow_mut().push(paused);
-    }
-    fn send_mica_wallpaper(&self) {
-        self.mica_sends.set(self.mica_sends.get() + 1);
     }
     fn is_appx(&self) -> bool {
         self.appx.get()

@@ -32,8 +32,6 @@ pub struct Options {
     /// `app.getPath("userData")`: `ddc-unstable.json`, and the worker's
     /// `--datapath`.
     pub user_data_dir: PathBuf,
-    /// `app.getAppPath()`: the worker's `--apppath`.
-    pub app_path: PathBuf,
     /// `--dev`: `-dev` settings, known displays and logs.
     pub is_dev: bool,
     /// `appVersion`, such as `1.18.0-beta2`.
@@ -144,8 +142,6 @@ pub struct State {
     pub monitors_thread_ready: bool,
     pub monitors_thread_starting: bool,
     pub monitor_thread_start_deferred: bool,
-    pub monitors_thread_failed: bool,
-    pub monitors_thread_failed_reset_timer: Option<Timeout>,
     pub monitor_thread_recovery_promise: Option<Promise<bool>>,
     pub monitor_inventory_recovery_timer: Option<Timeout>,
     pub is_app_quitting: bool,
@@ -224,8 +220,6 @@ impl State {
             monitors_thread_ready: false,
             monitors_thread_starting: false,
             monitor_thread_start_deferred: false,
-            monitors_thread_failed: false,
-            monitors_thread_failed_reset_timer: None,
             monitor_thread_recovery_promise: None,
             monitor_inventory_recovery_timer: None,
             is_app_quitting: false,

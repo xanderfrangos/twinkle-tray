@@ -74,9 +74,6 @@ Text that can wrap goes through `ui.paragraph(text)` or `description(text)`
 struct of your page: `ui.page_state::<MyState>()` gives a `&mut` to one
 kept for the window's life. `#[derive(Default)]` it.
 
-**Things to do on close**: `model.add_close_hook(fn)`; the hook runs before
-the waiting settings are sent.
-
 **Checklist rows.** Name the row id (`// SG3`) where it drives the code. Keep
 today's behaviour, bugs included, unless the row is on the fix list; then
 write `// Fix (checklist XX): …`.

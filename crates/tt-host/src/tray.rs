@@ -27,23 +27,12 @@ pub mod ids {
     pub const SETTINGS: u32 = 4;
     /// "Quit".
     pub const QUIT: u32 = 5;
-    // The DEBUG submenu, shown when `settings.isDev`
-    pub const DEBUG_RESTART_PANEL: u32 = 100;
+    // The DEBUG submenu, shown when `settings.isDev`. Electron's window
+    // items (restart, minimize and hide the panel, its opacity, acrylic and
+    // focus) had no meaning for the Rust flyout and are gone.
     pub const DEBUG_RECREATE_TRAY: u32 = 101;
-    /// `mainWindow?.minimize()`: the shell's.
-    pub const DEBUG_MINIMIZE_PANEL: u32 = 102;
-    /// `showPanel(false)`: the shell's.
-    pub const DEBUG_HIDE_PANEL: u32 = 103;
-    /// `mainWindow?.setOpacity(0)`: the shell's.
-    pub const DEBUG_OPACITY_0: u32 = 104;
-    /// `mainWindow?.setOpacity(1)`: the shell's.
-    pub const DEBUG_OPACITY_1: u32 = 105;
     pub const DEBUG_CURRENT_TIME_OF_DAY: u32 = 106;
-    /// `tryVibrancy(mainWindow, false)`: the shell's.
-    pub const DEBUG_REMOVE_ACRYLIC: u32 = 107;
     pub const DEBUG_PAUSE_MOUSE: u32 = 108;
-    /// `trySetForegroundWindow(forcedFocusID)`: the shell's.
-    pub const DEBUG_LAST_ACTIVE_WINDOW: u32 = 109;
     /// The first profile in the profiles submenu; the rest follow in order.
     pub const PROFILE_FIRST: u32 = 1000;
 }
@@ -138,16 +127,9 @@ impl App {
             items.push(TrayMenuItem::Submenu {
                 label: "DEBUG".into(),
                 items: vec![
-                    item(ids::DEBUG_RESTART_PANEL, "RESTART PANEL"),
                     item(ids::DEBUG_RECREATE_TRAY, "RECREATE TRAY"),
-                    item(ids::DEBUG_MINIMIZE_PANEL, "MINIMIZE PANEL"),
-                    item(ids::DEBUG_HIDE_PANEL, "HIDE PANEL"),
-                    item(ids::DEBUG_OPACITY_0, "OPACITY 0"),
-                    item(ids::DEBUG_OPACITY_1, "OPACITY 1"),
                     item(ids::DEBUG_CURRENT_TIME_OF_DAY, "DO CURRENT TOD"),
-                    item(ids::DEBUG_REMOVE_ACRYLIC, "REMOVE ACRYLIC"),
                     item(ids::DEBUG_PAUSE_MOUSE, "PAUSE MOUSE"),
-                    item(ids::DEBUG_LAST_ACTIVE_WINDOW, "LAST ACTIVE WIN"),
                 ],
             });
         }
@@ -210,11 +192,6 @@ impl App {
                 }
             }
             ids::QUIT => self.quit_app(),
-            ids::DEBUG_RESTART_PANEL => {
-                if let Some(platform) = self.events_platform() {
-                    platform.restart_panel(false);
-                }
-            }
             ids::DEBUG_RECREATE_TRAY => {
                 if let Some(platform) = self.events_platform() {
                     platform.recreate_tray();
@@ -240,12 +217,12 @@ impl App {
     /// The tray icon's `click`: `toggleTray(true)`.
     pub fn tray_clicked(&self) {
         if let Some(platform) = self.events_platform() {
-            platform.toggle_tray(true, false);
+            platform.toggle_tray();
         }
     }
 
-    /// The tray icon's `mouse-move`, at most every 500 ms: wake the panel
-    /// up, and with `scrollShortcut` watch the mouse for 10 s so the wheel
+    /// The tray icon's `mouse-move`, at most every 500 ms: an eager update,
+    /// and with `scrollShortcut` watch the mouse for 10 s so the wheel
     /// can adjust brightness. (The shell keeps the icon's rectangle for
     /// [`App::tray_scroll`].)
     pub fn tray_mouse_move(&self) {
@@ -255,7 +232,6 @@ impl App {
         }
         self.st().shell.last_mouse_move = now;
         self.try_eager_update(false);
-        self.send_to_all_windows("panel-unsleep", &Js::Undefined);
 
         if self.settings().get("scrollShortcut").truthy() {
             // Start tracking cursor to determine when it leaves the tray
@@ -294,7 +270,7 @@ impl App {
             .events_platform()
             .map_or(PanelState::Hidden, |p| p.panel_state());
         if panel_state != PanelState::Visible {
-            self.hotkey_overlay_start(3000.0, true);
+            self.hotkey_overlay_start(3000.0);
         }
 
         self.pause_monitor_updates(); // Pause monitor updates to prevent judder

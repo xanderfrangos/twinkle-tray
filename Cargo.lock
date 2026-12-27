@@ -5650,14 +5650,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tt-protocol"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "tt-settings"
 version = "0.1.0"
 dependencies = [

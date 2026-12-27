@@ -12,14 +12,9 @@ pub struct FakeEvents {
     pub udp_stops: Cell<usize>,
     /// Make UDP starts fail.
     pub udp_fails: Cell<bool>,
-    /// Whether `relaunch` succeeds; counts the calls.
-    pub can_relaunch: Cell<bool>,
-    pub relaunches: Cell<usize>,
     pub recreated_trays: Cell<usize>,
-    pub restarted_panels: RefCell<Vec<bool>>,
-    pub panel_visible: Cell<bool>,
     pub panel_state: Cell<PanelState>,
-    pub tray_toggles: RefCell<Vec<(bool, bool)>>,
+    pub tray_toggles: Cell<usize>,
     pub listeners_added: Cell<usize>,
     pub settings_windows: Cell<usize>,
     pub uuids: Cell<usize>,
@@ -47,26 +42,14 @@ impl EventsPlatform for FakeEvents {
         self.uuids.set(self.uuids.get() + 1);
         Some(format!("uuid-{}", self.uuids.get()))
     }
-    fn relaunch(&self) -> bool {
-        self.relaunches.set(self.relaunches.get() + 1);
-        self.can_relaunch.get()
-    }
     fn recreate_tray(&self) {
         self.recreated_trays.set(self.recreated_trays.get() + 1);
-    }
-    fn restart_panel(&self, show: bool) {
-        self.restarted_panels.borrow_mut().push(show);
-    }
-    fn panel_visible(&self) -> bool {
-        self.panel_visible.get()
     }
     fn panel_state(&self) -> PanelState {
         self.panel_state.get()
     }
-    fn toggle_tray(&self, do_refresh: bool, is_overlay: bool) {
-        self.tray_toggles
-            .borrow_mut()
-            .push((do_refresh, is_overlay));
+    fn toggle_tray(&self) {
+        self.tray_toggles.set(self.tray_toggles.get() + 1);
     }
 
     fn event_listeners_added(&self) {

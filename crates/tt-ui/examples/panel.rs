@@ -236,8 +236,6 @@ struct Stage {
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.panel.read(cx).theme();
-        let overlay = self.panel.read(cx).model().mode() == DisplayMode::Overlay;
-        let palette = theme.palette(overlay);
         let mut stage =
             div()
                 .size_full()
@@ -249,7 +247,7 @@ impl Render for Stage {
             } else {
                 rgba(0xf3f3f3ff)
             };
-            let mut m = div()
+            let m = div()
                 .absolute()
                 .left(card.bounds.left())
                 .top(card.bounds.top())
@@ -257,9 +255,6 @@ impl Render for Stage {
                 .h(card.bounds.size.height)
                 .rounded(px(card.corner_radius))
                 .bg(material);
-            if let Some(border) = palette.border {
-                m = m.border_1().border_color(border);
-            }
             stage = stage.child(m);
         }
         stage.child(div().absolute().size_full().child(self.panel.clone()))

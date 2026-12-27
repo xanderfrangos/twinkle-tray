@@ -118,7 +118,6 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
     let opts = tt_host::Options {
         config_dir: config.clone(),
         user_data_dir: user_data,
-        app_path: app_dir(),
         is_dev: dev,
         app_version: version.clone(),
         app_build: dev.then(|| "dev".to_owned()),
@@ -331,11 +330,9 @@ fn run_core(setup: CoreSetup, instance_lock: &InstanceLock) {
         // `showIntro()`, before the rest of start-up
         crate::core_thread::show_intro(&app, &ui_for_events);
         app.spawn(|app| async move { app.on_ready().await });
-        // Electron processed the settings when the flyout first asked for
-        // them (`request-settings`), moments after start-up. Until the
-        // flyout exists (phase 5c), ask here: it applies the start-up entry,
-        // the tray menu, UDP and the usage ping.
-        app.get_settings();
+        // The settings are processed (start-up entry, tray menu, UDP, usage
+        // ping) when the flyout asks for them with `request-settings`, as it
+        // is created at start-up, the same as in Electron.
 
         // Events until the app quits: the tray's Quit, Ctrl+C or the console
         // closing, or Windows ending the session

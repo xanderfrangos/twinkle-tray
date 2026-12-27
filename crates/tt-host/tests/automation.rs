@@ -882,12 +882,12 @@ fn without_a_panel_window_the_overlay_does_not_keep_rescheduling() {
         let h = harness(script_with(vec![keyed("UID1", 50.0)]), json!({}));
         started(&h).await;
         let a = &h.platform.automation;
-        assert!(!h.app.hotkey_overlay_start(3000.0, true));
+        assert!(!h.app.hotkey_overlay_start(3000.0));
         assert!(!h.app.hotkey_overlay_active());
 
         // A window that goes away while the overlay shows ends it
         a.has_panel_window.set(true);
-        assert!(h.app.hotkey_overlay_start(3000.0, true));
+        assert!(h.app.hotkey_overlay_start(3000.0));
         a.has_panel_window.set(false);
         advance(3100).await;
         assert!(!h.app.hotkey_overlay_active());

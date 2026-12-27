@@ -44,15 +44,7 @@ impl Accent {
     /// colour that is missing or unreadable keeps the default.
     pub fn from_colors(colors: &Value) -> Self {
         let default = Self::default();
-        let read = |name: &str, fallback: u32| {
-            let value = colors.get(name);
-            let text = match value {
-                Some(Value::String(s)) => Some(s.as_str()),
-                Some(Value::Object(o)) => o.get("hex").and_then(Value::as_str),
-                _ => None,
-            };
-            text.and_then(parse_hex).unwrap_or(fallback)
-        };
+        let read = |name: &str, fallback: u32| accent_entry(colors, name).unwrap_or(fallback);
         Self {
             system: read("accent", default.system),
             medium: read("medium", default.medium),
@@ -61,6 +53,17 @@ impl Accent {
             light2: read("accentLight2", default.light2),
         }
     }
+}
+
+/// One colour of an `update-colors` payload: a `{ r, g, b, hex }` palette
+/// entry or a `#RRGGBB` string. `None` when missing or unreadable.
+pub fn accent_entry(colors: &Value, name: &str) -> Option<u32> {
+    let text = match colors.get(name) {
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(Value::Object(o)) => o.get("hex").and_then(Value::as_str),
+        _ => None,
+    };
+    text.and_then(parse_hex)
 }
 
 /// `#RRGGBB` or `#RGB`, any case.
@@ -281,13 +284,6 @@ impl Theme {
             },
             thumb_ring: rgb(if dark { 0x414141 } else { 0xffffff }),
             thumb_edge: thumb_edge(dark),
-            border: match (self.windows11, overlay, dark) {
-                (true, _, true) => Some(rgba(0xc5c5c528)),
-                (true, _, false) => Some(rgba(0x41414144)),
-                (false, false, true) => Some(rgb(0x434343)),
-                (false, false, false) => Some(rgb(0xaaaaaa)),
-                (false, true, _) => None,
-            },
             bar: if dark {
                 rgba(0x0000002e)
             } else {
@@ -352,8 +348,6 @@ pub struct Palette {
     pub thumb_ring: Rgba,
     /// The ring's 1 px edge.
     pub thumb_edge: Rgba,
-    /// The card's edge, drawn by the view over the content.
-    pub border: Option<Rgba>,
     /// The Windows 11 bottom bar's shade.
     pub bar: Rgba,
     /// The line above the Windows 11 bottom bar.

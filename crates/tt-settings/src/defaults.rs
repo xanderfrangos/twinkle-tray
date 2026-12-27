@@ -162,15 +162,3 @@ pub fn defaults(env: &mut Env) -> Map<String, Value> {
     put("lightSensor", light_sensor());
     m
 }
-
-/// Keys the old app reads or writes but never declares in `defaultSettings`.
-/// They stay out of the file until something sets them.
-pub const UNDECLARED_KEYS: [&str; 7] = [
-    "linkedLevelsActive",
-    "reloadFlyout",
-    "disablePowerNotifications",
-    "disableThemeChanges",
-    "useTaskbarRegistry",
-    "idleTransitionSpeed",
-    "udpPort",
-];

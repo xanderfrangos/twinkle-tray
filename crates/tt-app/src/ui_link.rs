@@ -34,8 +34,6 @@ pub enum UiCommand {
     /// `showPanel(false)` after a click outside the panel (the mouse hook's
     /// `mousedown`).
     HidePanel,
-    /// `restartPanel(show)`.
-    RestartPanel { show: bool },
     /// `createSettings()`, with what the window opens with (`jsVars`).
     OpenSettings {
         settings: serde_json::Value,
@@ -58,7 +56,6 @@ pub enum UiCommand {
 #[derive(Debug, Default)]
 pub struct PanelMirror {
     state: AtomicU8,
-    focused: AtomicBool,
     window: AtomicBool,
     settings_focused: AtomicBool,
     /// The flyout window's rectangle on screen, in physical pixels: left,
@@ -82,15 +79,6 @@ impl PanelMirror {
             PanelState::Overlay => 2,
         };
         self.state.store(value, Ordering::SeqCst);
-    }
-
-    /// `mainWindow.isFocused()`.
-    pub fn focused(&self) -> bool {
-        self.focused.load(Ordering::SeqCst)
-    }
-
-    pub fn set_focused(&self, focused: bool) {
-        self.focused.store(focused, Ordering::SeqCst);
     }
 
     /// `!!mainWindow`: the flyout window exists.
@@ -180,9 +168,8 @@ mod tests {
             mirror.set_state(state);
             assert_eq!(mirror.state(), state);
         }
-        mirror.set_focused(true);
         mirror.set_has_window(true);
-        assert!(mirror.focused() && mirror.has_window());
+        assert!(mirror.has_window());
     }
 
     #[test]

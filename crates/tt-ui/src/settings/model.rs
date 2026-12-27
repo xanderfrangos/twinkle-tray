@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 
 use crate::i18n::Translations;
-use crate::json::{path, str_field, to_number, truthy};
+use crate::json::{display_order, path, str_field, to_number, truthy};
 use crate::model::Message;
 use crate::theme::{Fonts, Theme};
 
@@ -201,11 +201,7 @@ pub struct SettingsModel {
     pub(crate) recorder: super::controls::hotkey::HotkeyRecorder,
     /// Free per-page state that has to survive host events, by name.
     scratch: Map<String, Value>,
-    close_hooks: Vec<CloseHook>,
 }
-
-/// A page's work for when the window closes ([`SettingsModel::add_close_hook`]).
-pub type CloseHook = fn(&mut SettingsModel, Instant) -> Vec<Message>;
 
 impl SettingsModel {
     /// A window with the settings Electron passed it (`jsVars.settings`, or
@@ -242,7 +238,6 @@ impl SettingsModel {
             recording: None,
             recorder: Default::default(),
             scratch: Map::new(),
-            close_hooks: Vec::new(),
         }
     }
 
@@ -268,19 +263,15 @@ impl SettingsModel {
         out
     }
 
-    /// What the page sends as it closes: the close hooks' messages, every
-    /// change still waiting in the throttle or the 2 s debounce, then
+    /// What the page sends as it closes: every change still waiting in the throttle or the 2 s debounce, then
     /// `set-native-hotkey-recording false` (`componentWillUnmount`), which
     /// lets the brightness keys back in.
     ///
     /// Fix (checklist ST10): React dropped changes still waiting in the 2 s
     /// debounce (time adjustments) when the window closed; they are sent
     /// here.
-    pub fn close_messages(&mut self, now: Instant) -> Vec<Message> {
+    pub fn close_messages(&mut self) -> Vec<Message> {
         let mut out = Vec::new();
-        for hook in self.close_hooks.clone() {
-            out.extend(hook(self, now));
-        }
         let mut pending = std::mem::take(&mut self.debounced);
         pending.extend(std::mem::take(&mut self.throttled));
         self.debounce_until = None;
@@ -292,20 +283,6 @@ impl SettingsModel {
         self.recorder.clear();
         out.push(message("set-native-hotkey-recording", Value::Bool(false)));
         out
-    }
-
-    /// Runs `hook` when the window closes, before the pending changes are
-    /// sent, so a page can turn a draft into a change (`set_setting`,
-    /// `send_settings`) or send something of its own. Adding the same hook
-    /// twice keeps one.
-    pub fn add_close_hook(&mut self, hook: CloseHook) {
-        if !self
-            .close_hooks
-            .iter()
-            .any(|h| std::ptr::fn_addr_eq(*h, hook))
-        {
-            self.close_hooks.push(hook);
-        }
     }
 
     /// A host-to-page event (`ipc.on` in settings-preload.js and the light
@@ -611,15 +588,7 @@ impl SettingsModel {
     /// `usesGammaSlider`.
     pub fn uses_gamma_slider(&self, monitor: &Value) -> bool {
         let key = str_field(monitor, "key").unwrap_or_default();
-        if !truthy(self.per_display("gammaAsMainSliderDisplays", key)) {
-            return false;
-        }
-        if str_field(monitor, "hdr") == Some("active") {
-            return false;
-        }
-        monitor
-            .get("gammaBrightness")
-            .is_some_and(|g| to_number(g) >= 0.0)
+        crate::json::uses_gamma_slider(monitor, self.per_display("gammaAsMainSliderDisplays", key))
     }
 
     /// `isAdjustableDisplay`.
@@ -638,12 +607,8 @@ impl SettingsModel {
     /// The adjustable displays by `order` (`monitorSort`: missing last), as
     /// the reorder list shows them.
     pub fn sorted_adjustable_monitors(&self) -> Vec<&Value> {
-        let order = |m: &Value| {
-            let o = m.get("order").map_or(999.0, to_number);
-            if o.is_nan() { 999.0 } else { o }
-        };
         let mut list = self.adjustable_monitors();
-        list.sort_by(|a, b| order(a).total_cmp(&order(b)));
+        list.sort_by(|a, b| display_order(a).total_cmp(&display_order(b)));
         list
     }
 

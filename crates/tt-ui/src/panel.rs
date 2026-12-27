@@ -173,19 +173,16 @@ impl Panel {
     /// A host-to-page event, by channel, with its JSON payload (the ipc `on`
     /// handlers of panel-preload.js): `monitors-updated`, `settings-updated`,
     /// `localization-updated`, `theme-settings`, `update-colors`,
-    /// `latest-version`, `updateProgress`, `sliders-locked`, `display-mode`,
-    /// `tray-clicked` and `panelBlur`. Others are ignored (the dropped ones,
-    /// such as `request-height` or `mica-wallpaper`).
-    ///
-    /// `tray-clicked` and `panelBlur` mark the panel shown or hidden, as
-    /// [`Self::set_visible`] does, but cannot move focus.
+    /// `latest-version`, `updateProgress` and `sliders-locked`. Others are
+    /// ignored. Electron's `display-mode`, `tray-clicked` and `panelBlur` are
+    /// [`Self::set_display_mode`] and [`Self::set_visible`].
     pub fn host_event(&mut self, channel: &str, data: &Value, cx: &mut Context<Self>) {
         self.model.host_event(channel, data, Instant::now());
         self.schedule_flush(cx);
         cx.notify();
     }
 
-    /// The normal panel or the hotkey overlay (also set by `display-mode`).
+    /// The normal panel or the hotkey overlay (Electron's `display-mode`).
     pub fn set_display_mode(&mut self, mode: DisplayMode, cx: &mut Context<Self>) {
         self.model.set_mode(mode);
         cx.notify();
@@ -216,15 +213,10 @@ impl Panel {
     }
 
     /// The look the panel draws with, so the shell can pick the material
-    /// (none when [`Theme::transparency`] is off) and the card's border
-    /// ([`Theme::palette`]`.border`).
+    /// (none when [`Theme::transparency`] is off). The shell draws the
+    /// card's edge.
     pub fn theme(&self) -> Theme {
         self.model.theme()
-    }
-
-    /// The card's rectangle as last reported to `on_card`.
-    pub fn card(&self) -> Option<CardLayout> {
-        self.last_card.get()
     }
 
     /// Sends messages, each after its delay, then sees to the brightness

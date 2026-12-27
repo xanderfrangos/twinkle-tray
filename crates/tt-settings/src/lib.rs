@@ -1,5 +1,5 @@
-//! `settings.json`: defaults, the upgrades from older versions, a typed view,
-//! and an atomic save.
+//! `settings.json`: defaults, the upgrades from older versions and an atomic
+//! save.
 //!
 //! The file's own JSON stays the source of truth ([`SettingsFile`]). The old
 //! app wrote loosely typed values (numbers as text, flags as numbers) and keys
@@ -11,11 +11,9 @@
 pub mod defaults;
 pub mod js;
 pub mod migrate;
-pub mod schema;
 
 pub use defaults::Env;
 pub use migrate::LoadReport;
-pub use schema::Settings;
 
 use serde_json::{Map, Value};
 use std::fs;
@@ -94,41 +92,9 @@ impl SettingsFile {
         self.doc.get(key)
     }
 
-    /// The typed view. Never fails: values of the wrong type read as the old
-    /// app would have read them.
-    pub fn typed(&self) -> Settings {
-        let mut settings: Settings =
-            serde_json::from_value(Value::Object(self.doc.clone())).unwrap_or_default();
-        let known = known_keys();
-        settings.extra = self
-            .doc
-            .iter()
-            .filter(|(k, _)| !known.contains(k.as_str()))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        settings
-    }
-
     /// `writeSettings(newSettings)`: assigns the given keys over the current ones.
     pub fn merge(&mut self, new: Map<String, Value>) {
         self.doc.extend(new);
-    }
-
-    /// Stores a changed typed view. Only keys whose value changed are written,
-    /// so the rest keep their exact form in the file.
-    pub fn apply(&mut self, settings: &Settings) {
-        let before = to_map(&self.typed());
-        let after = to_map(settings);
-        for (key, value) in &after {
-            if before.get(key) != Some(value) {
-                self.doc.insert(key.clone(), value.clone());
-            }
-        }
-        for key in before.keys() {
-            if !after.contains_key(key) {
-                self.doc.shift_remove(key);
-            }
-        }
     }
 
     /// The file's text: tab-indented JSON, as `JSON.stringify(settings, null, '\t')`.
@@ -219,30 +185,4 @@ fn normalize_numbers(value: &mut Value) {
         Value::Object(map) => map.values_mut().for_each(normalize_numbers),
         _ => {}
     }
-}
-
-fn to_map(settings: &Settings) -> Map<String, Value> {
-    let mut map = match serde_json::to_value(settings) {
-        Ok(Value::Object(map)) => map,
-        _ => Map::new(),
-    };
-    map.extend(settings.extra.clone());
-    map
-}
-
-/// The keys [`Settings`] has a field for.
-fn known_keys() -> &'static std::collections::HashSet<String> {
-    static KEYS: std::sync::OnceLock<std::collections::HashSet<String>> =
-        std::sync::OnceLock::new();
-    KEYS.get_or_init(|| {
-        let mut keys: std::collections::HashSet<String> =
-            match serde_json::to_value(Settings::default()) {
-                Ok(Value::Object(map)) => map.keys().cloned().collect(),
-                _ => Default::default(),
-            };
-        // Fields left out when empty
-        keys.extend(defaults::UNDECLARED_KEYS.iter().map(|k| (*k).to_owned()));
-        keys.insert("settingsBuild".into());
-        keys
-    })
 }

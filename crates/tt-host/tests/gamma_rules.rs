@@ -235,7 +235,6 @@ fn quit_stops_the_worker_then_restores_only_the_ramps_the_app_set() {
             1,
             "no crash recovery while quitting"
         );
-        assert!(h.platform.rec.dialogs.borrow().is_empty());
     });
 }
 

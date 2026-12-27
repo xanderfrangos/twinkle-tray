@@ -247,10 +247,6 @@ impl<T> Resolver<T> {
             None => false,
         }
     }
-
-    pub fn is_settled(&self) -> bool {
-        self.0.borrow().is_none()
-    }
 }
 
 /// Wait for either of two futures, preferring the first when both are

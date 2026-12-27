@@ -19,9 +19,6 @@ pub struct LoadReport {
     pub from_backup: bool,
     /// Where the unreadable file was copied before anything could overwrite it.
     pub kept_aside: Option<std::path::PathBuf>,
-    /// `showConsole` is on outside dev mode: the old app relaunched itself
-    /// with a console window.
-    pub show_console: bool,
     /// Settings from before 1.16 reset the known-displays file, because of a
     /// bug in earlier versions.
     pub reset_known_displays: bool,
@@ -37,7 +34,6 @@ pub fn migrate(doc: &mut Doc, env: &mut Env, report: &mut LoadReport) {
     // Overrides
     doc.insert("isDev".into(), json!(env.is_dev));
     doc.insert("killWhenIdle".into(), json!(false));
-    report.show_console = !env.is_dev && truthy_opt(doc.get("showConsole"));
 
     if matches!(doc.get("updateInterval"), Some(Value::Number(n)) if n.as_f64() == Some(999.0)) {
         doc.insert("updateInterval".into(), json!(100));

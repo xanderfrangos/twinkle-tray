@@ -106,7 +106,7 @@ impl SettingsWindow {
         let close = cx.on_release({
             let send = send.clone();
             move |this: &mut Self, _| {
-                for message in this.model.close_messages(Instant::now()) {
+                for message in this.model.close_messages() {
                     send(&message.channel, message.data);
                 }
             }
@@ -160,12 +160,6 @@ impl SettingsWindow {
         &self.model
     }
 
-    /// The look the window draws with, so the app can pick the backdrop when
-    /// it makes the window ([`Look::mica`]).
-    pub fn look(&self) -> Look {
-        self.model.look()
-    }
-
     /// Shows a page, as a click on its navigation item does (SW39): scrolls
     /// to the top, collapses the cards (only the shown page existed in
     /// React, so leaving one threw its state away) and asks for the displays
@@ -195,19 +189,11 @@ impl SettingsWindow {
         self.dispatch(messages, cx);
     }
 
-    /// Sends messages, each after its delay, and sees to the throttle.
+    /// Sends messages and sees to the throttle. The settings window's
+    /// messages are never delayed.
     pub fn dispatch(&mut self, messages: Vec<Message>, cx: &mut Context<Self>) {
         for message in messages {
-            if message.delay.is_zero() {
-                (self.send)(&message.channel, message.data);
-            } else {
-                let send = self.send.clone();
-                cx.spawn(async move |_, cx| {
-                    cx.background_executor().timer(message.delay).await;
-                    send(&message.channel, message.data);
-                })
-                .detach();
-            }
+            (self.send)(&message.channel, message.data);
         }
         self.schedule_flush(cx);
         cx.notify();
@@ -398,11 +384,7 @@ impl SettingsWindow {
     ) -> AnyElement {
         let narrow = f32::from(window.viewport_size().width) < NARROW_WIDTH;
         let maximized = window.is_maximized();
-        let icons = if look.icon_font == "Segoe Fluent Icons" {
-            "Segoe Fluent Icons"
-        } else {
-            "Segoe MDL2 Assets"
-        };
+        let icons = look.icon_font;
         let title = self.model.t("SETTINGS_TITLE");
         // SW12, SW13: GPUI hands these areas to Windows, so mouse presses act
         // as the system's caption buttons (with Snap). Clicks from the

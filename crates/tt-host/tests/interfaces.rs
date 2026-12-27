@@ -150,7 +150,7 @@ fn command_line_shows_the_panel_or_overlay() {
             h.app.handle_command_line(&argv(&["--Panel"])),
             "Showing panel\nOK"
         );
-        assert_eq!(*h.platform.events.tray_toggles.borrow(), [(true, false)]);
+        assert_eq!(h.platform.events.tray_toggles.get(), 1);
         h.app.handle_command_line(&argv(&["--Overlay"]));
         assert_eq!(h.platform.automation.overlay_shows.borrow().len(), 1);
 
@@ -158,7 +158,7 @@ fn command_line_shows_the_panel_or_overlay() {
         h.platform.events.panel_state.set(PanelState::Visible);
         h.app.handle_command_line(&argv(&["--Overlay", "--Panel"]));
         assert_eq!(h.platform.automation.overlay_shows.borrow().len(), 1);
-        assert_eq!(h.platform.events.tray_toggles.borrow().len(), 1);
+        assert_eq!(h.platform.events.tray_toggles.get(), 1);
     });
 }
 

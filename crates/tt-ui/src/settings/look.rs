@@ -14,7 +14,7 @@ use gpui_component::{Theme as ComponentTheme, ThemeMode};
 use serde_json::Value;
 
 use crate::fluent::SliderColors;
-use crate::theme::{Accent, Theme, parse_hex, thumb_edge};
+use crate::theme::{Accent, Theme, accent_entry, thumb_edge};
 
 /// The colours and sizes the settings window draws with.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -95,12 +95,7 @@ pub struct Look {
 /// `accentLight3`, which [`Accent`] doesn't keep: Windows 11's primary button
 /// in dark mode.
 fn accent_light3(colors: &Value) -> u32 {
-    let text = match colors.get("accentLight3") {
-        Some(Value::String(s)) => Some(s.as_str()),
-        Some(Value::Object(o)) => o.get("hex").and_then(Value::as_str),
-        _ => None,
-    };
-    text.and_then(parse_hex).unwrap_or(0x99ebff)
+    accent_entry(colors, "accentLight3").unwrap_or(0x99ebff)
 }
 
 impl Look {
@@ -313,20 +308,9 @@ pub fn apply_component_theme(look: &Look, cx: &mut App) {
         theme.colors.list_hover = hover;
         theme.colors.list_active = hover;
         theme.colors.list_active_border = hsla(look.nav_indicator);
-        // Windows 11 draws an off switch hollow with a dark edge; the
-        // component has no edge, so a faint fill stands in for it
-        theme.colors.switch = if look.windows11 {
-            hsla(rgba(if look.dark { 0xffffff26 } else { 0x00000026 }))
-        } else {
-            hsla(look.button_bg)
-        };
-        theme.colors.switch_thumb = hsla(look.input_border);
-        theme.colors.slider_bar = hsla(look.switch_on);
-        theme.colors.slider_thumb = hsla(look.switch_on);
         theme.colors.link = text;
         theme.colors.link_hover = hsla(look.text_mid);
         theme.colors.link_active = hsla(look.text_mid);
-        theme.colors.progress_bar = hsla(look.accent);
         theme.colors.scrollbar = gpui::transparent_black();
         theme.colors.scrollbar_thumb = hsla(rgba(0x7a7a7aff));
         theme.colors.scrollbar_thumb_hover = hsla(rgba(0x7a7a7aff));

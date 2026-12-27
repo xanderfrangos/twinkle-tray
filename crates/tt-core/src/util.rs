@@ -37,17 +37,6 @@ pub fn parse_time(time: &Value) -> Result<f64, Thrown> {
     Ok(js::parse_int_number(hours * 60.0 + minutes))
 }
 
-/// `determineTheme` (`src/electron.js:2202`): "dark" or "light", following
-/// Windows' app theme unless the user picked one.
-pub fn determine_theme(theme_name: &str, system_uses_light_theme: bool) -> &'static str {
-    match theme_name.to_lowercase().as_str() {
-        "dark" => "dark",
-        "light" => "light",
-        _ if system_uses_light_theme => "light",
-        _ => "dark",
-    }
-}
-
 /// `parseBrightnessVCP` (`src/electron.js:2367`): a brightness VCP override.
 /// Text is hex with or without "0x" ("13" is 0x13); numbers are used as is.
 pub fn parse_brightness_vcp(value: &Value) -> Option<u8> {

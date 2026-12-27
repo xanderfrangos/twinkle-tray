@@ -36,7 +36,6 @@ function run({ text, appVersion, appBuild, isDev, isReallyWin11 }) {
     context.settings.settingsBuild = appBuild
     return {
         output: JSON.stringify(context.settings, null, '\t'),
-        showConsole: log.includes('relaunch with console'),
         resetKnownDisplays: context.lastKnownDisplays !== 'unchanged',
         fileMissing: log.includes('wrote {}'),
         readError: log.includes('read error'),

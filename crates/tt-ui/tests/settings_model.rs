@@ -155,24 +155,16 @@ fn one_send_per_change() {
 
 #[test]
 fn closing_sends_what_waits_and_stops_recording() {
-    fn hook(m: &mut SettingsModel, now: Instant) -> Vec<tt_ui::model::Message> {
-        m.set_setting("fromHook", json!(true), now)
-    }
     let mut m = model();
     let t0 = Instant::now();
     m.set_setting("x", json!(1), t0);
     m.set_setting("y", json!(2), t0);
-    m.add_close_hook(hook);
-    m.add_close_hook(hook);
-    let out = m.close_messages(t0 + Duration::from_millis(100));
+    let out = m.close_messages();
     assert_eq!(
         channels(&out),
         ["send-settings", "set-native-hotkey-recording"]
     );
-    assert_eq!(
-        out[0].data["newSettings"],
-        json!({ "y": 2, "fromHook": true })
-    );
+    assert_eq!(out[0].data["newSettings"], json!({ "y": 2 }));
 }
 
 #[test]

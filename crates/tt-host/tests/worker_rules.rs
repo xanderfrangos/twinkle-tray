@@ -51,12 +51,6 @@ fn a_worker_killed_by_a_signal_is_recovered_like_a_crash() {
         assert!(spawns[1] >= ended_at + 1000);
         // Recovery's stop saw the signal and didn't try to kill a dead process
         assert!(p.rec.kills.borrow().is_empty());
-        let dialogs = p.rec.dialogs.borrow().clone();
-        assert_eq!(dialogs.len(), 1);
-        assert_eq!(
-            dialogs[0].1,
-            "Monitor thread exited (code: null, signal: SIGKILL)."
-        );
         assert!(h.app.st().monitors_thread_ready);
     });
 }

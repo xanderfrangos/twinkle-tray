@@ -51,7 +51,7 @@ pub fn app_exe() -> io::Result<PathBuf> {
 }
 
 /// Start the monitor worker: `exe --monitor-worker <args>`, where `args` are
-/// the host's `--isdev=… --apppath=… --skiptest=… --datapath=…`. Its stderr
+/// the host's `--isdev=… --datapath=…`. Its stderr
 /// is logged as `MON`. On failure, the error text for tt-host's
 /// `Thread::start` (which turns it into an error and an exit event).
 pub fn spawn_worker(

@@ -22,28 +22,24 @@ const INTERNAL_CONNECTORS: [&str; 5] = [
     "ldvs",
     "lvds",
 ];
-const BRIDGE_FAILURE_LIMIT: u32 = 3;
 
 /// Start-up options: the worker's command line.
 #[derive(Debug, Clone, Default)]
 pub struct Options {
     pub is_dev: bool,
-    pub skip_test: bool,
     /// Where `ddc-probe.lock` and `ddc-unstable.json` live (`--datapath`).
     pub data_path: Option<PathBuf>,
 }
 
 impl Options {
-    /// Reads `--isdev=true`, `--skiptest=true` and `--datapath=…`.
+    /// Reads `--isdev=true` and `--datapath=…`; anything else is ignored
+    /// (the Electron adapter still passes `--apppath` and `--skiptest`).
     pub fn from_args<S: AsRef<str>>(args: &[S]) -> Self {
         let mut o = Options::default();
         for a in args {
             let a = a.as_ref();
             if a == "--isdev=true" {
                 o.is_dev = true;
-            }
-            if a == "--skiptest=true" {
-                o.skip_test = true;
             }
             if let Some(p) = a.strip_prefix("--datapath=") {
                 o.data_path = Some(PathBuf::from(p));
@@ -87,16 +83,11 @@ pub struct Worker<H: Hardware, C: Clock> {
     last_hdr: Js,
     vcp_cache: Js,
 
+    /// Gamma ramps were used this session, so there may be some to restore.
     software_api_loaded: bool,
-    software_unavailable: bool,
     apple_studio_unavailable: bool,
-    /// Port: always true. The WMIC fallback is dropped (plan 5.3); it is
-    /// also absent from current Windows 11.
-    wmic_unavailable: bool,
     wmi_failed: bool,
     win32_failed: bool,
-    bridge_listing_failures: u32,
-    bridge_brightness_failures: u32,
     ddcci_loaded: bool,
     is_fast_fine: bool,
 }
@@ -186,13 +177,9 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
             last_hdr: Js::obj(),
             vcp_cache: Js::obj(),
             software_api_loaded: false,
-            software_unavailable: false,
             apple_studio_unavailable: false,
-            wmic_unavailable: true,
             wmi_failed: false,
             win32_failed: false,
-            bridge_listing_failures: 0,
-            bridge_brightness_failures: 0,
             ddcci_loaded: false,
             is_fast_fine: true,
         };
@@ -259,21 +246,11 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
 
     // ---- Software brightness (gamma ramps), :20 ---------------------------
 
+    /// `Monitors.js` loaded the gamma module on first use, and that load
+    /// could fail. In Rust it's always there; this records the first use.
     fn software_api(&mut self) -> bool {
-        if self.software_api_loaded {
-            return true;
-        }
-        if self.software_unavailable {
-            return false;
-        }
-        if self.hw.module_available("tt-windows-utils") {
-            self.software_api_loaded = true;
-            true
-        } else {
-            self.software_unavailable = true;
-            self.log("Software display brightness is unavailable.");
-            false
-        }
+        self.software_api_loaded = true;
+        true
     }
 
     fn software_path(monitor: &Js) -> Js {
@@ -558,7 +535,6 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
                 if let Some(v) = self.method_override("disableAppleStudio") {
                     self.apple_studio_unavailable = v;
                 }
-                let _ = self.method_override("disableWMIC"); // Port: WMIC is always unavailable
                 if let Some(v) = self.method_override("disableWMI") {
                     self.wmi_failed = v;
                 }
@@ -629,15 +605,6 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
             }
             "getReport" => {
                 let report = obj([
-                    (
-                        "ddcciBackend",
-                        if self.ddcci_loaded {
-                            "rust".into()
-                        } else {
-                            "not loaded".into()
-                        },
-                    ),
-                    ("ddcciBackendFallbackReason", Js::Null),
                     ("lastDDCCIList", self.last_ddcci_list.clone()),
                     ("lastWMI", self.last_wmi.clone()),
                     ("lastWin32", self.last_win32.clone()),
@@ -975,7 +942,7 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
 
     /// The internal-panel step of both refresh paths (:599, :935).
     fn apply_internal_brightness(&mut self, monitors: &Js) {
-        if !self.can_use_internal_brightness() {
+        if !self.can_use_wmi_bridge_now() {
             return;
         }
         let wmi = self.get_brightness_internal();
@@ -1035,7 +1002,7 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
             }
         }
 
-        if self.can_use_internal_brightness() {
+        if self.can_use_wmi_bridge_now() {
             let wmi = self.get_brightness_internal();
             if wmi.truthy() {
                 update_display(&monitors, &wmi.get("hwid").at(2).to_js_string(), &wmi);
@@ -1159,7 +1126,7 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
     fn get_all_monitors(&mut self, method: &str, core_only: bool) -> Js {
         let found = Js::obj();
 
-        if self.can_use_internal_brightness() {
+        if self.can_use_wmi_bridge_now() {
             let wmi = self.get_monitors_internal();
             for hwid2 in wmi.keys() {
                 update_display(&found, &hwid2, &wmi.get(&hwid2));
@@ -1192,7 +1159,7 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
             self.monitors_apple_studio = self.get_studio_display(&found);
         }
 
-        if self.can_use_internal_brightness() {
+        if self.can_use_wmi_bridge_now() {
             self.apply_internal_brightness(&found);
         } else {
             self.log("getBrightnessInternal() skipped. No WMI method available.");
@@ -1608,10 +1575,6 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
         self.can_use_wmi_bridge.truthy() && !self.wmi_failed
     }
 
-    fn can_use_internal_brightness(&self) -> bool {
-        self.can_use_wmi_bridge_now() || !self.wmic_unavailable
-    }
-
     fn has_internal_panel(&self) -> bool {
         self.monitors_win32.values().iter().any(|m| {
             INTERNAL_CONNECTORS.contains(&m.get("connector").to_js_string().as_str())
@@ -1619,46 +1582,30 @@ impl<H: Hardware, C: Clock> Worker<H, C> {
         })
     }
 
-    fn note_bridge_failure(&mut self, what: &str, failures: u32) {
-        if failures >= BRIDGE_FAILURE_LIMIT && !self.wmic_unavailable && !self.wmi_failed {
-            self.wmi_failed = true;
-            self.log(&format!(
-                "{what} failed {failures} times. Falling back to WMIC."
-            ));
-        }
-    }
-
     fn get_monitors_internal(&mut self) -> Js {
         if self.can_use_wmi_bridge_now() {
             let monitors = self.get_monitors_wmi();
             if monitors.truthy() {
-                self.bridge_listing_failures = 0;
                 return monitors;
             }
-            self.bridge_listing_failures += 1;
-            let n = self.bridge_listing_failures;
-            self.note_bridge_failure("getMonitorsWMI()", n);
         }
         Js::Bool(false)
     }
 
     fn get_brightness_internal(&mut self) -> Js {
         if self.can_use_wmi_bridge_now() {
+            // `Monitors.js` counted failures here to fall back to WMIC,
+            // which the port doesn't have
             let brightness = self.get_brightness_wmi();
             if brightness.truthy() {
-                self.bridge_brightness_failures = 0;
                 return brightness;
             }
             if matches!(brightness, Js::Null) {
-                self.bridge_brightness_failures = 0;
                 return Js::Bool(false);
             }
             if !self.has_internal_panel() {
                 return brightness;
             }
-            self.bridge_brightness_failures += 1;
-            let n = self.bridge_brightness_failures;
-            self.note_bridge_failure("getBrightnessWMI() for an internal panel", n);
         }
         Js::Bool(false)
     }

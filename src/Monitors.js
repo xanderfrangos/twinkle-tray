@@ -864,10 +864,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
                     ? (canUseHighLevelBrightness ? 0x10 : false)
                     : (ddcciSupported || ddcBrightnessVCPs?.[hwid?.[1]]
                         ? await determineBrightnessVCPCode(id)
-                        // DDC/CI validation already failed for this display (e.g. an
-                        // internal panel), so probing brightness VCPs only produces
-                        // device errors. Fall back to the high-level placeholder.
-                        : (canUseHighLevelBrightness ? 0x10 : false))
+                        : false) || (canUseHighLevelBrightness ? 0x10 : false)
 
             let ddcciInfo = {
                 id: id,
@@ -1609,9 +1606,8 @@ determineBrightnessVCPCode = async (monitor) => {
     if(await checkIfVCPSupported(monitor, 0x6B)) {
         return 0x6b // backlight level white
     }
-    if(await checkIfVCPSupported(monitor, 0x12)) {
-        return 0x12 // contrast
-    }
+    // A failed brightness probe must not redirect brightness writes to
+    // contrast (0x12). Explicit VCP overrides are handled above.
     return false
 }
 
@@ -1779,6 +1775,9 @@ function setBrightness(brightness, id) {
                         console.log(`Couldn't set software brightness for monitor ${monitor.id}`)
                         return false
                     }
+                } else if (!monitor.brightnessType) {
+                    // A pending write can arrive after a scan lost this control.
+                    return false
                 } else if(!settings.disableHighLevel && monitor.highLevelSupported?.brightness && !hasCustomBrightnessVCP) {
                     setHighLevelBrightness(monitor.hwid.join("#"), brightness)
                 } else {

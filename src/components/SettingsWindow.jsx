@@ -1478,11 +1478,11 @@ export default class SettingsWindow extends PureComponent {
                                             <div style={{ "display": "flex" }}>
                                                 <div style={{ marginRight: "6px", flex: 1 }}>
                                                     <label style={{ "textTransform": "capitalize" }}>{T.t("SETTINGS_TIME_LAT")}</label>
-                                                    <CoordinateInput min={-90} max={90} value={this.state.rawSettings?.adjustmentTimeLatitude ?? window.settings.adjustmentTimeLatitude} onCommit={(value) => this.setSetting("adjustmentTimeLatitude", value)} />>
+                                                    <CoordinateInput min={-90} max={90} value={this.state.rawSettings?.adjustmentTimeLatitude ?? window.settings.adjustmentTimeLatitude} onCommit={(value) => this.setSetting("adjustmentTimeLatitude", value)} />
                                                 </div>
                                                 <div style={{flex: 1}}>
                                                     <label style={{ "textTransform": "capitalize" }}>{T.t("SETTINGS_TIME_LONG")}</label>
-                                                    <CoordinateInput min={-180} max={180} value={this.state.rawSettings?.adjustmentTimeLongitude ?? window.settings.adjustmentTimeLongitude} onCommit={(value) => this.setSetting("adjustmentTimeLongitude", value)} />>
+                                                    <CoordinateInput min={-180} max={180} value={this.state.rawSettings?.adjustmentTimeLongitude ?? window.settings.adjustmentTimeLongitude} onCommit={(value) => this.setSetting("adjustmentTimeLongitude", value)} />
                                                 </div>
                                                 {/* I'll write better CSS later, I promise. */}
                                                 <div><label style={{opacity:0}}>Get {T.t("SETTINGS_TIME_SUN_GET")}</label><input type="button" className="button" onClick={() => window.ipc.send("get-coordinates")} value={T.t("SETTINGS_TIME_SUN_GET")} style={{lineHeight:"1.3",padding:(document.body.dataset.isWin11 === 'true' ? "9px" : "8px"),marginLeft:"6px"}} /></div>

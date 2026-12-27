@@ -9,12 +9,11 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Entity, Focusable as _, FontWeight, SharedString,
-    Subscription, div, px, rgb,
+    AnyElement, Entity, Focusable as _, FontWeight, SharedString, Subscription, div, px, rgb,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::tooltip::Tooltip;
@@ -22,10 +21,11 @@ use serde_json::{Map, Value, json};
 
 use crate::json::{number, parse_int, str_field, truthy};
 use crate::model::Message;
+use crate::motion;
 use crate::settings::controls::reorder::move_item;
 use crate::settings::controls::{ChildRow, Choice, Row};
 use crate::settings::model::{SettingsModel, change, display_level, value_text};
-use crate::settings::window::{SettingsWindow, Ui};
+use crate::settings::window::{DISPLAYS_IN, SettingsWindow, Ui};
 
 /// The monitor glyph before each display's name.
 pub(super) const MONITOR_GLYPH: &str = "\u{E7F4}";
@@ -679,10 +679,11 @@ pub(super) fn subtitle(ui: &Ui, name: String) -> AnyElement {
         .flex_row()
         .items_center()
         .gap(px(10.0))
-        .mt(px(19.0))
+        // The `<br />` before it: a 21 px line
+        .mt(px(21.0))
         .mb(px(10.0))
         .text_size(px(18.0))
-        .line_height(px(20.0))
+        .line_height(px(21.0))
         .font_weight(FontWeight::SEMIBOLD)
         .child(
             div()
@@ -760,23 +761,28 @@ fn info_block(ui: &mut Ui, monitor: &Value) -> AnyElement {
             "monitors.info.{}",
             monitor_key(monitor)
         )))
-        .w(px(320.0))
+        // As wide as its text, up to 320 px
+        .max_w(px(320.0))
         .flex()
         .flex_col()
         .child(title)
         .child(
             div()
-                .my(px(14.0))
+                // The paragraph's 14 px margin, which takes in the title's
+                // 10 px one
+                .mt(px(4.0))
+                .mb(px(14.0))
                 .text_size(px(14.0))
-                .line_height(px(20.0))
+                .line_height(px(19.0))
                 .text_color(look.text_mid)
                 .children(lines),
         )
-        .with_animation(
-            SharedString::from(format!("monitors.fade.{}", monitor_key(monitor))),
-            Animation::new(Duration::from_millis(400)),
-            |el, delta| el.opacity(((delta - 0.33) / 0.67).clamp(0.0, 1.0)),
-        )
+        // `sliderFadeIn`: hidden for the first third, then eased in, each
+        // time the page appears
+        .opacity({
+            let t = ui.win.page_age().as_secs_f32() / DISPLAYS_IN.as_secs_f32();
+            motion::ease(motion::stretch(t, 0.33, 1.0))
+        })
         .into_any_element()
 }
 
@@ -962,7 +968,8 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
         .flex()
         .flex_row()
         .flex_wrap()
-        .gap_x(px(30.0))
+        .items_start()
+        .gap(px(30.0))
         .children(blocks)
         .into_any_element();
     let all = ui.section(Some(ui.t("GENERIC_ALL_DISPLAYS")), vec![list]);
@@ -1124,11 +1131,11 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
 
     // SM14: displays of type "none" get no card
     let mut normalize = vec![
-        ui.paragraph(ui.t("SETTINGS_MONITORS_NORMALIZE_DESC")),
-        ui.paragraph(ui.t("SETTINGS_MONITORS_CALIBRATION_DESC")),
+        ui.paragraph_joined(ui.t("SETTINGS_MONITORS_NORMALIZE_DESC")),
+        ui.paragraph_joined(ui.t("SETTINGS_MONITORS_CALIBRATION_DESC")),
     ];
     if monitors.is_empty() {
-        normalize.push(ui.paragraph(ui.t("GENERIC_NO_COMPATIBLE_DISPLAYS")));
+        normalize.push(ui.paragraph_joined(ui.t("GENERIC_NO_COMPATIBLE_DISPLAYS")));
     }
     for monitor in &monitors {
         if str_field(monitor, "type") == Some("none") {

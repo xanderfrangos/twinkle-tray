@@ -3,8 +3,9 @@
 //! asset source every one of its icons drew nothing. Register with
 //! `gpui_platform::application().with_assets(tt_ui::Icons)`.
 //!
-//! Our own controls draw Windows' icon font instead (Segoe Fluent Icons or
-//! Segoe MDL2 Assets), as the React pages did.
+//! Our controls draw Windows' icon font instead (Segoe Fluent Icons or
+//! Segoe MDL2 Assets), as the React pages did, except the expand arrow,
+//! which turns: it is an SVG drawn to the font's lines (`tt/`).
 
 use std::borrow::Cow;
 
@@ -26,6 +27,24 @@ const ICONS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Ours, whole SVGs on a 16 px em: the expand arrows of Segoe Fluent Icons
+/// and Segoe MDL2 Assets (`E70D`), drawn to the same lines so they can turn
+/// (GPUI turns an SVG, not text).
+const OWN: &[(&str, &str)] = &[
+    (
+        "tt/expand-fluent.svg",
+        "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' \
+         fill='none' stroke='currentColor' stroke-width='1' stroke-linecap='round' \
+         stroke-linejoin='round'><path d='M2.5 5.5L8 11l5.5-5.5'/></svg>",
+    ),
+    (
+        "tt/expand-mdl2.svg",
+        "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' \
+         fill='none' stroke='currentColor' stroke-width='1' stroke-linecap='butt' \
+         stroke-linejoin='miter'><path d='M0.5 4L8 11.5 15.5 4'/></svg>",
+    ),
+];
+
 /// The icons, for [`gpui::Application::with_assets`].
 pub struct Icons;
 
@@ -39,6 +58,9 @@ fn svg(body: &str) -> String {
 
 impl AssetSource for Icons {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some((_, whole)) = OWN.iter().find(|(name, _)| *name == path) {
+            return Ok(Some(Cow::Borrowed(whole.as_bytes())));
+        }
         Ok(ICONS
             .iter()
             .find(|(name, _)| *name == path)
@@ -48,6 +70,7 @@ impl AssetSource for Icons {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         Ok(ICONS
             .iter()
+            .chain(OWN)
             .filter(|(name, _)| name.starts_with(path))
             .map(|(name, _)| SharedString::from(*name))
             .collect())
@@ -65,5 +88,8 @@ mod tests {
         assert!(text.starts_with("<svg") && text.contains("M5 12.5"));
         assert!(Icons.load("icons/nothing.svg").unwrap().is_none());
         assert_eq!(Icons.list("icons/").unwrap().len(), ICONS.len());
+        let expand = Icons.load("tt/expand-fluent.svg").unwrap().unwrap();
+        assert!(std::str::from_utf8(&expand).unwrap().contains("M2.5 5.5"));
+        assert_eq!(Icons.list("tt/").unwrap().len(), OWN.len());
     }
 }

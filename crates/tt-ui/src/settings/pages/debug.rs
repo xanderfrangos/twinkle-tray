@@ -510,9 +510,9 @@ fn display_block(ui: &mut Ui, monitor: &Value) -> AnyElement {
             .items_center()
             .my(px(4.0))
             .child(
+                // `.feature-icon`: as wide as its 28 px glyph or text
                 div()
                     .flex_none()
-                    .w(px(46.0))
                     .pr(px(18.0))
                     .flex()
                     .justify_center()
@@ -530,7 +530,8 @@ fn display_block(ui: &mut Ui, monitor: &Value) -> AnyElement {
     };
     let icon = |glyph: &'static str, font: bool| {
         div()
-            .text_size(px(if font { 22.0 } else { 18.0 }))
+            .text_size(px(28.0))
+            .line_height(px(37.0))
             .when(font, |d| d.font_family(look.icon_font))
             .child(glyph)
             .into_any_element()

@@ -695,7 +695,7 @@ fn action_block(
                 rows.push(
                     div()
                         .text_size(px(12.5))
-                        .line_height(px(17.0))
+                        .line_height(px(16.0))
                         .opacity(0.75)
                         .child(description(ui.t("GENERIC_NO_COMPATIBLE_DISPLAYS")))
                         .into_any_element(),
@@ -752,7 +752,7 @@ fn action_block(
         fields.push(
             div()
                 .w_full()
-                .line_height(px(17.0))
+                .line_height(px(16.0))
                 .child(description(ui.t("SETTINGS_HOTKEY_OFF_WARN")))
                 .into_any_element(),
         );
@@ -1145,7 +1145,7 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     let displays = displays(ui);
 
     // SH1, SH11
-    let mut items = vec![ui.paragraph(ui.t("SETTINGS_HOTKEYS_DESC"))];
+    let mut items = vec![ui.paragraph_joined(ui.t("SETTINGS_HOTKEYS_DESC"))];
     if ui.model().has_native_brightness_hotkey() {
         let warn = ui.t("SETTINGS_HOTKEYS_NATIVE_BRIGHTNESS_WARN");
         items.push(note(ui, warn, true));
@@ -1237,7 +1237,7 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     let sleep = ui.section(Some(title), rows);
 
     // SH23
-    let mut items = vec![ui.paragraph(ui.t("SETTINGS_PROFILES_DESC"))];
+    let mut items = vec![ui.paragraph_joined(ui.t("SETTINGS_PROFILES_DESC"))];
     // A profile that isn't an object broke the React page; it is left out
     for (index, profile) in ui.model().profiles().iter().enumerate() {
         if profile.is_object() {

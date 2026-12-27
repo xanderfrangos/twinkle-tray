@@ -41,7 +41,7 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     let app = ui.model().app().clone();
     // SU1: React drew the version in bold inside the sentence
     let version = app.version_with_build();
-    let mut items = vec![ui.paragraph(ui.t_args("SETTINGS_UPDATES_VERSION", &[&version]))];
+    let mut items = vec![ui.paragraph_joined(ui.t_args("SETTINGS_UPDATES_VERSION", &[&version]))];
 
     let update = ui.model().update().clone();
     if app.store {
@@ -61,19 +61,32 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
         let changelog = ui.markdown("updates.changelog", &update.changelog);
         items.push(
             div()
-                .my(px(20.0))
-                .py(px(10.0))
+                // `.changelog`: 20 px above, 5 px below, padding 10 20 20,
+                // lines above and below
+                .mt(px(20.0))
+                .mb(px(5.0))
+                .pt(px(10.0))
                 .px(px(20.0))
+                .pb(px(20.0))
                 .border_t_1()
                 .border_b_1()
                 .border_color(look.text_mid)
                 .child(
+                    // `<h3>`: 18.72 px bold, its margins
                     div()
-                        .text_size(px(18.0))
+                        .my(px(18.72))
+                        .text_size(px(18.72))
+                        .line_height(px(26.2))
                         .font_weight(FontWeight::BOLD)
                         .child(latest.clone()),
                 )
-                .child(changelog)
+                // The markdown's 16 px text at `line-height: 1.4`
+                .child(
+                    div()
+                        .text_size(px(16.0))
+                        .line_height(relative(1.4))
+                        .child(changelog),
+                )
                 .into_any_element(),
         );
         if ui.model().downloading_update() {

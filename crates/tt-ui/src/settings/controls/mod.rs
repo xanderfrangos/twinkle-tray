@@ -30,15 +30,17 @@ use std::time::Instant;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, CursorStyle, Entity, FocusHandle, Focusable as _, FontWeight, Role, SharedString,
-    Subscription, Window, div, px,
+    Subscription, Transformation, Window, div, px, radians, svg,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::text::TextView;
 use serde_json::Value;
 
 use crate::model::Message;
+use crate::motion::{self, stretch};
 use crate::settings::look::Look;
 use crate::settings::model::SettingsModel;
+use crate::settings::window::{ARROW_TURN, CHILDREN_IN};
 use crate::settings::window::{SettingsWindow, Ui};
 
 /// What a text-like control calls with its new text.
@@ -119,7 +121,7 @@ pub fn description(text: impl Into<SharedString>) -> AnyElement {
 pub struct Row {
     id: SharedString,
     label: Option<SharedString>,
-    icon: Option<&'static str>,
+    icon: Option<SharedString>,
     title: Option<AnyElement>,
     description: Option<AnyElement>,
     content: Option<AnyElement>,
@@ -185,8 +187,8 @@ impl Row {
     }
 
     /// A glyph before the title (`icon="E7F4"`).
-    pub fn icon(mut self, glyph: &'static str) -> Self {
-        self.icon = Some(glyph);
+    pub fn icon(mut self, glyph: impl Into<SharedString>) -> Self {
+        self.icon = Some(glyph.into());
         self
     }
 
@@ -361,7 +363,7 @@ impl Ui<'_, '_> {
                         .id(SharedString::from(format!("title-{title}")))
                         .mb(px(20.0))
                         .text_size(px(28.0))
-                        .line_height(px(30.0))
+                        .line_height(px(28.0))
                         .font_family(look.title_font)
                         .font_weight(if look.variable_font() {
                             FontWeight::MEDIUM
@@ -378,9 +380,26 @@ impl Ui<'_, '_> {
 
     /// A paragraph (`<p>`): 14 px in the paler text colour, wrapped.
     pub fn paragraph(&mut self, text: impl Into<SharedString>) -> AnyElement {
+        self.paragraph_with_top(text, 14.0)
+    }
+
+    /// A paragraph right after a section title or another paragraph: CSS
+    /// joins its 14 px top margin with the larger one above it.
+    pub fn paragraph_joined(&mut self, text: impl Into<SharedString>) -> AnyElement {
+        self.paragraph_with_top(text, 0.0)
+    }
+
+    /// A paragraph right after a subtitle, whose 10 px bottom margin CSS
+    /// joins with the paragraph's 14 px.
+    pub fn paragraph_after_subtitle(&mut self, text: impl Into<SharedString>) -> AnyElement {
+        self.paragraph_with_top(text, 4.0)
+    }
+
+    fn paragraph_with_top(&mut self, text: impl Into<SharedString>, top: f32) -> AnyElement {
         div()
             .w_full()
-            .my(px(14.0))
+            .mt(px(top))
+            .mb(px(14.0))
             .text_size(px(14.0))
             .line_height(px(19.0))
             .text_color(self.look.text_mid)
@@ -395,15 +414,35 @@ impl Ui<'_, '_> {
         let expanded = self.win.is_expanded(&id);
         // SW43: Windows 10 shows the children of plain expandable cards
         let collapsible = row.expandable && (look.windows11 || row.force_expandable);
-        let show_children = !row.children.is_empty() && (!collapsible || expanded);
+        // Opening slides the children down from under the title and fades
+        // them in (`settingsOptionChildrenIn`: still for the first 10 %,
+        // then eased); closing plays it backwards before they go
+        let change = if collapsible {
+            self.win.expand_change(&id)
+        } else {
+            None
+        };
+        let children_shown = |ago: std::time::Duration, opening: bool| {
+            let t = (ago.as_secs_f32() / CHILDREN_IN.as_secs_f32()).min(1.0);
+            motion::ease(stretch(if opening { t } else { 1.0 - t }, 0.1, 1.0))
+        };
+        let (closing, slide) = match change {
+            Some((opening, ago)) if ago < CHILDREN_IN => (!opening, children_shown(ago, opening)),
+            _ => (false, 1.0),
+        };
+        // The arrow turns over as the card opens, and back as it closes
+        let turn = match change {
+            Some((opening, ago)) if ago < ARROW_TURN => {
+                let t = motion::ease(ago.as_secs_f32() / ARROW_TURN.as_secs_f32());
+                if opening { t } else { 1.0 - t }
+            }
+            _ if expanded => 1.0,
+            _ => 0.0,
+        };
+        let show_children = !row.children.is_empty() && (!collapsible || expanded || closing);
         let win10_bg = !look.windows11 && (row.win10_background || row.force_expandable);
 
-        let mut content = div().flex_1().min_w_0().flex().flex_col();
-        content = if look.windows11 || win10_bg {
-            content.p(px(10.0))
-        } else {
-            content.py(px(10.0))
-        };
+        let mut content = div().flex_1().min_w_0().flex().flex_col().p(px(10.0));
         if let Some(title) = row.title {
             content = content.child(
                 div()
@@ -418,7 +457,7 @@ impl Ui<'_, '_> {
                     .mt(px(2.0))
                     .font_family(look.small_font)
                     .text_size(px(if look.windows11 { 12.5 } else { 13.0 }))
-                    .line_height(px(17.0))
+                    .line_height(px(16.0))
                     .opacity(if look.windows11 { 0.75 } else { 0.7 })
                     .child(desc),
             );
@@ -443,6 +482,7 @@ impl Ui<'_, '_> {
                     .justify_center()
                     .font_family(look.icon_font)
                     .text_size(px(20.0))
+                    .line_height(px(20.0))
                     .child(icon),
             );
         }
@@ -463,19 +503,35 @@ impl Ui<'_, '_> {
                     .role(Role::Button)
                     .aria_label(label)
                     .aria_expanded(expanded)
+                    // `.expand`: 60 px wide, reaching the card's right edge
+                    // and the header's full height, with the 16 px arrow
+                    // in the middle of all but its last 4 px
                     .flex_none()
-                    .w(px(48.0))
-                    .h(px(40.0))
+                    .self_stretch()
+                    .w(px(60.0))
+                    .mr(px(-10.0))
+                    .my(px(-10.0))
+                    .pr(px(4.0))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(look.radius))
+                    .rounded(px(look.card_radius))
                     .cursor(CursorStyle::PointingHand)
-                    .hover(|s| s.bg(look.nav_hover))
-                    .font_family(look.icon_font)
-                    .text_size(px(12.0))
-                    // SW36: E70D turned over when open
-                    .child(if expanded { "\u{E70E}" } else { "\u{E70D}" })
+                    // SW36: E70D, turned over when open
+                    .child(
+                        svg()
+                            .path(if look.icon_font == "Segoe Fluent Icons" {
+                                "tt/expand-fluent.svg"
+                            } else {
+                                "tt/expand-mdl2.svg"
+                            })
+                            .size(px(16.0))
+                            .flex_none()
+                            .text_color(look.text)
+                            .with_transformation(Transformation::rotate(radians(
+                                -std::f32::consts::PI * turn,
+                            ))),
+                    )
                     .on_click(
                         self.cx
                             .listener(move |this, _, _, cx| this.toggle_expanded(&toggle_id, cx)),
@@ -490,14 +546,49 @@ impl Ui<'_, '_> {
                 .mb(px(6.0))
                 .rounded(px(look.card_radius))
                 .when_some(look.card_bg, |d, bg| d.bg(bg))
-                .when_some(look.card_border, |d, c| d.border_1().border_color(c));
+                // An inset shadow, as React's was, so the edge takes no room
+                .when_some(look.card_border, |d, c| {
+                    d.shadow(vec![gpui::BoxShadow {
+                        color: c.into(),
+                        offset: gpui::point(px(0.0), px(0.0)),
+                        blur_radius: px(0.0),
+                        spread_radius: px(1.0),
+                        inset: true,
+                    }])
+                });
         } else if win10_bg {
             card = card.mt(px(15.0)).mb(px(20.0)).bg(look.win10_row_bg);
         } else {
-            card = card.mb(px(20.0));
+            // `margin: 0 -10px 20px`: the content's padding lines its text up
+            // with the page title
+            card = card.ml(px(-10.0)).mb(px(20.0));
         }
+        let children = if collapsible {
+            // `.settings-option-children { overflow: hidden }`
+            div()
+                .w_full()
+                .overflow_hidden()
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .relative()
+                        .top(px(-30.0 * (1.0 - slide)))
+                        .opacity(slide)
+                        .children(row.children),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .children(row.children)
+                .into_any_element()
+        };
         card.child(header)
-            .when(show_children, |d| d.children(row.children))
+            .when(show_children, |d| d.child(children))
             .into_any_element()
     }
 
@@ -516,7 +607,7 @@ impl Ui<'_, '_> {
                     .mt(px(2.0))
                     .font_family(look.small_font)
                     .text_size(px(12.5))
-                    .line_height(px(17.0))
+                    .line_height(px(16.0))
                     .opacity(0.75)
                     .child(desc),
             );
@@ -611,7 +702,23 @@ impl Ui<'_, '_> {
             .hover(move |s| s.bg(hover))
             .on_click(on_click);
         button = if look.windows11 {
-            focus_ring(button, look.focus)
+            // `box-shadow: inset 0 0.25px 0 0.5px var(--button-border),
+            // 0 0.5px 1px 0 rgba(0, 0, 0, 0.203)`: a half pixel edge, drawn
+            // as a pixel at half strength, and a slight shadow below
+            let mut edge = look.button_border;
+            edge.a /= 2.0;
+            let ring = look.focus;
+            button
+                .border_1()
+                .border_color(edge)
+                .focus_visible(move |s| s.border_color(ring))
+                .shadow(vec![gpui::BoxShadow {
+                    color: gpui::hsla(0.0, 0.0, 0.0, 0.203),
+                    offset: gpui::point(px(0.0), px(0.5)),
+                    blur_radius: px(0.5),
+                    spread_radius: px(0.0),
+                    inset: false,
+                }])
         } else {
             button
                 .border_2()
@@ -784,6 +891,8 @@ impl Ui<'_, '_> {
             .id(SharedString::from(format!("input-{id}")))
             .aria_label(label)
             .min_w(px(min_width))
+            // Windows 11's 32 px, as our selects and time fields
+            .min_h(px(32.0))
             .bg(look.control_bg)
             .border_color(look.control_border);
         if !look.windows11 {
@@ -802,9 +911,9 @@ impl Ui<'_, '_> {
             .into_any_element()
     }
 
-    /// A number box (`<input type="number">`): a narrower text box.
-    /// `on_change` gets the text as typed, as React's handlers did; parse it
-    /// there.
+    /// A number box (`<input type="number">`): a narrower text box, 77 px
+    /// wide as Chromium drew one with no width set. `on_change` gets the
+    /// text as typed, as React's handlers did; parse it there.
     pub fn number_input(
         &mut self,
         id: &str,
@@ -812,8 +921,20 @@ impl Ui<'_, '_> {
         label: impl Into<SharedString>,
         on_change: impl Fn(&mut SettingsModel, &str, Instant) -> Vec<Message> + 'static,
     ) -> AnyElement {
+        self.number_input_width(id, value, label, 77.0, on_change)
+    }
+
+    /// A number box `width` px wide (`style={{width: ...}}`).
+    pub fn number_input_width(
+        &mut self,
+        id: &str,
+        value: &str,
+        label: impl Into<SharedString>,
+        width: f32,
+        on_change: impl Fn(&mut SettingsModel, &str, Instant) -> Vec<Message> + 'static,
+    ) -> AnyElement {
         let input = self.text_input_min(id, value, "", label, 0.0, on_change);
-        div().w(px(120.0)).child(input).into_any_element()
+        div().w(px(width)).child(input).into_any_element()
     }
 
     // MARK: Time, sliders, formatted text

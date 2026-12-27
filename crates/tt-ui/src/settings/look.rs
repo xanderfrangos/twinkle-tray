@@ -134,7 +134,9 @@ impl Look {
                 text: base(0x000000, 0xffffff),
                 text_mid: base(0x333333, 0xbbbbbb),
                 card_bg: Some(base_a(0xffffff98, 0xffffff0a)),
-                card_border: Some(rgba(0x00000014)),
+                // Drawn in light mode only: on a dark page the edge reads as a
+                // pale line around the card
+                card_border: (!dark).then(|| rgba(0x00000014)),
                 win10_row_bg: base(0xe4e4e4, 0x1f1f1f),
                 child_border: base_a(0x5c5c5c2b, 0x9797972b),
                 control_bg: base_a(0xffffff98, 0xffffff0a),

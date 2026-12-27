@@ -520,10 +520,11 @@ fn time_card(
             None | Some(Value::Null) => "0".to_owned(),
             Some(v) => value_text(Some(v)),
         };
-        let offset_box = ui.number_input(
+        let offset_box = ui.number_input_width(
             &format!("{id}.offset"),
             &offset,
             offset_label.clone(),
+            120.0,
             move |m, text, now| m.set_adjustment_offset(index, text, now),
         );
         div()
@@ -618,7 +619,7 @@ fn time_card(
 
 pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     // ST1: the list of times
-    let mut items = vec![ui.paragraph(ui.t("SETTINGS_TIME_DESC"))];
+    let mut items = vec![ui.paragraph_joined(ui.t("SETTINGS_TIME_DESC"))];
     let can_sun = ui.model().can_use_sun_position();
     let individual = ui.model().setting_bool("adjustmentTimeIndividualDisplays");
     let now = now_ms();

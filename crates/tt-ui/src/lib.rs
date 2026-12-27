@@ -40,6 +40,7 @@ pub mod i18n;
 mod icons;
 mod json;
 pub mod model;
+pub mod motion;
 mod panel;
 pub mod text;
 pub mod theme;

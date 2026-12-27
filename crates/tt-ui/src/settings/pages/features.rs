@@ -616,6 +616,7 @@ fn feature_title(ui: &Ui, glyph_hex: &str, title: &str, toggle: Option<AnyElemen
                 .justify_center()
                 .font_family(look.icon_font)
                 .text_size(px(20.0))
+                .line_height(px(20.0))
                 .font_weight(FontWeight::NORMAL)
                 .children(glyph(glyph_hex)),
         )
@@ -635,13 +636,20 @@ fn feature_card(
     children: Vec<AnyElement>,
 ) -> AnyElement {
     let windows11 = ui.look.windows11;
-    let (title_el, input) = if windows11 {
-        (feature_title(ui, glyph_hex, title, None), input)
+    // Windows 11: the glyph is the card's icon and the toggle its input;
+    // Windows 10 puts the toggle first (`order: -1`)
+    let mut row = Row::new(id);
+    let input = if windows11 {
+        if let Some(icon) = glyph(glyph_hex) {
+            row = row.icon(icon);
+        }
+        row = row.title(title.to_owned());
+        input
     } else {
-        (feature_title(ui, glyph_hex, title, input), None)
+        row = row.title_element(feature_title(ui, glyph_hex, title, input));
+        None
     };
-    let mut row = Row::new(id)
-        .title_element(title_el)
+    let mut row = row
         .label(title.to_owned())
         .expandable()
         .win10_background()
@@ -898,7 +906,8 @@ fn brightness_settings(ui: &mut Ui, key: &str, hwid: &str) -> AnyElement {
             placeholder: "0x10",
             label: label.clone(),
             disabled: false,
-            width: Some(120.0),
+            // `max-width: 120px` lost to the text boxes' `min-width: 235px`
+            width: Some(235.0),
             commit_on_blur: true,
         },
         move |m, event, text, now| match event {
@@ -1161,11 +1170,11 @@ fn display_block(ui: &mut Ui, monitor: &Value) -> AnyElement {
         );
     } else if str_field(monitor, "type") == Some("studio-display") {
         // SF2: not translated
-        parts.push(ui.paragraph(
+        parts.push(ui.paragraph_after_subtitle(
             "Brightness is available for this Studio Display from the brightness panel. DDC/CI features are not supported.",
         ));
     } else {
-        parts.push(ui.paragraph(ui.t("SETTINGS_FEATURES_UNSUPPORTED")));
+        parts.push(ui.paragraph_after_subtitle(ui.t("SETTINGS_FEATURES_UNSUPPORTED")));
     }
     div()
         .w_full()
@@ -1286,9 +1295,9 @@ pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     let monitors = ui.model().monitor_values();
 
     // SF1
-    let mut first = vec![ui.paragraph(ui.t("SETTINGS_FEATURES_DESCRIPTION"))];
+    let mut first = vec![ui.paragraph_joined(ui.t("SETTINGS_FEATURES_DESCRIPTION"))];
     if monitors.is_empty() {
-        first.push(ui.paragraph(ui.t("GENERIC_NO_COMPATIBLE_DISPLAYS")));
+        first.push(ui.paragraph_joined(ui.t("GENERIC_NO_COMPATIBLE_DISPLAYS")));
     }
     for monitor in &monitors {
         first.push(display_block(ui, monitor));

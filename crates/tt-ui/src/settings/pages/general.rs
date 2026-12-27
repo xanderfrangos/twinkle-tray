@@ -224,7 +224,13 @@ fn tray_icons(ui: &mut Ui) -> AnyElement {
     let look = ui.look;
     let accent = ui.model().theme().accent;
     let current = ui.model().setting_str("icon").map(str::to_owned);
-    let mut row = div().flex().flex_row().mx(px(-5.0)).my(px(3.0));
+    // `.icons-row { margin: -7px -5px -11px }`
+    let mut row = div()
+        .flex()
+        .flex_row()
+        .mx(px(-5.0))
+        .mt(px(-7.0))
+        .mb(px(-11.0));
     for (value, image) in TRAY_ICONS.iter() {
         let active = current.as_deref() == Some(*value);
         let focus = ui.focus_handle(&format!("tray-icon-{value}"));

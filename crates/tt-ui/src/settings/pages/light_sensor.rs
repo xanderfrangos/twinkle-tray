@@ -608,7 +608,7 @@ fn monitors_card(ui: &mut Ui) -> AnyElement {
 pub fn render(ui: &mut Ui) -> Vec<AnyElement> {
     schedule_polling(ui);
     let sensor = ui.model().light_sensor();
-    let intro = ui.paragraph(ui.t("SETTINGS_LIGHT_SENSOR_DESC"));
+    let intro = ui.paragraph_joined(ui.t("SETTINGS_LIGHT_SENSOR_DESC"));
 
     // SL3
     let title = ui.t("SETTINGS_LIGHT_SENSOR_ENABLE");

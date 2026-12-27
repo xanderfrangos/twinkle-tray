@@ -9,6 +9,10 @@
 //!                                                    also opens a select and captures it
 //! cargo run -p tt-ui --example settings -- --keys <focus key>:<key>,<key>,… <style> <page>
 //!                                                    also sends keys to a control and captures it
+//! cargo run -p tt-ui --example settings -- --frames <ms>,<ms>,… <style> <page>
+//!                                                    captures the page's animations held at
+//!                                                    those times after it opens
+//!                                                    (`--scroll <px>` scrolls the page first)
 //! ```
 //!
 //! Styles: `win11-dark`, `win11-light`, `win10-dark`, `win10-light`. Pages:
@@ -211,6 +215,8 @@ fn main() {
     let mut picked = Vec::new();
     let mut mica = false;
     let mut open: Option<String> = None;
+    let mut frames: Vec<u64> = Vec::new();
+    let mut scroll = 0.0f32;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
@@ -218,6 +224,13 @@ fn main() {
             "--mica" => mica = true,
             "--open" => open = rest.next().map(|key| format!("{key}:f4")),
             "--keys" => open = rest.next().cloned(),
+            "--scroll" => scroll = rest.next().and_then(|y| y.parse().ok()).unwrap_or(0.0),
+            "--frames" => {
+                frames = rest
+                    .next()
+                    .map(|list| list.split(',').filter_map(|ms| ms.parse().ok()).collect())
+                    .unwrap_or_default();
+            }
             other => picked.push(other.to_owned()),
         }
     }
@@ -233,7 +246,7 @@ fn main() {
         eprintln!("No such style or page.");
         return;
     }
-    let keep_open = !picked.is_empty();
+    let keep_open = !picked.is_empty() && frames.is_empty();
     std::fs::create_dir_all(&out).expect("make the output folder");
 
     // SAFETY: no preconditions; called before any window exists.
@@ -314,6 +327,34 @@ fn main() {
                         .timer(Duration::from_millis(700))
                         .await;
                     let mut name = format!("{}-{}", style.name, page.id());
+                    let capture_to = |name: &str, cx: &mut gpui::AsyncApp| {
+                        let path = out.join(format!("{name}.bmp"));
+                        handle
+                            .update(cx, |_, window, _| {
+                                let raw =
+                                    HasWindowHandle::window_handle(window).map(|h| h.as_raw());
+                                if let Ok(RawWindowHandle::Win32(raw)) = raw {
+                                    let image = capture::capture(HWND(raw.hwnd.get() as _));
+                                    image.write_bmp(&path);
+                                    println!("wrote {}", path.display());
+                                }
+                            })
+                            .ok();
+                    };
+                    if !frames.is_empty() {
+                        view.update(cx, |view, cx| view.scroll_page_to(scroll, cx));
+                        for ms in &frames {
+                            view.update(cx, |view, cx| {
+                                view.hold_motion_at(Some(Duration::from_millis(*ms)), cx);
+                            });
+                            cx.background_executor()
+                                .timer(Duration::from_millis(150))
+                                .await;
+                            capture_to(&format!("{name}-t{ms:03}"), cx);
+                        }
+                        view.update(cx, |view, cx| view.hold_motion_at(None, cx));
+                        continue;
+                    }
                     if let Some(key) = &open {
                         // Keys sent inside the window, to the control's focus
                         let (focus_key, keys) = key.split_once(':').unwrap_or((key, ""));
@@ -357,17 +398,7 @@ fn main() {
                     } else if keep_open {
                         continue;
                     }
-                    let path = out.join(format!("{name}.bmp"));
-                    handle
-                        .update(cx, |_, window, _| {
-                            let raw = HasWindowHandle::window_handle(window).map(|h| h.as_raw());
-                            if let Ok(RawWindowHandle::Win32(raw)) = raw {
-                                let image = capture::capture(HWND(raw.hwnd.get() as _));
-                                image.write_bmp(&path);
-                                println!("wrote {}", path.display());
-                            }
-                        })
-                        .ok();
+                    capture_to(&name, cx);
                 }
             }
             if !keep_open {

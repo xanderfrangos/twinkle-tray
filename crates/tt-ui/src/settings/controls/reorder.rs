@@ -59,6 +59,8 @@ fn row_body(look: &Look, label: &SharedString) -> gpui::Div {
         .gap(px(10.0))
         .p(px(15.0))
         .text_size(px(18.0))
+        // `line-height: 1`, with the 22 px glyph a 21 px line
+        .line_height(px(21.0))
         .font_weight(gpui::FontWeight::SEMIBOLD)
         .child(
             div()

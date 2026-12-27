@@ -11,12 +11,13 @@ use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, CursorStyle, FocusHandle, FontWeight, KeyDownEvent, Role,
     ScrollHandle, SharedString, Subscription, Task, Window, WindowBackgroundAppearance,
-    WindowControlArea, div, point, px, rgb,
+    WindowControlArea, div, point, px, relative, rgb,
 };
 use gpui_component::scroll::ScrollableElement as _;
 use serde_json::Value;
 
 use crate::model::Message;
+use crate::motion::{self, Transition};
 use crate::panel::Send;
 use crate::theme::Fonts;
 
@@ -29,6 +30,19 @@ use super::pages;
 pub const NARROW_WIDTH: f32 = 880.0;
 /// The title bar's height (SW11).
 pub const TITLE_BAR_HEIGHT: f32 = 30.0;
+
+/// Windows 11's page slide in (`pageSectionIn`, 0.6 s).
+const PAGE_IN: Duration = Duration::from_millis(600);
+/// The navigation indicator's grow and fade (`transition: transform 0.2s,
+/// opacity 0.2s`).
+const NAV_INDICATOR: Duration = Duration::from_millis(200);
+/// A card's children sliding in (`settingsOptionChildrenIn`, 0.3 s).
+pub(crate) const CHILDREN_IN: Duration = Duration::from_millis(300);
+/// The expand arrow turning (`transition: transform 0.2s`).
+pub(crate) const ARROW_TURN: Duration = Duration::from_millis(200);
+/// The display cards fading in when Monitor Settings appears
+/// (`sliderFadeIn`, 0.4 s).
+pub(crate) const DISPLAYS_IN: Duration = Duration::from_millis(400);
 
 /// What the settings window needs from the app.
 pub struct SettingsOptions {
@@ -62,6 +76,15 @@ pub struct SettingsWindow {
     pub(crate) controls: Controls,
     page_states: HashMap<TypeId, Box<dyn Any>>,
     scroll: ScrollHandle,
+    /// When the shown page appeared, for its slide in.
+    page_shown: Instant,
+    /// The last page change: the page left, the page shown, and when.
+    nav_change: Option<(Page, Page, Instant)>,
+    /// Cards expanded or collapsed lately: whether they opened, and when.
+    expand_changes: HashMap<String, (bool, Instant)>,
+    /// Holds every animation this long after it began (the example's
+    /// frame captures).
+    motion_at: Option<Duration>,
     flush_task: Option<Task<()>>,
     applied_look: Option<Look>,
     dark_frame: Option<DarkFrame>,
@@ -96,6 +119,10 @@ impl SettingsWindow {
             controls: Controls::default(),
             page_states: HashMap::new(),
             scroll: ScrollHandle::new(),
+            page_shown: Instant::now(),
+            nav_change: None,
+            expand_changes: HashMap::new(),
+            motion_at: None,
             flush_task: None,
             applied_look: None,
             dark_frame: options.dark_frame,
@@ -144,8 +171,14 @@ impl SettingsWindow {
     /// React, so leaving one threw its state away) and asks for the displays
     /// again.
     pub fn set_page(&mut self, page: Page, cx: &mut Context<Self>) {
-        if page != self.model.page() {
+        let from = self.model.page();
+        if page != from {
             self.expanded.clear();
+            self.expand_changes.clear();
+            // React mounted a new page, which played the slide in
+            let now = Instant::now();
+            self.page_shown = now;
+            self.nav_change = Some((from, page, now));
         }
         let messages = self.model.set_page(page);
         self.scroll.set_offset(point(px(0.0), px(0.0)));
@@ -237,10 +270,91 @@ impl SettingsWindow {
 
     /// Expands or collapses a card.
     pub fn toggle_expanded(&mut self, id: &str, cx: &mut Context<Self>) {
-        if !self.expanded.remove(id) {
+        let opening = !self.expanded.remove(id);
+        if opening {
             self.expanded.insert(id.to_owned());
         }
+        self.expand_changes
+            .insert(id.to_owned(), (opening, Instant::now()));
         cx.notify();
+    }
+
+    /// Holds every animation `at` after it began, and draws no more frames
+    /// for them, or with `None` lets them run. For checking the animations
+    /// frame by frame.
+    #[doc(hidden)]
+    pub fn hold_motion_at(&mut self, at: Option<Duration>, cx: &mut Context<Self>) {
+        self.motion_at = at;
+        cx.notify();
+    }
+
+    /// Scrolls the page to `y` px from its top (the example's captures).
+    #[doc(hidden)]
+    pub fn scroll_page_to(&mut self, y: f32, cx: &mut Context<Self>) {
+        self.scroll.set_offset(point(px(0.0), px(-y)));
+        cx.notify();
+    }
+
+    /// How long ago an animation that began at `start` did, as it is drawn.
+    fn since(&self, start: Instant) -> Duration {
+        self.motion_at.unwrap_or_else(|| start.elapsed())
+    }
+
+    /// How long ago the shown page appeared, as it is drawn: React mounted
+    /// a page each time it was shown, which replayed its animations.
+    pub(crate) fn page_age(&self) -> Duration {
+        self.since(self.page_shown)
+    }
+
+    /// How far along an animation that began at `start` is, 0 to 1.
+    fn progress(&self, start: Instant, duration: Duration) -> f32 {
+        let now = start + self.since(start);
+        Transition::new(start, duration).progress(now)
+    }
+
+    /// A card's last expand or collapse, if it is recent enough to still be
+    /// moving: whether it opened, and how long ago.
+    pub(crate) fn expand_change(&self, id: &str) -> Option<(bool, Duration)> {
+        let (opening, at) = self.expand_changes.get(id)?;
+        let ago = self.since(*at);
+        (ago < CHILDREN_IN.max(ARROW_TURN)).then_some((*opening, ago))
+    }
+
+    /// Whether anything is still moving, so the next frame must be drawn.
+    fn animating(&self, look: &Look) -> bool {
+        if self.motion_at.is_some() {
+            return false;
+        }
+        let page = (look.windows11 && self.progress(self.page_shown, PAGE_IN) < 1.0)
+            || (self.model.page() == Page::Monitors && self.page_age() < DISPLAYS_IN);
+        let nav = self
+            .nav_change
+            .is_some_and(|(_, _, at)| self.progress(at, NAV_INDICATOR) < 1.0);
+        let cards = self
+            .expand_changes
+            .values()
+            .any(|(_, at)| self.progress(*at, CHILDREN_IN.max(ARROW_TURN)) < 1.0);
+        page || nav || cards
+    }
+
+    /// How far the navigation indicator of `page` has grown, 0 to 1: it
+    /// grows from its left edge and fades in as the item is chosen, and the
+    /// reverse as another is (SW37).
+    fn indicator_scale(&self, page: Page) -> f32 {
+        let active = self.model.page() == page;
+        let Some((from, to, at)) = self.nav_change else {
+            return if active { 1.0 } else { 0.0 };
+        };
+        let t = motion::ease(self.progress(at, NAV_INDICATOR));
+        if page == to {
+            t
+        } else if page == from {
+            1.0 - t
+        } else if active {
+            1.0
+        } else {
+            0.0
+        }
     }
 
     /// A page's own view state, made with `Default` on first use and kept
@@ -401,13 +515,17 @@ impl SettingsWindow {
         // SW38: Debug is a faint icon with no label until it is shown (or,
         // now, focused)
         let faint = page == Page::Debug && !active && !focused;
-        // SW37
-        let indicator = div()
-            .flex_none()
-            .w(px(if look.windows11 { 3.0 } else { 4.0 }))
-            .h(px(if look.windows11 { 16.0 } else { 23.0 }))
-            .when(look.windows11, |d| d.rounded(px(2.0)))
-            .when(active, |d| d.bg(look.nav_indicator));
+        // SW37: a 4 by 23 px bar at the item's left edge (`.item:before`),
+        // rounded on Windows 11, which grows from the left and fades in
+        let scale = self.indicator_scale(page);
+        let indicator = div().flex_none().w(px(4.0)).h(px(23.0)).child(
+            div()
+                .h_full()
+                .w(px(4.0 * scale))
+                .when(look.windows11, |d| d.rounded(px(2.0)))
+                .bg(look.nav_indicator)
+                .opacity(scale),
+        );
         let mut item = div()
             .id(SharedString::from(format!("nav-{}", page.id())))
             // Fix (checklist SW48): items are reached with Tab and taken with
@@ -431,22 +549,25 @@ impl SettingsWindow {
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, window, cx| {
                 this.nav_key(page, e.keystroke.key.as_str(), window, cx);
             }));
+        // `padding: 8px 10px; margin: 4px 0` around the 23 px indicator on
+        // Windows 11, `padding: 13px` on Windows 10
         if look.windows11 {
             item = item
                 .rounded(px(6.0))
-                .my(px(2.0))
+                .my(px(4.0))
                 .pr(px(10.0))
-                .h(px(36.0))
+                .h(px(39.0))
                 .when(active, |d| {
                     d.when_some(look.nav_active_bg, |d, bg| d.bg(bg))
                 });
         } else {
-            item = item.h(px(44.0)).pr(px(13.0));
+            item = item.h(px(49.0)).pr(px(13.0));
         }
         if page == Page::Debug {
             item = item.mt_auto();
         }
-        let gap = if look.windows11 { 7.0 } else { 9.0 };
+        // The icon starts after the item's padding and the indicator's room
+        let gap = if look.windows11 { 10.0 } else { 13.0 };
         item.child(indicator)
             .child(
                 div()
@@ -561,8 +682,10 @@ impl Render for SettingsWindow {
             .aria_label(self.model.t("SETTINGS_TITLE"))
             .flex_none()
             .h_full()
+            // 300 px (44 px narrow), plus Windows 11's 15 px padding
             .w(px(match (narrow, look.windows11) {
-                (false, _) => 300.0,
+                (false, true) => 315.0,
+                (false, false) => 300.0,
                 (true, true) => 59.0,
                 (true, false) => 44.0,
             }))
@@ -571,10 +694,11 @@ impl Render for SettingsWindow {
             .overflow_hidden()
             .when_some(look.sidebar_bg, |d, bg| d.bg(bg))
             .map(|d| {
+                // As Electron drew them, inside its 1 px window border
                 if look.windows11 {
-                    d.pt(px(45.0)).pb(px(15.0)).pl(px(15.0))
+                    d.pt(px(47.0)).pb(px(15.0)).pl(px(15.0))
                 } else {
-                    d.pt(px(TITLE_BAR_HEIGHT))
+                    d.pt(px(TITLE_BAR_HEIGHT + 2.0))
                 }
             })
             .children(nav_items);
@@ -594,6 +718,21 @@ impl Render for SettingsWindow {
         };
         // SW42
         let max_width = if look.windows11 { 1000.0 } else { 540.0 };
+        // Windows 11 slides each page up 90 px and fades it in
+        // (`pageSectionIn`): the fade takes the first 80 % of the time, both
+        // eased out
+        let (rise, fade) = if look.windows11 {
+            let t = self.progress(self.page_shown, PAGE_IN);
+            (
+                90.0 * (1.0 - motion::ease_out_circ(t)),
+                motion::ease_out_circ(motion::stretch(t, 0.0, 0.8)),
+            )
+        } else {
+            (0.0, 1.0)
+        };
+        if self.animating(&look) {
+            window.request_animation_frame();
+        }
         let page_view = div()
             .id("page")
             .role(Role::TabPanel)
@@ -603,8 +742,15 @@ impl Render for SettingsWindow {
             .min_w_0()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .px(px(20.0))
-            .pt(px(if look.windows11 { 49.0 } else { 60.0 }))
+            // Chromium's 10 px scroll bar took room from the page when it
+            // scrolled; ours is drawn over the page, so leave that room
+            .pl(px(20.0))
+            .pr(px(if f32::from(self.scroll.max_offset().y) > 0.0 {
+                30.0
+            } else {
+                20.0
+            }))
+            .pt(px(if look.windows11 { 51.0 } else { 62.0 }))
             .pb(px(20.0))
             .child(
                 div()
@@ -618,6 +764,9 @@ impl Render for SettingsWindow {
                             .max_w(px(max_width))
                             .flex()
                             .flex_col()
+                            .relative()
+                            .top(px(rise))
+                            .opacity(fade)
                             .children(content),
                     ),
             )
@@ -633,6 +782,9 @@ impl Render for SettingsWindow {
             // GPUI 0.3.0 leaves DirectWrite's kerning off; Chromium has it on
             .font_features(crate::text::kerning())
             .text_size(px(14.0))
+            // Chromium's `line-height: normal` for Segoe UI: its ascent and
+            // descent, 2724/2048 of the size (GPUI's default is 1.618)
+            .line_height(relative(2724.0 / 2048.0))
             .font_weight(FontWeight::NORMAL)
             .text_color(look.text)
             .when_some(look.window_bg, |d, bg| d.bg(bg))

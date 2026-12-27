@@ -1583,7 +1583,11 @@ checkMonitorFeatures = async (monitor, skipCache = false, ddcciMethod = "accurat
             ]
             for(const [code, setting] of defaultFeatures) {
                 if(shouldAbort()) return {}
-                features[vcpStr(code)] = await checkVCPIfEnabled(monitor, code, setting, skipCache)
+                // Enabled controls may already have been read in this scan.
+                // Input selections in particular are never cached across scans.
+                const key = vcpStr(code)
+                if (features[key]) continue
+                features[key] = await checkVCPIfEnabled(monitor, code, setting, skipCache)
                 if(shouldAbort()) return {}
             }
         }
@@ -1870,7 +1874,7 @@ async function checkVCP(monitor, code, skipCacheWrite = false, useCachedOnError 
     if(isDDCBlocked(monitor)) return false;
     try {
         let result = ddcci._getVCP(monitor, parseInt(vcpString))
-        if (code === 96) return getMonitorInputs(monitor, result[0])
+        if (vcpString === "0x60") return getMonitorInputs(monitor, result[0])
         if (!skipCacheWrite) {
             if (!vcpCache[monitor]) vcpCache[monitor] = {};
             vcpCache[monitor]["vcp_" + vcpString] = result
@@ -1891,24 +1895,13 @@ async function checkVCP(monitor, code, skipCacheWrite = false, useCachedOnError 
     }
 }
 
-// Input lists come from the capabilities string the last refresh left in the
-// native cache, so no refresh is needed for a monitor it found. The list is only
-// rebuilt when flushvcp cleared it after the handles were opened.
+// The scan already parsed the input list. Asking the native module to
+// parse it again can crash the entire worker on some displays (#1365).
 function getMonitorInputs(monitor, currentInput) {
-    try {
-        return ddcci.getMonitorInputs(monitor, currentInput)
-    } catch (e) {
-        if (!e?.message?.startsWith("Monitor not found")) throw e
-    }
-    withDDCSentinel("refresh", false, () =>
-        ddcci._refresh(
-            (shouldEnrichCapabilities() ? "accurate" : determineDDCCIMethod()),
-            true,
-            !settings.disableHighLevel,
-            getDDCBlockedKeys()
-        )
-    )
-    return ddcci.getMonitorInputs(monitor, currentInput)
+    const codes = monitorReports[monitor]?.["0x60"]
+    if (!Array.isArray(codes)) return false
+    const inputs = [...new Set(codes)].filter(code => Number.isInteger(code) && code >= 0 && code <= 0xFFFF)
+    return inputs.length ? [currentInput, inputs] : false
 }
 
 async function setVCP(monitor, code, value) {

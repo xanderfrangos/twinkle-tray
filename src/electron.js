@@ -4891,8 +4891,12 @@ function setTrayPercent() {
     let total = 0
     let count = 0
     for (const monitor of Object.values(monitors)) {
-      if (!isVisibleBrightnessMonitor(monitor) || !Number.isFinite(monitor.brightness)) continue
-      total += monitor.brightness
+      if (!isVisibleBrightnessMonitor(monitor)) continue
+      // Cycle hotkeys can supply the level as a numeric string.
+      let level = monitor.brightness
+      if (typeof level === "string" && level.trim()) level = Number(level)
+      if (!Number.isFinite(level)) continue
+      total += level
       count++
     }
     const percentage = count ? ` (${Math.round(total / count)}%)` : ""

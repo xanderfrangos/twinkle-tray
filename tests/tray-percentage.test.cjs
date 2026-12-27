@@ -54,6 +54,19 @@ test('the tooltip includes Studio Display, software and usable gamma sliders', (
     assert.equal(context.tray.tooltip, 'Twinkle Tray (43%)')
 })
 
+test('cycle hotkey values count as numbers, including zero, while missing readings are ignored', () => {
+    const context = createContext({
+        left: { key: 'left', type: 'ddcci', brightness: '0' },
+        blank: { key: 'blank', type: 'ddcci', brightness: ' ' },
+        missing: { key: 'missing', type: 'wmi', brightness: null }
+    })
+    assert.equal(context.tray.tooltip, 'Twinkle Tray (0%)')
+    context.monitors.left.brightness = '54'
+    context.monitors.right = { key: 'right', type: 'ddcci', brightness: 26 }
+    context.setTrayPercent()
+    assert.equal(context.tray.tooltip, 'Twinkle Tray (40%)')
+})
+
 test('the tooltip drops its percentage when no visible displays remain', () => {
     const context = createContext({ laptop: { key: 'laptop', type: 'wmi', brightness: 0 } })
     context.setTrayPercent()

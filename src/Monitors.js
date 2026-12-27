@@ -278,9 +278,11 @@ async function handleMonitorMessage(data) {
             canUseWmiBridge = data.value
         } else if (data.type === "getVCP") {
             getDDCCI()
-            const vcp = await checkVCP(data.monitor, data.code)
+            // A read-modify-write operation needs a fresh value. Do not
+            // substitute a cached value when this read failed.
+            const vcp = await checkVCP(data.monitor, data.code, false, false)
             process.send({
-                type: `getVCP::${data.monitor}::${data.code}`,
+                type: `getVCP::${data.requestId}`,
                 monitor: data.monitor,
                 code: data.code,
                 value: vcp

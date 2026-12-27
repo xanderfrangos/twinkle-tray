@@ -580,35 +580,53 @@ function stopMonitorThread() {
   return stopPromise
 }
 
-async function getVCP(monitor, code) {
+let vcpRequestId = 0
+async function getVCP(monitor, code, forOffset = false) {
+  const vcpParsed = parseInt(code)
+  const hwid = typeof monitor === "string" ? monitor : monitor?.hwid?.join("#")
+  if (!hwid || !vcpParsed) return -1
+
+  // While rapid taps are throttled, the display still reports the old
+  // value. Accumulate steps on the pending hotkey for this control only.
+  if (forOffset) {
+    const target = `${monitor.id}::0x${vcpParsed.toString(16)}`
+    const pending = brightnessThrottleTargets.get(target)?.pending
+    if (pending?.vcp === vcpParsed && !pending.raw) return pending.level
+  }
+
   // Offset/cycle hotkeys need a real value; don't let a synchronous
   // capabilities request turn their three-second timeout into -1.
   await waitForMonitorWorkerIdle()
-  return new Promise((resolve, reject) => {
-    if (!monitor || !code) resolve(-1);
-    const vcpParsed = parseInt(`0x${parseInt(code).toString(16).toUpperCase()}`)
-    const hwid = (typeof monitor === "object" ? monitor.hwid.join("#") : monitor)
-    const timeout = setTimeout(() => {
-      resolve(-1) // Timed out
-    }, 3000)
-    monitorsThread.once(`getVCP::${hwid}::${vcpParsed}`, data => {
+  return new Promise(resolve => {
+    // A late reply to a timed-out read must never complete the next read.
+    const requestId = ++vcpRequestId
+    const event = `getVCP::${requestId}`
+    const worker = monitorsThreadReal
+    const finish = (value = -1) => {
       clearTimeout(timeout)
-      // Write VCP values to monitor object
-      if(data?.value?.[0] != undefined) {
-        try {
-          const feature = monitors[hwid?.split("#")[2]]?.features?.[vcpStr(vcpParsed)]
-          if (Array.isArray(feature)) feature[0] = data.value[0]
-        } catch(e) {
-          console.log(e)
-        }
-      }
-      resolve(data?.value?.[0])
-    })
-    monitorsThread.send({
-      type: "getVCP",
-      code: vcpParsed,
-      monitor: hwid
-    })
+      monitorsEventEmitter.removeListener(event, onReply)
+      worker?.removeListener("exit", failed)
+      worker?.removeListener("error", failed)
+      resolve(value)
+    }
+    const failed = () => finish()
+    const onReply = data => {
+      const value = data?.value?.[0]
+      if (!Number.isFinite(value) || value < 0) return failed()
+      const feature = monitors[hwid.split("#")[2]]?.features?.[vcpStr(vcpParsed)]
+      if (Array.isArray(feature)) feature[0] = value
+      finish(value)
+    }
+    const timeout = setTimeout(failed, 3000)
+    monitorsEventEmitter.once(event, onReply)
+    worker?.once("exit", failed)
+    worker?.once("error", failed)
+    try {
+      Promise.resolve(monitorsThread.send({ type: "getVCP", requestId, code: vcpParsed, monitor: hwid }))
+        .then(sent => { if (!sent) failed() }, failed)
+    } catch {
+      failed()
+    }
   })
 }
 
@@ -1926,15 +1944,10 @@ async function doHotkey(hotkey, options = {}) {
                   currentValue = monitor.brightness
                 } else if (action.target === "sdr") {
                   currentValue = monitor.sdrLevel ?? 0
-                } else if (action.target === "contrast") {
-                  currentValue = await getVCP(monitor, parseInt("0x12"))
-                } else if (action.target === "volume") {
-                  currentValue = await getVCP(monitor, parseInt("0x62"))
-                } else if (action.target === "powerState") {
-                  currentValue = await getVCP(monitor, parseInt("0xD6"))
                 } else {
-                  // Get VCP
-                  currentValue = await getVCP(monitor, parseInt(action.target))
+                  const code = { contrast: 0x12, volume: 0x62, powerState: 0xD6 }[action.target] ?? parseInt(action.target)
+                  currentValue = await getVCP(monitor, code, true)
+                  if (!Number.isFinite(currentValue) || currentValue < 0) continue
                 }
                 newValue = currentValue + parseInt(action.value);
               } else if (action.type === "cycle") {
@@ -3731,6 +3744,7 @@ async function turnOffDisplayDDC(hwid, toggle = false) {
     const offVal = parseInt(settings.ddcPowerOffValue)
     if (toggle) {
       const currentValue = await getVCP(hwid, 0xD6)
+      if (currentValue < 0) return false
       if (currentValue > 1) {
         monitorsThread.send({
           type: "vcp",

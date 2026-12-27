@@ -2708,6 +2708,7 @@ enrichMonitorCapabilitiesJob = async (generation) => {
 
 let lastRefreshMonitors = 0
 let lastCompletedRefresh = 0
+let startupBrightnessPending = false
 let monitorRefreshGeneration = 0
 let activeCapabilitiesEnrichment = 0
 let activeCapabilitiesEnrichmentPromise = false
@@ -3171,6 +3172,10 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
       if (!handedToEnrichment) setIsRefreshing(false)
     }
     flushQueuedMonitorCommands()
+  }
+  if (startupBrightnessPending && lastCompletedRefresh) {
+    startupBrightnessPending = false
+    applyStartupBrightness()
   }
   return monitors;
 }
@@ -3702,6 +3707,8 @@ function setRecentlyInteracted(hasInteracted) {
   if(!hasInteracted) {
     hasRecentlyInteracted = false
   } else {
+    // Don't replay a delayed startup restore over the user's changes.
+    startupBrightnessPending = false
     hasRecentlyInteracted = setTimeout(() => {
       hasRecentlyInteracted = false
     }, 5000)
@@ -4694,6 +4701,14 @@ if(isDev) {
   require("./parcelAPI")("dev", 1)
 }
 
+function applyStartupBrightness() {
+  if (settings.brightnessAtStartup) setKnownBrightness()
+  if (settings.checkTimeAtStartup) {
+    lastTimeEvent = false
+    setTimeout(() => handleBackgroundUpdate(true), 3500)
+  }
+}
+
 app.on("ready", async () => {
   await getAllLanguages()
   await getThemeRegistry()
@@ -4722,11 +4737,10 @@ app.on("ready", async () => {
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
 
-    if (settings.brightnessAtStartup) setKnownBrightness();
-    if (settings.checkTimeAtStartup) {
-      lastTimeEvent = false;
-      setTimeout(() => handleBackgroundUpdate(true), 3500)
-    }
+    // A failed initial refresh can finish before the replacement worker
+    // discovers the displays. Only the brightness steps need to wait.
+    if (lastCompletedRefresh) applyStartupBrightness()
+    else startupBrightnessPending = !hasRecentlyInteracted
     restartBackgroundUpdate()
   
     // Set startup grace period to prevent delayed handlers from overwriting current brightness
@@ -6071,7 +6085,7 @@ function handleBackgroundUpdate(force = false) {
     sendMicaWallpaper()
 
     // Time of Day Adjustments
-    if (settings.adjustmentTimes.length > 0 && !userIdleDimmed) {
+    if (!startupBrightnessPending && settings.adjustmentTimes.length > 0 && !userIdleDimmed) {
       applyCurrentAdjustmentEvent(force, false)
     }
   } catch (e) {

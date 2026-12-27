@@ -82,3 +82,45 @@ test('failed sends and timeouts release the refresh listener', async () => {
     await assert.rejects(refresh(), /not available/)
     checkCleanup()
 })
+
+test('startup brightness waits for a successful inventory and runs only once', async () => {
+    const nodes = ast.program.body.filter(n =>
+        n.expression?.arguments?.[0]?.value === 'ready' ||
+        ['refreshMonitors', 'applyStartupBrightness', 'setRecentlyInteracted'].includes(n.id?.name))
+    const code = nodes.map(n => source.slice(n.start, n.end)).join('\n')
+    for (const interact of [false, true]) {
+        let start, ready, available = false
+        const timers = [], restores = []
+        const context = {
+            app: { on: (_, fn) => start = fn },
+            monitorsThread: { once: (_, fn) => ready = fn, send() {} },
+            getAllLanguages() {}, getThemeRegistry() {}, getLocalization() {}, showIntro() {},
+            createPanel() {}, doWMIBridgeTest() {}, startMonitorThread: () => true, T: { getString() {} },
+            settings: { brightnessAtStartup: true, checkTimeAtStartup: true },
+            monitors: {}, lastCompletedRefresh: 0, monitorRefreshGeneration: 0, monitorsThreadReady: true,
+            isWindowsUserIdle: false, pausedMonitorUpdates: false, activeCapabilitiesEnrichmentPromise: false,
+            queuedRefreshPromise: false, shouldShowPanel: false, hasEnabledLinkedFeatures: () => false,
+            startupBrightnessPending: false, hasRecentlyInteracted: false, isRefreshing: true,
+            setIsRefreshing(value) { context.isRefreshing = value }, flushQueuedMonitorCommands() {},
+            async refreshMonitorsJob() {
+                if (!available) throw new Error('worker exited')
+                return { monitors: { display: {} } }
+            },
+            commitRefreshedMonitors(monitors) { context.monitors = monitors; context.lastCompletedRefresh = Date.now() },
+            setKnownBrightness() { restores.push(Object.keys(context.monitors)) },
+            restartBackgroundUpdate() {}, addEventListeners() {}, setTimeout(fn, delay) { timers.push(delay) }
+        }
+        vm.runInNewContext(code, context)
+        await start()
+        await ready()
+        assert.deepEqual(restores, [])
+        assert.ok(timers.includes(5000)) // Event listeners can still start.
+        assert.ok(!timers.includes(3500)) // The startup schedule check needs displays.
+        if (interact) context.setRecentlyInteracted(true)
+        available = true
+        await context.refreshMonitors(true)
+        await context.refreshMonitors(true)
+        assert.deepEqual(restores, interact ? [] : [['display']])
+        assert.equal(timers.filter(delay => delay === 3500).length, interact ? 0 : 1)
+    }
+})

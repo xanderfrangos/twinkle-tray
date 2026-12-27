@@ -11,7 +11,8 @@ module.exports = {
     BrightnessKeys: {
         register: BrightnessKeys.register,
         unregister: BrightnessKeys.unregister,
-        getKey: BrightnessKeys.getKey
+        getKey: BrightnessKeys.getKey,
+        hidePopup: BrightnessKeys.hidePopup
     },
     WindowUtils: {
         setWindowPos: WindowUtils.setWindowPos,

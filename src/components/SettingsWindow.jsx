@@ -1613,6 +1613,7 @@ export default class SettingsWindow extends PureComponent {
                                         <>
                                             <p>⚠️ <em>{T.t("SETTINGS_HOTKEYS_NATIVE_BRIGHTNESS_WARN")}</em></p>
                                             <p><em>{T.t("SETTINGS_HOTKEYS_NATIVE_BRIGHTNESS_CHECK")}</em></p>
+                                            <SettingsOption title={T.t("SETTINGS_HOTKEYS_HIDE_WINDOWS_POPUP_TITLE")} description={T.t("SETTINGS_HOTKEYS_HIDE_WINDOWS_POPUP_DESC")} input={this.renderToggle("hideWindowsBrightnessPopup")} />
                                         </>
                                     ) : null}
                                     <div className="hotkey-monitors">

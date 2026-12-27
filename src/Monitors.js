@@ -201,6 +201,18 @@ async function handleMonitorMessage(data) {
                 unreadable,
                 requestId: data.requestId
             })
+        } else if (data.type === "readPanelInputs") {
+            // Only ask for the current source. Keep the previous selection on
+            // a failed read and leave brightness and other controls alone.
+            const inputs = {}
+            for (const monitor of Object.values(monitors)) {
+                if (!data.ids.includes(monitor.id) || !monitor.features) continue
+                const input = await checkVCP(monitor.id, 0x60, false, false)
+                if (!Number.isInteger(input?.[0]) || !input[1].includes(input[0])) continue
+                monitor.features["0x60"] = input
+                inputs[monitor.id] = input[0]
+            }
+            process.send({ type: "panelInputs", inputs, generation: data.generation, readStartedAt: data.readStartedAt })
         } else if (data.type === "enrichMonitorCapabilities") {
             const results = await enrichMonitorCapabilities()
             if (results) lastRefresh = deepCopy(results)

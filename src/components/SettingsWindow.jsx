@@ -17,7 +17,7 @@ import Markdown from 'markdown-to-jsx';
 import TranslateReact from "../TranslateReact"
 import MonitorInfo from "./MonitorInfo"
 import MonitorFeatures from "./MonitorFeatures"
-import { SettingsOption, SettingsChild } from "./SettingsOption";
+import { SettingsOption, SettingsChild, SettingsOptionLabel } from "./SettingsOption";
 import SafeRender from "./SafeRender";
 import { getMonitorName, isAdjustableDisplay, displayLevel } from './utilts/monitor.util';
 import { LightSensorSettings } from "./light-sensor/LightSensorSettings";
@@ -404,9 +404,9 @@ export default class SettingsWindow extends PureComponent {
             }
         ]
         return items.map((item, index) => {
-            return (<div key={item.id} className="item" data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); }}>
-                <div className="icon" dangerouslySetInnerHTML={{ __html: (item.icon || "&#xE770;") }}></div><div className="label">{item.label || `Item ${index}`}</div>
-            </div>)
+            return (<button type="button" key={item.id} aria-current={this.isSection(item.id) ? "page" : undefined} className="item" data-active={this.isSection(item.id)} data-type={item.type || "none"} onClick={() => { this.setState({ activePage: item.id }); window.currentSettingsPage = item.id; this.scrollToTop(); window.reloadReactMonitors(); window.requestMonitors(); }}>
+                <div aria-hidden="true" className="icon" dangerouslySetInnerHTML={{ __html: (item.icon || "&#xE770;") }}></div><div className="label">{item.label || `Item ${index}`}</div>
+            </button>)
         })
     }
 
@@ -1328,7 +1328,7 @@ export default class SettingsWindow extends PureComponent {
         const isActive = (this.state.rawSettings?.[setting] ? true : false)
         const isVisiblyActive = (inverse ? !isActive : isActive)
         return (<div className="inputToggle-generic" data-textside={textSide}>
-            <input onChange={(e) => { this.setSetting(setting, e.target.checked) }} checked={isActive} data-checked={isVisiblyActive} type="checkbox" />
+            <SettingsOptionLabel.Consumer>{labelId => <input aria-labelledby={labelId} onChange={(e) => { this.setSetting(setting, e.target.checked) }} checked={isActive} data-checked={isVisiblyActive} type="checkbox" />}</SettingsOptionLabel.Consumer>
             <div className="text">{(isVisiblyActive ? T.t("GENERIC_ON") : T.t("GENERIC_OFF"))}</div>
         </div>)
     }
@@ -1343,9 +1343,9 @@ export default class SettingsWindow extends PureComponent {
                 <div className="window-base" data-theme={window.settings.theme || "default"}>
                     <Titlebar title={T.t("SETTINGS_TITLE")} />
                     <div className="window-base-inner">
-                        <div id="sidebar">
+                        <nav id="sidebar" aria-label={T.t("SETTINGS_TITLE")}>
                             {this.getSidebar()}
-                        </div>
+                        </nav>
                         <div id="page" ref={this.settingsPageRef}>
 
                             <SettingsPage current={this.state.activePage} id="general">

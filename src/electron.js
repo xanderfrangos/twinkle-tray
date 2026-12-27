@@ -1399,6 +1399,10 @@ function processSettings(newSettings = {}, sendUpdate = true) {
       doRestartPanel = true
     }
 
+    if (newSettings.hideDisplays !== undefined) {
+      setTrayPercent()
+    }
+
     if (newSettings.icon !== undefined) {
       if (tray) {
         tray.setImage(getTrayIconPath())
@@ -2057,6 +2061,12 @@ function hotkeyOverlayStart(timeout = 3000, force = true) {
   hotkeyOverlayTimeout = setTimeout(() => hotkeyOverlayHide(force), timeout)
 }
 
+function isVisibleBrightnessMonitor(monitor) {
+  if (!monitor || settings.hideDisplays?.[monitor.key] === true) return false
+  return monitor.type === "ddcci" || monitor.type === "studio-display" ||
+    monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)
+}
+
 async function hotkeyOverlayShow() {
   if (currentOverlayType() === "disabled") return false;
   if (!mainWindow) return false;
@@ -2068,10 +2078,7 @@ async function hotkeyOverlayShow() {
   setAlwaysOnTop(true)
   sendToAllWindows("display-mode", "overlay")
   panelState = "overlay"
-  let monitorCount = 0
-  Object.values(monitors).forEach((monitor) => {
-    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
-  })
+  let monitorCount = Object.values(monitors).filter(isVisibleBrightnessMonitor).length
 
   if (monitorCount && settings.linkedLevelsActive) {
     monitorCount = 1
@@ -4770,7 +4777,7 @@ function createTray() {
 
   const { Tray } = require('electron')
   tray = new Tray(getTrayIconPath())
-  tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : ""))
+  setTrayPercent()
   setTrayMenu()
   tray.on("click", async () => toggleTray(true))
 
@@ -4879,21 +4886,17 @@ function getDebugTrayMenuItems() {
 }
 
 function setTrayPercent() {
+  if (!tray) return
   try {
-    if (tray) {
-      let averagePerc = 0
-      let i = 0
-      for (let key in monitors) {
-        if (monitors[key].type === "ddcci" || monitors[key].type === "wmi" || monitors[key].type === "software" || usesGammaSlider(monitors[key])) {
-          i++
-          averagePerc += monitors[key].brightness
-        }
-      }
-      if (i > 0) {
-        averagePerc = Math.round(averagePerc / i)
-        tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : "") + ' (' + averagePerc + '%)')
-      }
+    let total = 0
+    let count = 0
+    for (const monitor of Object.values(monitors)) {
+      if (!isVisibleBrightnessMonitor(monitor) || !Number.isFinite(monitor.brightness)) continue
+      total += monitor.brightness
+      count++
     }
+    const percentage = count ? ` (${Math.round(total / count)}%)` : ""
+    tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : "") + percentage)
   } catch (e) {
     console.log(e)
   }

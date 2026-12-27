@@ -2565,45 +2565,53 @@ const setIsRefreshing = (newValue, lockSliders = false) => {
   slidersLocked = (isRefreshing && lockSliders)
   sendToAllWindows("sliders-locked", slidersLocked)
 }
-// The refresh that turned isRefreshing on, so only it turns it off. A refresh
-// whose monitor process was stopped times out later, possibly while a newer
-// refresh is running. stopMonitorThread clears this.
+// Only the refresh that turned isRefreshing on should turn it off.
+// stopMonitorThread clears this before a replacement can start refreshing.
 let activeRefresh = false
 
 
 refreshMonitorsJob = async (fullRefresh = false, generation = 0) => {
-  return await new Promise((resolve, reject) => {
-    try {
-      const cleanup = () => {
-        clearTimeout(timeout)
-        monitorsEventEmitter.removeListener("refreshMonitors", listener)
-      }
-      const listener = data => {
-        if (data?.generation !== generation) return
-        cleanup()
-        resolve(data)
-      }
-      const timeout = setTimeout(() => {
-        cleanup()
-        reject("Monitor thread timed out.")
-      }, 60000)
-      monitorsEventEmitter.on("refreshMonitors", listener)
+  // The channel may have closed since refreshMonitors checked readiness.
+  let worker = monitorsThreadReal
+  if (!(worker?.connected && worker.exitCode === null)) {
+    worker = startMonitorThread()
+    if (worker) await waitForMonitorThreadReady(worker)
+  }
+  if (!worker?.connected || worker !== monitorsThreadReal) {
+    throw new Error("Monitor worker is not available for refresh.")
+  }
 
-      Promise.resolve(monitorsThread.send({
-        type: "refreshMonitors",
-        fullRefresh,
-        generation
-      })).then(sent => {
-        if (sent !== false) return
-        cleanup()
-        reject("Monitor thread failed to send.")
-      }).catch(() => {
-        cleanup()
-        reject("Monitor thread failed to send.")
-      })
+  return await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout)
+      monitorsEventEmitter.removeListener("refreshMonitors", listener)
+      worker.removeListener("exit", workerStopped)
+      worker.removeListener("error", workerStopped)
+      worker.removeListener("disconnect", workerStopped)
+    }
+    const listener = data => {
+      if (data?.generation !== generation) return
+      cleanup()
+      resolve(data)
+    }
+    const workerStopped = () => {
+      cleanup()
+      reject(new Error("Monitor worker stopped during refresh."))
+    }
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new Error("Monitor thread timed out."))
+    }, 60000)
+
+    try {
+      monitorsEventEmitter.on("refreshMonitors", listener)
+      worker.once("exit", workerStopped)
+      worker.once("error", workerStopped)
+      worker.once("disconnect", workerStopped)
+      worker.send({ type: "refreshMonitors", fullRefresh, generation })
     } catch (e) {
       cleanup()
-      reject("Monitor thread failed to send.")
+      reject(e)
     }
   })
 }

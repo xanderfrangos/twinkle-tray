@@ -23,6 +23,8 @@
 #[allow(dead_code)]
 #[path = "support/capture.rs"]
 mod capture;
+#[path = "support/scene.rs"]
+mod scene;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -33,42 +35,13 @@ use gpui::{
     Bounds, PlatformInput, ScrollDelta, ScrollEvent, WindowBounds, WindowOptions, point, px,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use scene::{STYLES, Style, colors, localization, theme};
 use serde_json::{Value, json};
 use tt_ui::settings::{self, AppInfo, Page, SettingsOptions, SettingsWindow};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
-
-#[derive(Clone, Copy)]
-struct Style {
-    name: &'static str,
-    win11: bool,
-    dark: bool,
-}
-
-const STYLES: [Style; 4] = [
-    Style {
-        name: "win11-dark",
-        win11: true,
-        dark: true,
-    },
-    Style {
-        name: "win11-light",
-        win11: true,
-        dark: false,
-    },
-    Style {
-        name: "win10-dark",
-        win11: false,
-        dark: true,
-    },
-    Style {
-        name: "win10-light",
-        win11: false,
-        dark: false,
-    },
-];
 
 fn monitors() -> Value {
     json!({
@@ -136,46 +109,6 @@ fn settings(style: Style) -> Value {
         "branch": "master",
         "logging": true, "useWin32Event": true, "checkVCPWaitMS": 20, "scrollFlyoutAmount": 2,
         "idleRestoreSeconds": 0, "wakeRestoreSeconds": 0, "hardwareRestoreSeconds": 0
-    })
-}
-
-fn theme(style: Style) -> Value {
-    let light = u32::from(!style.dark);
-    json!({
-        "AppsUseLightTheme": light,
-        "EnableTransparency": 1,
-        "SystemUsesLightTheme": light,
-        "ColorPrevalence": 0,
-        "UseAcrylic": true,
-    })
-}
-
-fn colors() -> Value {
-    let c = |hex: &str| json!({ "hex": hex });
-    json!({
-        "accent": c("#0078d4"), "lighter": "#B3DDFF", "light": "#0A93FF", "medium": "#0089F5",
-        "mediumDark": "#085DA0", "dark": "#074D85", "transparent": "rgb(7, 78, 133)",
-        "accentDark1": c("#005a9e"), "accentDark2": c("#004275"), "accentDark3": c("#002642"),
-        "accentLight1": c("#0099bc"), "accentLight2": c("#60cdff"), "accentLight3": c("#99ebff"),
-    })
-}
-
-fn localization() -> Value {
-    let path = format!(
-        "{}/../../src/localization/en.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let english: Value = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(json!({}));
-    json!({
-        "desired": english,
-        "default": english,
-        "languages": [
-            { "id": "en", "name": "English" }, { "id": "de", "name": "Deutsch" },
-            { "id": "ar", "name": "العربية" }
-        ],
     })
 }
 

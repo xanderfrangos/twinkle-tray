@@ -1,8 +1,7 @@
 //! The Windows theme and accent colours. Port of `src/electron.js`:
 //! `determineTheme` (2292), `getThemeRegistry` (2525), `getTrayIconPath`
 //! (2581), `getAccentColors` (2590), `handleAccentChange` (5557) and the
-//! theme listeners of `addEventListeners` (5537), with the maths of the
-//! `color` npm library (4.2.3) that `getAccentColors` uses.
+//! theme listeners of `addEventListeners` (5537).
 //!
 //! The registry, the accent colour and the tray icon go through
 //! [`crate::shell::ShellPlatform`]; what is read, sent and kept is here.
@@ -138,59 +137,33 @@ impl App {
     }
 }
 
-/// `getAccentColors()` from what Windows gave: `systemPreferences
-/// .getAccentColor()` (`rrggbbaa`; `None` where it threw) and the
-/// `windows-accent-colors` palette (each entry becomes `{ r, g, b, hex }`,
-/// and a palette `accent` replaces the computed one, as `Object.assign`
-/// does).
+/// `getAccentColors()` from what Windows gave: the colorization colour
+/// (`rrggbbaa`; `None` where it couldn't be read) and Windows' accent
+/// palette (each entry becomes `{ r, g, b, hex }`; a palette `accent`
+/// replaces the computed one).
 ///
-/// Port: an accent that isn't hex made the `color` library throw, and the
-/// colours were never sent; it falls back to the default accent here.
+/// The computed part is the colorization colour with its lightness kept
+/// between 40% and 60% (`accent`), and at 48% (`medium`). Electron also
+/// sent `lighter`, `light`, `mediumDark`, `dark` and `transparent` for its
+/// CSS; nothing reads them now. An accent that isn't hex falls back to the
+/// default accent.
 pub fn accent_colors(accent: Option<&str>, palette: &[(String, [u8; 3])]) -> Js {
-    let detected = accent
-        .filter(|a| a.encode_utf16().count() == 8)
+    let rgb = accent
+        .filter(|a| a.len() == 8)
         .and_then(|a| a.get(..6))
-        .and_then(Color::from_hex)
-        .unwrap_or(Color::new(Model::Rgb, [0.0, 120.0, 215.0]));
-    let accent = detected;
-    let match_lumi = |color: Color, level: f64| {
-        let mut adjusted = color.hsl();
-        adjusted.c[2] = level * 100.0;
-        adjusted
+        .and_then(parse_rgb)
+        .unwrap_or([0, 120, 215]);
+    let [h, s, l] = rgb_to_hsl(rgb.map(f64::from));
+    let at_lightness = |level: f64| hex(hsl_to_rgb([h, s, level]).map(|v| v.round() as u8));
+    let adjusted = if (40.0..=60.0).contains(&l) {
+        hex(rgb)
+    } else {
+        at_lightness(l.clamp(40.0, 60.0))
     };
-    let mut adjusted_accent = accent;
-    if accent.hsl().c[2] > 60.0 {
-        adjusted_accent = match_lumi(accent, 0.6);
-    }
-    if accent.hsl().c[2] < 40.0 {
-        adjusted_accent = match_lumi(accent, 0.4);
-    }
-
-    // Start w/ old format
     let out = obj([
-        ("accent", adjusted_accent.hex().into()),
-        ("lighter", match_lumi(accent, 0.85).hex().into()),
-        ("light", match_lumi(accent, 0.52).hex().into()),
-        ("medium", match_lumi(accent, 0.48).hex().into()),
-        (
-            "mediumDark",
-            match_lumi(accent, 0.33).desaturate(0.1).hex().into(),
-        ),
-        (
-            "dark",
-            match_lumi(accent, 0.275).desaturate(0.1).hex().into(),
-        ),
-        (
-            "transparent",
-            match_lumi(accent, 0.275)
-                .desaturate(0.1)
-                .rgb()
-                .string()
-                .into(),
-        ),
+        ("accent", adjusted.into()),
+        ("medium", at_lightness(48.0).into()),
     ]);
-
-    // Merge in new format
     for (name, [r, g, b]) in palette {
         out.put(
             name,
@@ -205,147 +178,15 @@ pub fn accent_colors(accent: Option<&str>, palette: &[(String, [u8; 3])]) -> Js 
     out
 }
 
-/// The two models of the `color` library that `getAccentColors` uses.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Model {
-    Rgb,
-    Hsl,
+/// Six hex digits as `[r, g, b]`.
+fn parse_rgb(hex: &str) -> Option<[u8; 3]> {
+    let byte = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
+    Some([byte(0)?, byte(2)?, byte(4)?])
 }
 
-/// A `Color` object: its model and its three channels. Built through
-/// [`Color::new`], which clamps the channels as the library's constructor
-/// does; writing to `c` afterwards is unclamped, like writing to
-/// `color.color[i]`.
-#[derive(Debug, Clone, Copy)]
-struct Color {
-    model: Model,
-    c: [f64; 3],
-}
-
-/// `Math.max(lo, Math.min(hi, v))`.
-fn limit(v: f64, hi: f64) -> f64 {
-    tt_settings::js::clamp(v, 0.0, hi)
-}
-
-impl Color {
-    /// `new Color(channels, model)`, with the library's limiters.
-    fn new(model: Model, c: [f64; 3]) -> Self {
-        let c = match model {
-            Model::Rgb => c.map(|v| limit(v, 255.0)),
-            Model::Hsl => [
-                ((c[0] % 360.0) + 360.0) % 360.0,
-                limit(c[1], 100.0),
-                limit(c[2], 100.0),
-            ],
-        };
-        Self { model, c }
-    }
-
-    /// `Color("#" + hex, "hex")` for six hex digits.
-    fn from_hex(hex: &str) -> Option<Self> {
-        if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return None;
-        }
-        let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok().map(f64::from);
-        Some(Self::new(Model::Rgb, [byte(0)?, byte(2)?, byte(4)?]))
-    }
-
-    /// `color.hsl()`.
-    fn hsl(self) -> Self {
-        match self.model {
-            Model::Hsl => Self::new(Model::Hsl, self.c),
-            Model::Rgb => Self::new(Model::Hsl, rgb_to_hsl(self.c)),
-        }
-    }
-
-    /// `color.rgb()`.
-    fn rgb(self) -> Self {
-        match self.model {
-            Model::Rgb => Self::new(Model::Rgb, self.c),
-            Model::Hsl => Self::new(Model::Rgb, hsl_to_rgb(self.c)),
-        }
-    }
-
-    /// `color.round(places)`.
-    fn round(self, places: usize) -> Self {
-        Self::new(self.model, self.c.map(|v| to_fixed(v, places)))
-    }
-
-    /// `color.desaturate(ratio)`.
-    fn desaturate(self, ratio: f64) -> Self {
-        let mut hsl = self.hsl();
-        hsl.c[1] -= hsl.c[1] * ratio;
-        hsl
-    }
-
-    /// `color.hex()`: `#RRGGBB`, upper case.
-    fn hex(self) -> String {
-        let [r, g, b] = self.rgb().round(0).c;
-        format!("#{}{}{}", hex_double(r), hex_double(g), hex_double(b))
-    }
-
-    /// `color.string()` of an RGB colour: `rgb(r, g, b)`, from the channels
-    /// rounded to one place and then to whole numbers.
-    fn string(self) -> String {
-        let me = if self.model == Model::Rgb {
-            self
-        } else {
-            self.rgb()
-        };
-        let [r, g, b] = me.round(1).c.map(|v| whole(tt_settings::js::round(v)));
-        format!("rgb({r}, {g}, {b})")
-    }
-}
-
-/// A whole number as JavaScript prints it (`-0` prints as `0`).
-fn whole(v: f64) -> String {
-    tt_settings::js::number_to_string(if v == 0.0 { 0.0 } else { v })
-}
-
-/// color-string's `hexDouble`: `Math.round(num).toString(16).toUpperCase()`,
-/// at least two digits.
-fn hex_double(num: f64) -> String {
-    // The channels are whole numbers from 0 to 255 by now
-    let n = tt_settings::js::round(num) as i64;
-    format!("{n:02X}")
-}
-
-/// `Number(x.toFixed(places))`: the nearest number with that many decimals,
-/// the larger on a tie, judged on the exact value of `x`.
-fn to_fixed(x: f64, places: usize) -> f64 {
-    if !x.is_finite() || x.abs() >= 1e21 {
-        return x;
-    }
-    // Enough digits to hold every double in the range the colours use
-    // exactly, so the digit after the last kept one decides
-    let text = format!("{:.*}", places + 80, x.abs());
-    let (int, frac) = text.split_once('.').unwrap_or((&text, ""));
-    let mut digits: Vec<u8> = int.bytes().chain(frac.bytes().take(places)).collect();
-    if frac.as_bytes().get(places).is_some_and(|d| *d >= b'5') {
-        let mut i = digits.len();
-        loop {
-            if i == 0 {
-                digits.insert(0, b'1');
-                break;
-            }
-            i -= 1;
-            if digits[i] == b'9' {
-                digits[i] = b'0';
-            } else {
-                digits[i] += 1;
-                break;
-            }
-        }
-    }
-    let split = digits.len() - places;
-    let mut out = String::from_utf8_lossy(&digits[..split]).into_owned();
-    if places > 0 {
-        out.push('.');
-        out.push_str(&String::from_utf8_lossy(&digits[split..]));
-    }
-    let value: f64 = out.parse().unwrap_or(f64::NAN);
-    // toFixed of a negative number is "-" and the toFixed of its magnitude
-    if x < 0.0 { -value } else { value }
+/// `#RRGGBB`, upper case, as the `color` library wrote it.
+fn hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
 }
 
 /// color-convert's `rgb.hsl`, unrounded.
@@ -423,23 +264,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn to_fixed_rounds_ties_up_on_the_exact_value() {
-        assert_eq!(to_fixed(0.25, 1), 0.3);
-        assert_eq!(to_fixed(0.75, 1), 0.8);
-        // 1.005 and 254.95 are just below themselves as doubles (as Node
-        // gives them)
-        assert_eq!(to_fixed(1.005, 2), 1.0);
-        assert_eq!(to_fixed(254.95, 1), 254.9);
-        assert_eq!(to_fixed(2.5, 0), 3.0);
-        assert_eq!(to_fixed(9.96, 1), 10.0);
-        assert_eq!(to_fixed(-2.5, 0), -3.0);
-        assert_eq!(to_fixed(12.46, 1), 12.5);
-    }
-
-    #[test]
     fn the_default_accent() {
         let colors = accent_colors(None, &[]);
         assert_eq!(colors.get("accent").to_js_string(), "#0078D7");
-        assert_eq!(colors.get("transparent").to_js_string(), "rgb(7, 78, 133)");
+        assert_eq!(colors.get("medium").to_js_string(), "#0089F5");
+    }
+
+    #[test]
+    fn the_accent_is_kept_between_40_and_60_percent_lightness() {
+        // Already in range: as given
+        assert_eq!(
+            accent_colors(Some("3080c0ff"), &[])
+                .get("accent")
+                .to_js_string(),
+            "#3080C0"
+        );
+        // Near white and near black: moved to 60% and 40%
+        let light = rgb_to_hsl([0xee as f64, 0xee as f64, 0xff as f64]);
+        assert!(light[2] > 60.0);
+        let colors = accent_colors(Some("eeeeffff"), &[]);
+        let [_, _, l] = rgb_to_hsl(
+            parse_rgb(&colors.get("accent").to_js_string()[1..])
+                .unwrap()
+                .map(f64::from),
+        );
+        assert!((l - 60.0).abs() < 0.5, "{l}");
+        let colors = accent_colors(Some("101020ff"), &[]);
+        let [_, _, l] = rgb_to_hsl(
+            parse_rgb(&colors.get("accent").to_js_string()[1..])
+                .unwrap()
+                .map(f64::from),
+        );
+        assert!((l - 40.0).abs() < 0.5, "{l}");
     }
 }

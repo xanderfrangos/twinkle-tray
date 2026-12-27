@@ -17,9 +17,23 @@ pub fn desktop_dir() -> Option<PathBuf> {
     }
 }
 
-/// Node's `os.release()` on Windows: `major.minor.build` from `RtlGetVersion`,
-/// which doesn't lie about the version the way `GetVersionEx` does.
+/// Node's `os.release()` on Windows: `major.minor.build`, such as
+/// `10.0.26300`. Empty when it can't be read.
 pub fn os_release() -> String {
+    windows_version().map_or_else(String::new, |(major, minor, build)| {
+        format!("{major}.{minor}.{build}")
+    })
+}
+
+/// The Windows build number: 22000 and up is Windows 11, 22621 and up has
+/// Mica. 0 when it can't be read.
+pub fn windows_build() -> u32 {
+    windows_version().map_or(0, |(_, _, build)| build)
+}
+
+/// `(major, minor, build)` from `RtlGetVersion`, which doesn't lie about the
+/// version the way `GetVersionEx` does.
+fn windows_version() -> Option<(u32, u32, u32)> {
     use windows::Wdk::System::SystemServices::RtlGetVersion;
     use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
     let mut info = OSVERSIONINFOW {
@@ -28,13 +42,9 @@ pub fn os_release() -> String {
     };
     // SAFETY: `info` is a correctly sized, writable OSVERSIONINFOW.
     let status = unsafe { RtlGetVersion(&mut info) };
-    if status.is_err() {
-        return String::new();
-    }
-    format!(
-        "{}.{}.{}",
-        info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
-    )
+    status
+        .is_ok()
+        .then_some((info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber))
 }
 
 /// `dialog.showSaveDialog` for the diagnostics report: a text-file save
@@ -155,31 +165,13 @@ pub fn attach_parent_console() -> bool {
     unsafe { AttachConsole(ATTACH_PARENT_PROCESS).is_ok() }
 }
 
-/// `reopenAppWithConsole()` for `--show-console`: start the app again in a
-/// new console window (`conhost.exe cmd.exe /c <exe> … --console`), without
-/// the switch that asked for it. The caller then exits.
-pub fn reopen_with_console(exe: &Path, args: &[String]) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
-    const DETACHED_PROCESS: u32 = 0x0000_0008;
-    let mut forwarded: Vec<String> = args
-        .iter()
-        .filter(|arg| !crate::host::has_switch(std::slice::from_ref(arg), "show-console"))
-        .cloned()
-        .collect();
-    forwarded.push("--console".into());
-    Command::new("conhost.exe")
-        .arg("cmd.exe")
-        .arg("/c")
-        .arg(exe)
-        .args(&forwarded)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(DETACHED_PROCESS)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+/// `--show-console`: give the app a console window of its own and send the
+/// log there. Electron relaunched the app inside `conhost`; a Rust program
+/// can open one directly. Closing the window ends the app, as it did then.
+pub fn open_console() -> bool {
+    use windows::Win32::System::Console::AllocConsole;
+    // SAFETY: plain call; fails harmlessly if a console is already attached.
+    unsafe { AllocConsole().is_ok() }
 }
 
 /// Where the settings window's `open-url` sends the browser: the three
@@ -275,6 +267,7 @@ mod tests {
         let parts: Vec<u32> = release.split('.').map(|p| p.parse().unwrap()).collect();
         assert_eq!(parts.len(), 3, "{release}");
         assert!(parts[0] >= 10, "{release}");
-        assert_eq!(parts[2], crate::win::windows_build_number(), "{release}");
+        assert_eq!(parts[2], windows_build(), "{release}");
+        assert!(windows_build() >= 10240, "Windows 10 or later");
     }
 }

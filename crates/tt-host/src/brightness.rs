@@ -285,7 +285,7 @@ impl App {
             s.monitors_thread_real.clone()
         };
         if let Some(thread) = thread
-            && thread.process.exit_code().is_none()
+            && !thread.process.exited()
         {
             thread.process.kill();
         }

@@ -15,7 +15,6 @@ pub struct FakeEvents {
     pub recreated_trays: Cell<usize>,
     pub panel_state: Cell<PanelState>,
     pub tray_toggles: Cell<usize>,
-    pub listeners_added: Cell<usize>,
     pub settings_windows: Cell<usize>,
     pub uuids: Cell<usize>,
 }
@@ -52,9 +51,6 @@ impl EventsPlatform for FakeEvents {
         self.tray_toggles.set(self.tray_toggles.get() + 1);
     }
 
-    fn event_listeners_added(&self) {
-        self.listeners_added.set(self.listeners_added.get() + 1);
-    }
     fn open_settings_window(&self) {
         self.settings_windows.set(self.settings_windows.get() + 1);
     }

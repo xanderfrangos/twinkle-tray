@@ -4,8 +4,7 @@
 //! ttctl <group> <command> [arguments]
 //! ```
 //!
-//! Output is JSON in the same shape as the matching Node module, so the
-//! comparison scripts in `crates/ttctl/compare` can diff the two.
+//! Output is JSON in the same shape as the matching Node module.
 
 mod ddcci;
 mod displayconfig;

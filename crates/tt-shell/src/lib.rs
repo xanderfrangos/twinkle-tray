@@ -120,6 +120,10 @@ pub enum ShellEvent {
     /// `WM_DISPLAYCHANGE` itself (`electron.js:4152`); the display events
     /// below follow it when the displays changed.
     WmDisplayChange,
+    /// Windows broadcast `UxdDisplayChangeMessage`: a display was added,
+    /// removed or reconfigured. `win32-displayconfig`'s change listener
+    /// reacted to it on a thread and window of its own; it comes here now.
+    DisplayConfigChanged,
     /// `WM_SYSCOMMAND` with `SC_MONITORPOWER`: `state` is its `lParam`
     /// (2 when a display is being turned off, `electron.js:4230`).
     MonitorPower { state: isize },

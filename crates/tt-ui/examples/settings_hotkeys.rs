@@ -14,6 +14,8 @@
 #[allow(dead_code)]
 #[path = "support/capture.rs"]
 mod capture;
+#[path = "support/scene.rs"]
+mod scene;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -22,66 +24,13 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{Bounds, WindowBounds, WindowOptions, point, px};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use scene::{STYLES, Style, colors, localization, monitors, theme};
 use serde_json::{Value, json};
 use tt_ui::settings::{self, AppInfo, Page, SettingsOptions, SettingsWindow};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
-
-#[derive(Clone, Copy)]
-struct Style {
-    name: &'static str,
-    win11: bool,
-    dark: bool,
-}
-
-const STYLES: [Style; 4] = [
-    Style {
-        name: "win11-dark",
-        win11: true,
-        dark: true,
-    },
-    Style {
-        name: "win11-light",
-        win11: true,
-        dark: false,
-    },
-    Style {
-        name: "win10-dark",
-        win11: false,
-        dark: true,
-    },
-    Style {
-        name: "win10-light",
-        win11: false,
-        dark: false,
-    },
-];
-
-fn monitors() -> Value {
-    json!({
-        "4&2b1&0&UID8388688": {
-            "id": "\\\\?\\DISPLAY#BOE0900#4&2b1&0&UID8388688", "key": "4&2b1&0&UID8388688",
-            "num": 0, "brightness": 64, "type": "wmi", "min": 0, "max": 100, "order": 1,
-            "hwid": ["\\\\?\\DISPLAY", "BOE0900", "4&2b1&0&UID8388688"], "name": "Built-in Display",
-            "features": {}, "hdr": "unsupported"
-        },
-        "5&7a9822e&1&UID4353": {
-            "id": "\\\\?\\DISPLAY#DELA0FF#5&7a9822e&1&UID4353", "key": "5&7a9822e&1&UID4353",
-            "num": 1, "brightness": 41.6, "type": "ddcci", "brightnessType": 16, "min": 0, "max": 100,
-            "order": 0, "hwid": ["\\\\?\\DISPLAY", "DELA0FF", "5&7a9822e&1&UID4353"],
-            "name": "DELL U2723QE", "features": { "0x10": [41, 100], "0x12": [70, 100] },
-            "hdr": "unsupported", "ddcciSupported": true
-        },
-        "5&7a9822e&1&UID4355": {
-            "id": "\\\\?\\DISPLAY#GSM7707#5&7a9822e&1&UID4355", "key": "5&7a9822e&1&UID4355",
-            "num": 2, "brightness": 24, "type": "ddcci", "brightnessType": 16, "min": 0, "max": 100,
-            "hwid": ["\\\\?\\DISPLAY", "GSM7707", "5&7a9822e&1&UID4355"],
-            "name": "LG HDR 4K", "features": { "0x10": [24, 100] }, "hdr": "active"
-        }
-    })
-}
 
 fn settings(style: Style, scene: &str) -> Value {
     let mut settings = json!({
@@ -134,46 +83,6 @@ fn settings(style: Style, scene: &str) -> Value {
         ]);
     }
     settings
-}
-
-fn theme(style: Style) -> Value {
-    let light = u32::from(!style.dark);
-    json!({
-        "AppsUseLightTheme": light,
-        "EnableTransparency": 1,
-        "SystemUsesLightTheme": light,
-        "ColorPrevalence": 0,
-        "UseAcrylic": true,
-    })
-}
-
-fn colors() -> Value {
-    let c = |hex: &str| json!({ "hex": hex });
-    json!({
-        "accent": c("#0078d4"), "lighter": "#B3DDFF", "light": "#0A93FF", "medium": "#0089F5",
-        "mediumDark": "#085DA0", "dark": "#074D85", "transparent": "rgb(7, 78, 133)",
-        "accentDark1": c("#005a9e"), "accentDark2": c("#004275"), "accentDark3": c("#002642"),
-        "accentLight1": c("#0099bc"), "accentLight2": c("#60cdff"), "accentLight3": c("#99ebff"),
-    })
-}
-
-fn localization() -> Value {
-    let path = format!(
-        "{}/../../src/localization/en.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let english: Value = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(json!({}));
-    json!({
-        "desired": english,
-        "default": english,
-        "languages": [
-            { "id": "en", "name": "English" }, { "id": "de", "name": "Deutsch" },
-            { "id": "ar", "name": "العربية" }
-        ],
-    })
 }
 
 fn feed(

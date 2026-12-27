@@ -16,8 +16,6 @@ use tt_shell::{Shell, ShellEvent};
 pub enum CoreEvent {
     Shell(ShellEvent),
     Mouse(tt_mouse_hook::MouseEvent),
-    /// `win32-displayconfig`'s change listener fired.
-    DisplayConfigChanged,
     /// A message from a window (`ipcRenderer.send(channel, data)`).
     Ui {
         channel: String,
@@ -95,9 +93,6 @@ pub fn dispatch(app: &Rc<App>, shell: &Shell, ui: &crate::ui_link::UiLink, event
                 ui.send(crate::ui_link::UiCommand::HidePanel);
             }
         }
-        CoreEvent::DisplayConfigChanged => {
-            app.handle_system_event(SystemEvent::DisplayConfigChanged);
-        }
         CoreEvent::ActiveWindow { id, window } => {
             // A report from a subscription that has since ended
             if app.st().automation.profiles.focus_tracking_id == id {
@@ -136,6 +131,7 @@ fn dispatch_shell(app: &Rc<App>, event: ShellEvent) {
         ShellEvent::LockScreen => system(SystemEvent::LockScreen),
         ShellEvent::UnlockScreen => system(SystemEvent::UnlockScreen),
         ShellEvent::WmDisplayChange => system(SystemEvent::WmDisplayChange),
+        ShellEvent::DisplayConfigChanged => system(SystemEvent::DisplayConfigChanged),
         ShellEvent::MonitorPower { state } => system(SystemEvent::MonitorPower {
             state: state as i64,
         }),
@@ -174,20 +170,11 @@ fn settings_app_info(app: &App) -> tt_ui::settings::AppInfo {
         build: app.opts.app_build.clone().unwrap_or_default(),
         store: app.is_appx(),
         settings_path: app.opts.settings_path().display().to_string(),
-        native_mica: windows_build() >= 22621,
+        native_mica: crate::desktop::windows_build() >= 22621,
         twelve_hour,
         am,
         pm,
     }
-}
-
-/// The third part of `os.release()`.
-fn windows_build() -> u32 {
-    crate::desktop::os_release()
-        .split('.')
-        .nth(2)
-        .and_then(|b| b.parse().ok())
-        .unwrap_or(0)
 }
 
 /// `showIntro()`: the intro shows until its Close button is used (IW1).

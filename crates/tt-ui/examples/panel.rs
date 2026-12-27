@@ -205,8 +205,7 @@ fn theme(scene: &Scene) -> Value {
 fn colors() -> Value {
     let c = |hex: &str| json!({ "hex": hex });
     json!({
-        "accent": c("#0078d4"), "lighter": "#B3DDFF", "light": "#0A93FF", "medium": "#0089F5",
-        "mediumDark": "#085DA0", "dark": "#074D85", "transparent": "rgb(7, 78, 133)",
+        "accent": c("#0078d4"), "medium": "#0089F5",
         "accentDark1": c("#005a9e"), "accentDark2": c("#004275"), "accentDark3": c("#002642"),
         "accentLight1": c("#0099bc"), "accentLight2": c("#60cdff"), "accentLight3": c("#99ebff"),
     })

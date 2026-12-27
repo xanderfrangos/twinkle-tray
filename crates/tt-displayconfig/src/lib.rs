@@ -5,22 +5,18 @@
 //! - [`extract_display_config`]: the Node module's `extractDisplayConfig()`,
 //!   one entry per path with its name and modes. `Monitors.js` builds monitor
 //!   identifiers from its `devicePath`.
-//! - [`DisplayChangeListener`]: calls back with a fresh extract whenever
-//!   Windows broadcasts a display change.
-//! - [`VerticalRefreshRateContext`]: the refresh rate at a screen point.
 //!
 //! `toggleEnabledDisplays`, `displayConfigForRestoration` and
-//! `restoreDisplayConfig` are not ported: the app does not call them.
+//! `restoreDisplayConfig` are not ported: the app does not call them. The
+//! change listener is the shell's helper window (`UxdDisplayChangeMessage`
+//! in tt-shell), and the refresh-rate lookup went with it: only ttctl used
+//! it.
 
 mod types;
 pub use types::*;
 
 #[cfg(windows)]
-mod listener;
-#[cfg(windows)]
 mod query;
-#[cfg(windows)]
-pub use listener::{DisplayChangeListener, VerticalRefreshRateContext};
 #[cfg(windows)]
 pub use query::query_display_config;
 
@@ -99,59 +95,6 @@ pub fn extract(config: &QueryResults) -> Vec<ExtractedDisplayConfig> {
         out.push(entry);
     }
     out
-}
-
-/// One in-use display's desktop rectangle and refresh rate.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DisplayGeometry {
-    pub top: i64,
-    pub bottom: i64,
-    pub left: i64,
-    pub right: i64,
-    pub v_refresh_rate: f64,
-}
-
-/// The geometry `VerticalRefreshRateContext` keeps (`index.js:676`). In the
-/// JS an in-use entry without target signal info throws, which empties the
-/// whole list; that is kept.
-pub fn refresh_rate_geometry(config: &[ExtractedDisplayConfig]) -> Vec<DisplayGeometry> {
-    let mut geometry = Vec::new();
-    for entry in config.iter().filter(|e| e.in_use) {
-        let Some(signal) = &entry.target_video_signal_info else {
-            return Vec::new();
-        };
-        let v = signal.v_sync_freq;
-        // 30 Hz for outputs that report no rate
-        let v_refresh_rate = if v.numerator == 0 || v.denominator == 0 {
-            30.0
-        } else {
-            f64::from(v.numerator) / f64::from(v.denominator)
-        };
-        let (x, y) = (
-            i64::from(entry.source_mode.position.x),
-            i64::from(entry.source_mode.position.y),
-        );
-        geometry.push(DisplayGeometry {
-            top: y,
-            bottom: y + i64::from(entry.source_mode.height),
-            left: x,
-            right: x + i64::from(entry.source_mode.width),
-            v_refresh_rate,
-        });
-    }
-    geometry
-}
-
-/// `findVerticalRefreshRateForDisplayPoint`: the lowest refresh rate of the
-/// displays covering the point, or `None` outside every display.
-pub fn refresh_rate_at(geometry: &[DisplayGeometry], x: f64, y: f64) -> Option<f64> {
-    geometry
-        .iter()
-        .filter(|g| {
-            g.left as f64 <= x && x < g.right as f64 && g.top as f64 <= y && y < g.bottom as f64
-        })
-        .map(|g| g.v_refresh_rate)
-        .reduce(f64::min)
 }
 
 #[cfg(test)]
@@ -287,24 +230,5 @@ mod tests {
             json["pathBuffer"],
             serde_json::json!({ "type": "Buffer", "data": [1] })
         );
-    }
-
-    #[test]
-    fn refresh_rate_takes_the_lowest_overlap() {
-        let mut a = extract(&QueryResults {
-            path_array: vec![path(1, 1, 0, 1)],
-            mode_array: vec![source_mode(0), target_mode(144)],
-            name_array: vec![name(1, "A")],
-        });
-        let b = extract(&QueryResults {
-            path_array: vec![path(1, 1, 0, 1)],
-            mode_array: vec![source_mode(50), target_mode(0)],
-            name_array: vec![name(1, "B")],
-        });
-        a.extend(b);
-        let geometry = refresh_rate_geometry(&a);
-        assert_eq!(refresh_rate_at(&geometry, 10.0, 10.0), Some(144.0));
-        assert_eq!(refresh_rate_at(&geometry, 60.0, 10.0), Some(30.0));
-        assert_eq!(refresh_rate_at(&geometry, 200.0, 10.0), None);
     }
 }

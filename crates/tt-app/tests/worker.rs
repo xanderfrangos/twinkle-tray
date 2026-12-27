@@ -29,7 +29,7 @@ fn worker_starts_answers_and_is_killed() {
         // Nothing is delivered from inside the spawn call
         assert!(events.borrow().is_empty());
         assert!(child.connected());
-        assert_eq!(child.exit_code(), None);
+        assert!(!child.exited());
 
         wait_for(
             &events,
@@ -92,17 +92,16 @@ fn worker_starts_answers_and_is_killed() {
         })
         .await;
         match &events.borrow()[exit] {
-            ProcessEvent::Exit { code, signal } => {
+            ProcessEvent::Exit { code, killed } => {
                 assert_eq!(*code, None);
-                assert_eq!(signal.as_deref(), Some("SIGTERM"));
+                assert!(*killed);
             }
             _ => unreachable!(),
         }
         // The exit is the last event
         assert_eq!(exit, events.borrow().len() - 1);
         assert!(!child.connected());
-        assert_eq!(child.exit_code(), None);
-        assert_eq!(child.signal_code().as_deref(), Some("SIGTERM"));
+        assert!(child.exited());
         assert!(!child.kill());
 
         // Sending now fails, and reports it a moment later
@@ -122,10 +121,7 @@ fn worker_starts_answers_and_is_killed() {
     let log = logs.session_log();
     // The worker's stderr is in the session log, tagged MON
     assert!(log.contains("] [MON] "), "{log}");
-    assert!(
-        log.contains("[MON] Child exited (code=null, signal=SIGTERM)\r\n"),
-        "{log}"
-    );
+    assert!(log.contains("[MON] Child exited (killed)\r\n"), "{log}");
 }
 
 #[test]

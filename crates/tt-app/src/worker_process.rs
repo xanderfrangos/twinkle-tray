@@ -12,10 +12,10 @@
 //!   and reports `"Channel closed"` as an error event a moment later;
 //! - `connected` is true until stdin fails or the process ends;
 //! - [`ChildProcess::kill`] is `TerminateProcess`; the exit event then
-//!   reports `code: None, signal: Some("SIGTERM")`, as Node does on Windows;
+//!   reports `killed` and no code;
 //! - the exit event comes after every message the child wrote (stdout is
 //!   drained first, for at most two seconds), and is logged as
-//!   `Child exited (code=…, signal=…)`.
+//!   `Child exited (code=…)` or `Child exited (killed)`.
 //!
 //! Every child joins a job object with kill-on-close, so none outlives the
 //! app (plan 4.2).
@@ -83,7 +83,6 @@ pub struct StdioChild {
 struct Shared {
     tag: &'static str,
     sink: EventSink,
-    pid: u32,
     /// Our own handle, for `TerminateProcess` while tokio waits on its own.
     process: OwnedHandle,
     /// Lines for the stdin writer; `None` once disconnected, which also
@@ -92,8 +91,6 @@ struct Shared {
     connected: Cell<bool>,
     exited: Cell<bool>,
     killed: Cell<bool>,
-    exit_code: Cell<Option<i32>>,
-    signal: RefCell<Option<String>>,
 }
 
 impl Shared {
@@ -153,14 +150,11 @@ impl StdioChild {
         let shared = Rc::new(Shared {
             tag,
             sink,
-            pid: child.id().unwrap_or(0),
             process,
             stdin: RefCell::new(Some(tx)),
             connected: Cell::new(true),
             exited: Cell::new(false),
             killed: Cell::new(false),
-            exit_code: Cell::new(None),
-            signal: RefCell::new(None),
         });
 
         spawn_local(write_stdin(stdin, rx, shared.clone()));
@@ -168,11 +162,6 @@ impl StdioChild {
         let err = spawn_local(read_stderr(stderr, tag));
         spawn_local(wait_exit(child, out, err, shared.clone()));
         Ok(Self { shared })
-    }
-
-    /// The child's process id.
-    pub fn pid(&self) -> u32 {
-        self.shared.pid
     }
 
     /// Whether the child is in the kill-on-close job.
@@ -220,12 +209,8 @@ impl ChildProcess for StdioChild {
         self.shared.connected.get()
     }
 
-    fn exit_code(&self) -> Option<i32> {
-        self.shared.exit_code.get()
-    }
-
-    fn signal_code(&self) -> Option<String> {
-        self.shared.signal.borrow().clone()
+    fn exited(&self) -> bool {
+        self.shared.exited.get()
     }
 }
 
@@ -296,23 +281,21 @@ async fn wait_exit(mut child: Child, out: JoinHandle<()>, err: JoinHandle<()>, s
     })
     .await;
 
-    let (code, signal) = match status {
-        _ if shared.killed.get() => (None, Some("SIGTERM".to_owned())),
-        Ok(status) => (status.code(), None),
+    let killed = shared.killed.get();
+    let code = match status {
+        _ if killed => None,
+        Ok(status) => status.code(),
         Err(e) => {
             shared.error(e.to_string());
-            (None, None)
+            None
         }
     };
     shared.exited.set(true);
-    shared.exit_code.set(code);
-    *shared.signal.borrow_mut() = signal.clone();
     shared.disconnect();
-    log::info!(
-        target: shared.tag,
-        "Child exited (code={}, signal={})",
-        code.map_or_else(|| "null".to_owned(), |c| c.to_string()),
-        signal.as_deref().unwrap_or("null")
-    );
-    (shared.sink)(ProcessEvent::Exit { code, signal });
+    match code {
+        _ if killed => log::info!(target: shared.tag, "Child exited (killed)"),
+        Some(code) => log::info!(target: shared.tag, "Child exited (code={code})"),
+        None => log::info!(target: shared.tag, "Child exited"),
+    }
+    (shared.sink)(ProcessEvent::Exit { code, killed });
 }

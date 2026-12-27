@@ -12,7 +12,7 @@ const os = require("node:os")
 const path = require("node:path")
 const root = path.resolve(__dirname, "../..")
 const { findRustWorker, spawnRustWorker } = require(path.join(root, "src/monitor-worker/adapter"))
-const { diff } = require(path.join(root, "crates/ttctl/compare/diff.cjs"))
+const { diff } = require("./diff.cjs")
 
 // Messages the worker answers; for the rest, wait until it goes quiet
 const REPLIES = { refreshMonitors: "refreshMonitors", readKnownBrightness: "knownBrightness", enrichMonitorCapabilities: "monitorsEnriched", getReport: "getReport" }

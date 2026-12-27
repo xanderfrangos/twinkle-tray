@@ -418,11 +418,7 @@ impl App {
             let (Some(app), Some(thread)) = (me.upgrade(), weak_thread.upgrade()) else {
                 return;
             };
-            let error = format!(
-                "Monitor thread exited (code: {}, signal: {}).",
-                info.get("code").to_js_string(),
-                info.get("signal").to_js_string()
-            );
+            let error = format!("Monitor thread exited ({}).", Thread::exit_text(info));
             // Fix (plan section 11): a worker that dies before it's ready is
             // no longer starting. The JavaScript left the flag set, which
             // refused every later start until a resume.
@@ -515,9 +511,8 @@ impl App {
         let id = thread.events.once("exit", move |info| {
             c.run();
             r.resolve(Err(format!(
-                "Monitor thread exited before it was ready (code: {}, signal: {}).",
-                info.get("code").to_js_string(),
-                info.get("signal").to_js_string()
+                "Monitor thread exited before it was ready ({}).",
+                Thread::exit_text(info)
             )));
         });
         cleanup.listener(&thread.events, id);

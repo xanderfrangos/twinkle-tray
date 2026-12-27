@@ -39,12 +39,15 @@ fn probe_reports_ready_then_a_result_and_waits_to_be_killed() {
         tokio::time::sleep(Duration::from_millis(300)).await;
         assert!(child.connected());
         assert!(child.kill());
-        wait_for(
-            &events,
-            "exit",
-            Duration::from_secs(10),
-            |e| matches!(e, ProcessEvent::Exit { code: None, signal: Some(s) } if s == "SIGTERM"),
-        )
+        wait_for(&events, "exit", Duration::from_secs(10), |e| {
+            matches!(
+                e,
+                ProcessEvent::Exit {
+                    code: None,
+                    killed: true
+                }
+            )
+        })
         .await;
     });
 

@@ -2,9 +2,9 @@
 //!
 //! It is a real (if never shown) top-level window, `WS_POPUP` with
 //! `WS_EX_TOOLWINDOW`, not a message-only window: Windows sends the
-//! broadcasts this needs (`WM_DISPLAYCHANGE`, `WM_SETTINGCHANGE`,
-//! `TaskbarCreated`, `WM_POWERBROADCAST`, `SC_MONITORPOWER`,
-//! `WM_ENDSESSION`) only to top-level windows.
+//! broadcasts this needs (`WM_DISPLAYCHANGE`, `UxdDisplayChangeMessage`,
+//! `WM_SETTINGCHANGE`, `TaskbarCreated`, `WM_POWERBROADCAST`,
+//! `SC_MONITORPOWER`, `WM_ENDSESSION`) only to top-level windows.
 //!
 //! Other threads talk to it through [`Shell`]: each call goes onto a queue
 //! and a private message wakes the window to run it. Calls that answer
@@ -270,6 +270,11 @@ fn create_window(
         // SAFETY: our window; no filter structure.
         let _ = unsafe { ChangeWindowMessageFilterEx(hwnd, taskbar_created, MSGFLT_ALLOW, None) };
     }
+    // The display configuration changed. `win32-displayconfig` listens for
+    // this rather than `WM_DISPLAYCHANGE`, which its C++ says doesn't always
+    // arrive.
+    // SAFETY: registers (or looks up) a named message id.
+    let display_config_changed = unsafe { RegisterWindowMessageW(w!("UxdDisplayChangeMessage")) };
 
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     let shared = Arc::new(Shared {
@@ -295,6 +300,7 @@ fn create_window(
         sink,
         closed: RefCell::new(closed),
         taskbar_created,
+        display_config_changed,
         tray: RefCell::new(tray),
         clicks: RefCell::new(ClickFilter::default()),
         started: Instant::now(),
@@ -557,6 +563,8 @@ struct UiState {
     /// [`create_hosted`]'s callback, run once the window is gone.
     closed: RefCell<Option<Box<dyn FnOnce()>>>,
     taskbar_created: u32,
+    /// `UxdDisplayChangeMessage`'s id.
+    display_config_changed: u32,
     tray: RefCell<Option<TrayState>>,
     clicks: RefCell<ClickFilter>,
     /// The clock for `clicks`.
@@ -760,6 +768,10 @@ impl UiState {
                 self.recreate_tray();
                 self.emit(ShellEvent::TaskbarCreated);
                 Some(LRESULT(0))
+            }
+            _ if message == self.display_config_changed && message != 0 => {
+                self.emit(ShellEvent::DisplayConfigChanged);
+                None
             }
             _ => None,
         }

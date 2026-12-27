@@ -118,6 +118,9 @@ fn posted_messages_become_events_and_quit_ends_the_loop() {
 
     post(shell, WM_DISPLAYCHANGE, 32, 0x0438_0780);
     expect(events, &ShellEvent::WmDisplayChange);
+    let display_config = unsafe { RegisterWindowMessageW(w!("UxdDisplayChangeMessage")) };
+    post(shell, display_config, 0, 0);
+    expect(events, &ShellEvent::DisplayConfigChanged);
     // The displays didn't change, so no screen events follow
     send(shell, WM_SETTINGCHANGE, SPI_SETWORKAREA.0 as usize, 0);
     expect_no(events, |e| {

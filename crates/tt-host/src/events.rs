@@ -12,9 +12,7 @@
 //! [`crate::channels`].
 //!
 //! The theme listeners are [`App::theme_changed`] (`crate::theme`), the
-//! mouse hook is in [`crate::tray`]. The core calls
-//! [`EventsPlatform::event_listeners_added`] where `addEventListeners`
-//! attached the display listeners.
+//! mouse hook is in [`crate::tray`].
 
 use crate::app::App;
 use crate::displays::BadDisplayBlock;
@@ -29,9 +27,6 @@ use tt_jsval::Js;
 /// The events part of `electron.js`'s module-level variables.
 #[derive(Default)]
 pub struct EventsState {
-    /// `skipFirstMonChange`: the first display-change event after start-up
-    /// has been seen (and ignored).
-    pub skip_first_mon_change: bool,
     /// `handleChangeTimeout1`: the pending `handleMetricsChange` work. It
     /// stays set after the timer fires, until the work ends. The presence
     /// handler's clear empties it (a fix, plan section 11).
@@ -57,7 +52,8 @@ pub struct EventsState {
 /// [`App::handle_system_event`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum SystemEvent {
-    /// `win32-displayconfig`'s `addDisplayChangeListener` callback.
+    /// Windows broadcast `UxdDisplayChangeMessage` (what
+    /// `win32-displayconfig`'s `addDisplayChangeListener` reacted to).
     DisplayConfigChanged,
     /// Electron's `screen` `display-added`.
     DisplayAdded,
@@ -155,14 +151,6 @@ pub trait EventsPlatform {
 
     /// `createSettings()`: open the settings window, or bring it forward.
     fn open_settings_window(&self) {}
-
-    /// The platform's half of `addEventListeners` (`electron.js` 5537), 5 s
-    /// after start-up. Display notifications go to
-    /// [`App::handle_system_event`] and theme notifications to
-    /// `App::theme_changed` from start-up on; the core ignores the ones
-    /// `addEventListeners` attached until then. The core starts the mouse
-    /// hook itself (`App::enable_mouse_events`), paused.
-    fn event_listeners_added(&self) {}
 }
 
 impl App {
@@ -329,10 +317,10 @@ impl App {
 
     /// `addEventListeners()`, 5 s after start-up.
     pub fn add_event_listeners(&self) {
+        // Display notifications go to `handle_system_event` and theme
+        // notifications to `theme_changed` from start-up on; the ones
+        // `addEventListeners` attached are ignored until now
         self.st().events.listeners_attached = true;
-        if let Some(platform) = self.events_platform() {
-            platform.event_listeners_added();
-        }
 
         self.enable_mouse_events();
         // Disable mouse events at startup
@@ -347,11 +335,9 @@ impl App {
     pub fn handle_monitor_change(&self, t: &str) {
         info!("Event: handleMonitorChange ({t})");
 
-        // Skip event that happens at startup
-        if !self.st().events.skip_first_mon_change {
-            self.st().events.skip_first_mon_change = true;
-            return;
-        }
+        // Electron skipped the first change after start-up here: the
+        // display listener reported once as it started. The helper window
+        // reports only real changes.
 
         if self.st().events.resume_recovery_in_progress {
             info!("Resume recovery is already handling {t}.");

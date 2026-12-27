@@ -2,7 +2,7 @@
 
 A sweep of `crates/` (2026-12-27) for code ported from Electron that the Rust app no longer needs. Every item was checked with a search for callers or readers. Line counts are rough.
 
-Groups 1 and 2 are done; groups 3 and 4 are still open. Groups 5 and 6 list what stays.
+Groups 1 and 2 are done, and most of group 3; group 4 is open. Groups 5 and 6 list what stays.
 
 ---
 
@@ -84,31 +84,40 @@ The settings keys stay in `settings.json`, so files still round-trip.
 
 ---
 
-## 3. Simpler replacements (about 1,500–1,900 lines, some rewriting)
+## 3. Simpler replacements
 
-- **Accent colours** (`tt-host/src/theme.rs:236-486`): about 230 lines.
-  - It's an exact copy of the `color` npm library, including JavaScript's `toFixed` and a 156 KB fixture.
-  - The UI reads only `accent`, `medium` and the Windows palette entries. `lighter`, `light`, `mediumDark`, `dark` and `transparent` were for Electron's CSS.
-  - A 20-line lightness function covers what's left.
-- **Studio Display "usb" route** (`tt-monitors/src/worker.rs:1378-1486, 2549-2600`, parts of `real.rs`, USB constants in tt-studio-display): about 300 lines.
-  - The JavaScript had two routes to the display. In Rust both end in tt-studio-display, which knows all three models.
-  - The worker recordings and `tests/studio_display.rs` need editing.
-- **Display-change events:** about 200–250 lines.
-  - Three sources overlap:
-    - a separate thread and window for `UxdDisplayChangeMessage`, which fires once at start "like the Node module" only to be skipped
-    - `WM_DISPLAYCHANGE`
-    - a rebuild of Chromium's screen events in `tt-shell/src/monitors.rs`
-  - Each has a Debug toggle (`useWin32Event`, `useWmDisplayChangeEvent`, `useElectronEvents`).
-  - Registering the Uxd message on the helper window would replace the thread, the start-up skip and the three-way split.
-- **`tt-displayconfig` shaped like the Node module:** an estimated 400–500 lines.
-  - Includes Node `Buffer` JSON, raw struct bytes, full path and mode types, and a refresh-rate lookup used only by ttctl.
-  - The worker reads seven fields.
-- **Windows build number read three ways** (`tt-app/src/win.rs:475`, `desktop.rs:22` copying Node's `os.release()`, `tt-shell/src/system.rs:184`), plus a Windows 7/8 check: about 35 lines.
-- **ttctl's comparison against the C++ add-ons:** `crates/ttctl/compare/*.cjs` (426 lines of JS that need the old C++ build) and the `report` subcommand.
-- **`--show-console`** relaunches the app through `conhost cmd /c` (`desktop.rs:161-190`). `AllocConsole()` in the same process would do.
-- **Node `ChildProcess` behaviour** in `tt-app/src/worker_process.rs`: the "SIGTERM" signal string, the deferred "Channel closed" error, and the unused `pid()`. An "exited" flag would do. About 30 lines, shared with tt-host.
-- **`tt-ui/src/json.rs`** repeats `tt_settings::js` (about 110 lines with tests). Small differences: "inf" and "nan" parse as numbers here.
-- **UI examples** copy the same `Style`, `theme`, `colors`, `localization` and `feed` helpers four times. About 250 lines could move to `examples/support`. `text_check.rs` also has a separate screen capture.
+### Done (2026-12-27)
+
+About 1,200 lines of Rust removed (1,419 out, 244 in), plus the comparison scripts and the 156 KB accent fixture. All 560 tests pass and clippy is clean. A dev run with `--show-console` opened a console window and found the displays. Its start-up refreshes matched the run before the change.
+
+- **Accent colours:** the copy of the `color` npm library is gone, along with its 156 KB fixture and generator. Only `accent` and `medium` are still computed. Before deleting the fixture, both, and the palette, were checked against all 500+ recorded JavaScript cases: every one matched.
+- **Display-change events:**
+  - `UxdDisplayChangeMessage` is now handled by the shell's helper window. The separate listener thread and window in tt-displayconfig are gone.
+  - The start-up skip went with them. The old listener reported once as it started, and the host skipped the first change to hide that.
+  - ttctl's `displayconfig watch` and `refresh-rate` commands went too, with the refresh-rate lookup only they used.
+  - The Chromium screen events stay: the flyout uses them to move when the work area changes.
+- **Windows build number:** one reader (`desktop::windows_build`, from `RtlGetVersion`) instead of three. The Windows 7/8 check before reading the accent palette is gone.
+- **`--show-console`:** opens a console in the same process (`AllocConsole`) instead of relaunching through `conhost cmd /c`.
+- **Worker process:**
+  - an exit now reports `killed` instead of Node's `SIGTERM` signal string
+  - `exit_code` and `signal_code` became one `exited()`
+  - the unused `pid()` is gone
+- **ttctl:** the comparison scripts against the C++ add-ons and the `report` command are removed. The live worker comparison keeps its diff helper, now `fixtures/worker/diff.cjs`.
+- **UI examples:** the style list, displays, theme, colours and text now live in one place, `examples/support/scene.rs`. `text_check` uses the shared capture.
+
+### Kept, with reasons
+
+- **`tt-ui/src/json.rs`:** replacing it would make tt-ui depend on tt-settings to save about 50 lines. The two also differ: different signatures, and how "inf" and "nan" are read.
+- **The worker's deferred "Channel closed" error:** the host recovers the worker on an error event. Without it, a worker whose input broke but which didn't exit would not be recovered.
+
+### Still open
+
+- **Studio Display "usb" route** (`tt-monitors/src/worker.rs` fallback, `real.rs` `usb_call`, USB constants in tt-studio-display): about 300 lines.
+  - Every worker recording has `usb.getDeviceList` calls. All of them returned `[]`, so they can be stripped from the recordings by a script.
+  - `tests/studio_display.rs` needs its fallback cases moved onto the module path. In Rust the module path knows the 2026 model too.
+- **`tt-displayconfig` shaped like the Node module:** an estimated 400 lines.
+  - The worker reads only these fields: `inUse`, `devicePath`, `outputTechnology`, `sourceConfigId.id`, `scaling`, `sourceMode` and `displayName`.
+  - The recordings don't go through tt-displayconfig, so they need no change. To check a rewrite, compare `ttctl displayconfig extract` output before and after on real displays.
 
 ---
 

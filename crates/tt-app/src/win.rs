@@ -470,31 +470,6 @@ pub fn clock_format() -> (bool, String, String) {
     )
 }
 
-/// The Windows build number (`os.release()`'s third part): 22000 and up is
-/// Windows 11. 0 when it can't be read.
-pub fn windows_build_number() -> u32 {
-    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
-    let mut buffer = [0u16; 32];
-    let mut size = (buffer.len() * 2) as u32;
-    // SAFETY: the buffer is writable and `size` holds its length in bytes.
-    let status = unsafe {
-        RegGetValueW(
-            HKEY_LOCAL_MACHINE,
-            windows::core::w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"),
-            windows::core::w!("CurrentBuildNumber"),
-            RRF_RT_REG_SZ,
-            None,
-            Some(buffer.as_mut_ptr().cast()),
-            Some(&mut size),
-        )
-    };
-    if status.is_err() {
-        return 0;
-    }
-    let text = buffer.split(|c| *c == 0).next().unwrap_or_default();
-    String::from_utf16_lossy(text).trim().parse().unwrap_or(0)
-}
-
 /// Whether some process serves the pipe `name`: the installed Electron app
 /// serves the command pipe whenever it runs.
 pub fn pipe_exists(name: &str) -> bool {
@@ -570,8 +545,7 @@ mod system_tests {
     use super::*;
 
     #[test]
-    fn reads_the_windows_build_and_display_language() {
-        assert!(windows_build_number() >= 10240, "Windows 10 or later");
+    fn reads_the_display_language() {
         let locale = user_locale();
         assert!(locale.len() >= 2 && !locale.contains('\0'), "{locale:?}");
     }

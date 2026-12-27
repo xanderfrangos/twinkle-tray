@@ -19,12 +19,8 @@ pub enum ProcessEvent {
     /// (`"error"`).
     Error(String),
     /// The process ended (`"exit"`, then `"close"`). A process ended by
-    /// [`ChildProcess::kill`] reports the signal `SIGTERM` and no code, as
-    /// Node does on Windows.
-    Exit {
-        code: Option<i32>,
-        signal: Option<String>,
-    },
+    /// [`ChildProcess::kill`] reports `killed` and no code.
+    Exit { code: Option<i32>, killed: bool },
 }
 
 /// Where a child process delivers its events. Always called on the core
@@ -40,10 +36,8 @@ pub trait ChildProcess {
     fn kill(&self) -> bool;
     /// `child.connected`: messages can still be exchanged.
     fn connected(&self) -> bool;
-    /// `child.exitCode`.
-    fn exit_code(&self) -> Option<i32>;
-    /// `child.signalCode`.
-    fn signal_code(&self) -> Option<String>;
+    /// The process has ended (Node's `exitCode` or `signalCode` is set).
+    fn exited(&self) -> bool;
 }
 
 /// The host's side effects outside its own state.
@@ -133,10 +127,10 @@ impl Thread {
             ProcessEvent::Error(error) => {
                 emit.emit("error", &Js::from(error));
             }
-            ProcessEvent::Exit { code, signal } => {
+            ProcessEvent::Exit { code, killed } => {
                 let info = obj([
                     ("code", code.map_or(Js::Null, Js::from)),
-                    ("signal", signal.map_or(Js::Null, Js::from)),
+                    ("killed", killed.into()),
                 ]);
                 emit.emit("exit", &info);
                 emit.emit("close", &info);
@@ -150,7 +144,7 @@ impl Thread {
                     sink(ProcessEvent::Error(error));
                     sink(ProcessEvent::Exit {
                         code: Some(-2),
-                        signal: None,
+                        killed: false,
                     });
                 });
                 process
@@ -161,12 +155,22 @@ impl Thread {
 
     /// `thread.connected && thread.exitCode === null`.
     pub fn alive(&self) -> bool {
-        self.process.connected() && self.process.exit_code().is_none()
+        self.process.connected() && !self.process.exited()
     }
 
-    /// `monitorThreadHasExited`: an exit code, or the signal that ended it.
+    /// `monitorThreadHasExited`.
     pub fn has_exited(&self) -> bool {
-        self.process.exit_code().is_some() || self.process.signal_code().is_some()
+        self.process.exited()
+    }
+
+    /// How the process ended, from an `"exit"` event's info, for the log:
+    /// `code: 1` or `killed`.
+    pub fn exit_text(info: &Js) -> String {
+        if info.get("killed").truthy() {
+            "killed".to_owned()
+        } else {
+            format!("code: {}", info.get("code").to_js_string())
+        }
     }
 
     pub fn send(&self, message: &Js) -> bool {
@@ -187,10 +191,7 @@ impl ChildProcess for FailedProcess {
     fn connected(&self) -> bool {
         false
     }
-    fn exit_code(&self) -> Option<i32> {
-        Some(-2)
-    }
-    fn signal_code(&self) -> Option<String> {
-        None
+    fn exited(&self) -> bool {
+        true
     }
 }

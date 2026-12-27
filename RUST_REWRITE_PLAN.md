@@ -1131,13 +1131,13 @@ Test machine: Windows 11, three external monitors over DDC/CI (Gigabyte GBT2729,
 
 | Crate | Ported from | `ttctl` | Comparison with the Node module |
 |---|---|---|---|
-| `tt-ddcci` | `ddcci.cc`, literally: matching order, validation methods, handle reuse, exclusion, retries | `ddcci monitors, list, get, set, caps, inputs, hl, report` | No differences in the monitor list, identifiers, capabilities strings, VCP reads, inputs, high-level reads, a second refresh reusing handles, fast detection with one display blocked, and the legacy method. A write (brightness 41 → 42 → 41) read back correctly |
+| `tt-ddcci` | `ddcci.cc`, literally: matching order, validation methods, handle reuse, exclusion, retries | `ddcci monitors, list, get, set, caps, inputs, hl` (and `report`, since removed) | No differences in the monitor list, identifiers, capabilities strings, VCP reads, inputs, high-level reads, a second refresh reusing handles, fast detection with one display blocked, and the legacy method. A write (brightness 41 → 42 → 41) read back correctly |
 | `tt-displayconfig` | `win32-displayconfig`: query, `extractDisplayConfig`, the change listener, the refresh-rate lookup | `displayconfig query, extract, refresh-rate, watch` | No differences in 26,255 values from `queryDisplayConfig` and 2,553 from `extractDisplayConfig` |
 | `tt-hdr` | `windows-hdr` | `hdr displays, set-sdr` | No differences. The SDR write was only checked as refused: no display has HDR on |
 | `tt-wmi` | `wmi-bridge`, on raw COM | `wmi monitors, get, set` | No differences. No display here reports brightness through WMI, so a successful set wasn't tried |
 | `tt-windows-utils::display_brightness` | the gamma-ramp module, with every constant | `gamma get, set, ramp` | No differences. Each module set 95% on one display for about a second; the two ramps were identical in all 768 entries, and 100% restored the original ramp exactly. The curve maths also matches a fixture built by compiling the C++ functions unchanged (`fixtures/gen/gamma-curve.cjs`, needs MSVC) |
 
-The comparison scripts are in `crates/ttctl/compare`. Each runs the same calls through the Node module and through `ttctl`, one after the other, and exits with 1 on any difference.
+The comparison scripts were in `crates/ttctl/compare`. Each ran the same calls through the Node module and through `ttctl`, one after the other, and exited with 1 on any difference. They needed the C++ add-ons and were removed in the cleanup of 2026-12-27 (`RUST_CLEANUP.md`); they are in the git history.
 
 Step 3, the binding: `bindings/ddcci-node` is a napi-rs addon with the same 14 exports as the C++ addon. `node crates/ttctl/compare/ddcci.cjs --binding` loads both addons into one Node process and runs the same sequence through each, including error objects and their `win32Code`: no differences. How it is wired into the app:
 

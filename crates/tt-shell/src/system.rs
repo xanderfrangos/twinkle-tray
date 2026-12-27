@@ -43,9 +43,8 @@ mod win {
     use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
     use windows::Win32::Graphics::Dwm::DwmGetColorizationColor;
     use windows::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ, RRF_RT_REG_DWORD,
-        RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW, RegGetValueW, RegOpenKeyExW,
-        RegSetKeyValueW,
+        HKEY, HKEY_CURRENT_USER, KEY_READ, REG_SZ, RRF_RT_REG_DWORD, RegCloseKey,
+        RegDeleteKeyValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
     };
     use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -127,41 +126,11 @@ mod win {
         Some(colorization_to_rgba(color))
     }
 
-    /// The Windows build number (`os.release()`'s third part). 0 when it
-    /// can't be read.
-    ///
-    /// Port: Node reads it with `RtlGetVersion`; the registry's
-    /// `CurrentBuildNumber` is the same number (as `tt-app` reads it).
-    fn build_number() -> u32 {
-        let mut buffer = [0u16; 32];
-        let mut size = (buffer.len() * 2) as u32;
-        // SAFETY: the buffer is writable and `size` holds its length in bytes.
-        let status = unsafe {
-            RegGetValueW(
-                HKEY_LOCAL_MACHINE,
-                windows::core::w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"),
-                windows::core::w!("CurrentBuildNumber"),
-                RRF_RT_REG_SZ,
-                None,
-                Some(buffer.as_mut_ptr().cast()),
-                Some(&mut size),
-            )
-        };
-        if status.is_err() {
-            return 0;
-        }
-        let text = buffer.split(|c| *c == 0).next().unwrap_or_default();
-        String::from_utf16_lossy(text).trim().parse().unwrap_or(0)
-    }
-
     /// Port of the `windows-accent-colors` npm module (`index.js` and
     /// `windows_accent_colors.cc`): WinRT's `UISettings.GetColorValue` for
-    /// each name in [`PALETTE_NAMES`], as `[r, g, b]`. Empty below Windows 10
-    /// (build 10240) or if any read fails, as the JavaScript returns `{}`.
+    /// each name in [`PALETTE_NAMES`], as `[r, g, b]`. Empty if any read
+    /// fails, as the JavaScript returns `{}`.
     pub fn accent_palette() -> Vec<(&'static str, [u8; 3])> {
-        if build_number() < 10240 {
-            return Vec::new();
-        }
         let types = [
             UIColorType::Accent,
             UIColorType::AccentDark1,

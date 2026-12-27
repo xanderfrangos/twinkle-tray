@@ -33,7 +33,6 @@ pub struct AppPlatform {
     events: CoreSender,
     udp: RefCell<Option<udp::UdpServer>>,
     mouse_hook: RefCell<Option<tt_mouse_hook::MouseHook>>,
-    display_listener: RefCell<Option<tt_displayconfig::DisplayChangeListener>>,
     /// Focus tracking for app profiles: its id and the subscription.
     focus: RefCell<Option<(u64, tt_active_window::Subscription)>>,
     last_focus_id: Cell<u64>,
@@ -54,7 +53,6 @@ impl AppPlatform {
             events,
             udp: RefCell::new(None),
             mouse_hook: RefCell::new(None),
-            display_listener: RefCell::new(None),
             focus: RefCell::new(None),
             last_focus_id: Cell::new(0),
             media: RefCell::new(None),
@@ -73,7 +71,6 @@ impl AppPlatform {
     /// and removes the tray icon, when it closes.
     pub fn shut_down(&self) {
         self.mouse_hook.borrow_mut().take();
-        self.display_listener.borrow_mut().take();
         if let Some((_, subscription)) = self.focus.borrow_mut().take() {
             subscription.stop();
         }
@@ -522,24 +519,5 @@ impl EventsPlatform for AppPlatform {
 
     fn open_settings_window(&self) {
         let _ = self.events.send(CoreEvent::OpenSettings);
-    }
-
-    /// `addEventListeners`' display-change listener (`win32-displayconfig`).
-    /// Like the Node module, it reports once at start, which the core skips
-    /// as the first display change.
-    fn event_listeners_added(&self) {
-        if self.display_listener.borrow().is_some() {
-            return;
-        }
-        let events = self.events.clone();
-        match tt_displayconfig::DisplayChangeListener::start(move |change| {
-            if let Err(e) = &change {
-                log::info!("Display change listener: {e:?}");
-            }
-            let _ = events.send(CoreEvent::DisplayConfigChanged);
-        }) {
-            Ok(listener) => *self.display_listener.borrow_mut() = Some(listener),
-            Err(e) => log::error!("Couldn't listen for display changes: {e:?}"),
-        }
     }
 }

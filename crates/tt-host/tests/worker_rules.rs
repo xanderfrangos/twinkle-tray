@@ -18,16 +18,16 @@ async fn boot(h: &Harness) {
 }
 
 #[test]
-fn a_worker_ended_by_a_signal_counts_as_exited() {
+fn a_worker_ended_from_outside_counts_as_exited() {
     run(|| async {
         let h = harness(Script::default(), json!({}));
         boot(&h).await;
         // Ended from outside; its exit event hasn't arrived yet
-        h.platform.worker().exit_by_signal("SIGKILL", false);
+        h.platform.worker().end_from_outside(false);
         let stop = h.app.stop_monitor_thread();
         assert!(
             matches!(stop.peek(), Some(Ok(()))),
-            "a process with a signal code has exited, so the stop is done at once"
+            "a process that has ended needs no stop"
         );
         assert!(
             h.platform.rec.kills.borrow().is_empty(),
@@ -38,18 +38,18 @@ fn a_worker_ended_by_a_signal_counts_as_exited() {
 }
 
 #[test]
-fn a_worker_killed_by_a_signal_is_recovered_like_a_crash() {
+fn a_worker_ended_from_outside_is_recovered_like_a_crash() {
     run(|| async {
         let h = harness(Script::default(), json!({}));
         boot(&h).await;
         let p = &h.platform;
         let ended_at = p.now();
-        p.worker().exit_by_signal("SIGKILL", true);
+        p.worker().end_from_outside(true);
         advance(3000).await;
         let spawns = p.rec.spawns.borrow().clone();
         assert_eq!(spawns.len(), 2, "a replacement was started");
         assert!(spawns[1] >= ended_at + 1000);
-        // Recovery's stop saw the signal and didn't try to kill a dead process
+        // Recovery's stop saw the exit and didn't try to kill a dead process
         assert!(p.rec.kills.borrow().is_empty());
         assert!(h.app.st().monitors_thread_ready);
     });

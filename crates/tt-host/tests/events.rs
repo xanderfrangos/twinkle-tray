@@ -85,7 +85,6 @@ fn event_listeners_are_attached_5_s_after_startup() {
         assert_eq!(blocks(&h), 0);
         advance(10000).await;
         assert_eq!(refreshes_by(&h, 0), 1, "only the start-up refresh");
-        assert_eq!(h.platform.events.listeners_added.get(), 1);
 
         h.app
             .handle_system_event(SystemEvent::DisplayMetricsChanged);
@@ -110,11 +109,7 @@ fn each_event_setting_gates_its_notifications() {
         h.app.handle_system_event(SystemEvent::DisplayAdded);
         h.app
             .handle_system_event(SystemEvent::DisplayMetricsChanged);
-        assert_eq!(blocks(&h), 0);
-        assert!(
-            !h.app.st().events.skip_first_mon_change,
-            "no display change reached the handler"
-        );
+        assert_eq!(blocks(&h), 0, "no display change reached the handlers");
 
         h.app.settings().put("disablePowerNotifications", true);
         h.app.handle_system_event(SystemEvent::WmDisplayChange);
@@ -132,16 +127,16 @@ fn each_event_setting_gates_its_notifications() {
 }
 
 #[test]
-fn the_first_display_change_after_startup_is_ignored() {
+fn a_display_change_refreshes_after_hardware_restore_seconds() {
     run(|| async {
         let h = harness(Script::default(), json!({}));
         started(&h).await;
-        advance(5000).await;
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
-        assert_eq!(blocks(&h), 0);
-        advance(6000).await;
+        advance(11000).await;
         assert_eq!(refreshes_by(&h, 0), 1);
 
+        // Fix: Electron ignored the first change after start-up, which was
+        // its display listener starting. The helper window reports only real
+        // changes, so the first one counts.
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         assert_eq!(blocks(&h), 1);
         // hardwareRestoreSeconds is 0 in the defaults, so 5 s
@@ -189,7 +184,6 @@ fn metrics_changes_after_the_displays_slept_still_reapply() {
         let h = harness(Script::default(), json!({}));
         started(&h).await;
         advance(5000).await;
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged); // ignored, the first
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         advance(2000).await;
         // Fix (plan section 11): sleeping cleared the display-change timer
@@ -280,7 +274,6 @@ fn event_driven_reapply_skips_the_bad_display_list_and_releases_800_ms_late() {
         started(&h).await;
         advance(31000).await;
 
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged); // ignored, the first
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         assert_eq!(blocks(&h), 1);
         advance(5700).await;
@@ -485,7 +478,6 @@ fn hardware_events_are_dropped_during_resume_recovery() {
         let h = harness(Script::default(), json!({}));
         started(&h).await;
         advance(5000).await;
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged); // the ignored first one
         h.app.handle_system_event(SystemEvent::Resume);
         advance(1000).await;
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
@@ -508,7 +500,6 @@ fn reload_tray_applies_after_hardware_changes_and_resume() {
         let h = harness(Script::default(), json!({ "reloadTray": true }));
         started(&h).await;
         advance(5000).await;
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         advance(6000).await;
         assert_eq!(h.platform.events.recreated_trays.get(), 1);
@@ -627,7 +618,6 @@ fn a_display_change_during_the_last_ones_refresh_stays_pending() {
         let h = harness(script, json!({ "hardwareRestoreSeconds": 1 }));
         started(&h).await;
         advance(31000).await;
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged); // ignored, the first
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         // Its refresh runs from 1 s to 4 s; a newer change comes at 3.5 s
         advance(3500).await;
@@ -646,7 +636,6 @@ fn the_debug_pages_reload_tray_setting_is_read() {
         let h = harness(Script::default(), json!({ "reloadTray": true }));
         started(&h).await;
         advance(5000).await;
-        h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         h.app.handle_system_event(SystemEvent::DisplayConfigChanged);
         advance(6000).await;
         assert_eq!(h.platform.events.recreated_trays.get(), 1);

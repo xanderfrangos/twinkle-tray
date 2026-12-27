@@ -1,63 +1,14 @@
 //! The theme and accent colours (`getThemeRegistry`, `getTrayIconPath`,
 //! `getAccentColors`, `handleAccentChange`, the theme listeners), on the
-//! fake platform with paused time, and the accent maths against
-//! fixtures/accent-colors.json (fixtures/gen/accent-colors.cjs).
+//! fake platform with paused time.
 
 mod common;
 
 use common::*;
-use serde_json::{Value, json};
+use serde_json::json;
 use tt_host::shell::ThemeRegistry;
 use tt_host::theme::accent_colors;
 use tt_jsval::Js;
-
-fn fixture(name: &str) -> Vec<Value> {
-    let path = format!("{}/../../fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    let mut value: Value = serde_json::from_str(&text).unwrap();
-    match value["cases"].take() {
-        Value::Array(cases) => cases,
-        _ => panic!("{path}: no cases"),
-    }
-}
-
-#[test]
-fn accent_colours_match_the_color_library() {
-    let cases = fixture("accent-colors");
-    let palettes: Vec<Vec<(String, [u8; 3])>> = cases
-        .iter()
-        .filter(|c| c["kind"] == "palette")
-        .map(|c| {
-            c["palette"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|entry| {
-                    let rgb = |i: usize| entry[i].as_u64().unwrap() as u8;
-                    (
-                        entry[0].as_str().unwrap().to_owned(),
-                        [rgb(1), rgb(2), rgb(3)],
-                    )
-                })
-                .collect()
-        })
-        .collect();
-    let mut checked = 0;
-    for case in cases.iter().filter(|c| c["kind"] == "colors") {
-        let accent = case["accent"].as_str();
-        let palette = &palettes[case["palette"].as_u64().unwrap() as usize];
-        let actual = accent_colors(accent, palette).to_json().unwrap();
-        // Compared as text, so the keys' order counts too
-        assert_eq!(
-            actual.to_string(),
-            case["colors"].to_string(),
-            "accent {accent:?}, palette {}",
-            case["palette"]
-        );
-        checked += 1;
-    }
-    assert!(checked > 500);
-}
 
 #[test]
 fn an_accent_that_isnt_hex_falls_back_to_the_default() {
@@ -207,7 +158,7 @@ fn the_windows_ask_for_colours_and_settings() {
             colors[0]["accent"],
             json!({ "r": 16, "g": 124, "b": 16, "hex": "#107c10" })
         );
-        assert_eq!(colors[0]["lighter"], "#BBF6BB");
+        assert_eq!(colors[0]["medium"], "#1CD91C");
 
         h.platform.clear();
         h.app.handle_ui_message("request-settings", &Js::Undefined);

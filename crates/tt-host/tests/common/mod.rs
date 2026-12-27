@@ -206,8 +206,7 @@ pub struct FakeWorker {
     sink: EventSink,
     platform: std::rc::Weak<FakePlatform>,
     connected: Cell<bool>,
-    exit_code: Cell<Option<i32>>,
-    signal: RefCell<Option<String>>,
+    exited: Cell<bool>,
     /// Stop answering (a hung driver call).
     pub hung: Cell<bool>,
 }
@@ -233,10 +232,10 @@ impl FakeWorker {
             return;
         }
         self.connected.set(false);
-        self.exit_code.set(Some(code));
+        self.exited.set(true);
         (self.sink)(ProcessEvent::Exit {
             code: Some(code),
-            signal: None,
+            killed: false,
         });
     }
 
@@ -244,18 +243,18 @@ impl FakeWorker {
         self.connected.get()
     }
 
-    /// The process is ended by a signal from outside (no exit code). With
-    /// `emit` false, the exit event hasn't been delivered yet.
-    pub fn exit_by_signal(&self, signal: &str, emit: bool) {
+    /// The process is ended from outside (Task Manager, say). With `emit`
+    /// false, the exit event hasn't been delivered yet.
+    pub fn end_from_outside(&self, emit: bool) {
         if !self.connected.get() {
             return;
         }
         self.connected.set(false);
-        *self.signal.borrow_mut() = Some(signal.to_owned());
+        self.exited.set(true);
         if emit {
             (self.sink)(ProcessEvent::Exit {
-                code: None,
-                signal: Some(signal.to_owned()),
+                code: Some(1),
+                killed: false,
             });
         }
     }
@@ -384,12 +383,12 @@ impl ChildProcess for Child {
             .borrow_mut()
             .push(format!("kill:{}", w.index));
         w.connected.set(false);
-        *w.signal.borrow_mut() = Some("SIGTERM".into());
+        w.exited.set(true);
         tokio::task::spawn_local(async move {
             tokio::task::yield_now().await;
             (w.sink)(ProcessEvent::Exit {
                 code: None,
-                signal: Some("SIGTERM".into()),
+                killed: true,
             });
         });
         true
@@ -399,12 +398,8 @@ impl ChildProcess for Child {
         self.0.connected.get()
     }
 
-    fn exit_code(&self) -> Option<i32> {
-        self.0.exit_code.get()
-    }
-
-    fn signal_code(&self) -> Option<String> {
-        self.0.signal.borrow().clone()
+    fn exited(&self) -> bool {
+        self.0.exited.get()
     }
 }
 
@@ -429,11 +424,8 @@ impl ChildProcess for Probe {
     fn connected(&self) -> bool {
         self.connected.get()
     }
-    fn exit_code(&self) -> Option<i32> {
-        Some(0)
-    }
-    fn signal_code(&self) -> Option<String> {
-        None
+    fn exited(&self) -> bool {
+        true
     }
 }
 
@@ -479,8 +471,7 @@ impl Platform for Handle {
             sink,
             platform: Rc::downgrade(&self.0),
             connected: Cell::new(true),
-            exit_code: Cell::new(None),
-            signal: RefCell::new(None),
+            exited: Cell::new(false),
             hung: Cell::new(false),
         });
         self.rec.spawns.borrow_mut().push(self.now());

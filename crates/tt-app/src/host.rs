@@ -38,24 +38,14 @@ pub fn folders() -> crate::variant::Folders {
 /// Run the app. `argv` is the whole command line, program included.
 pub fn run_host(argv: Vec<String>) -> ExitCode {
     let args = argv.get(1..).unwrap_or_default();
-    // `--show-console` (reopenAppWithConsole): start again in a new console
-    // window, and end this copy
-    if has_switch(args, "show-console") {
-        match crate::worker_process::app_exe() {
-            Ok(exe) => {
-                if let Err(e) = crate::desktop::reopen_with_console(&exe, args) {
-                    eprintln!("Couldn't open a console: {e}");
-                }
-            }
-            Err(e) => eprintln!("Couldn't find this executable: {e}"),
-        }
-        return ExitCode::SUCCESS;
-    }
     let dev = has_switch(args, "dev");
-    let console = dev || has_switch(args, "console");
-    // A Windows program has no console of its own; show the log in the
-    // terminal it was started from
-    if console {
+    let show_console = has_switch(args, "show-console");
+    let console = dev || show_console || has_switch(args, "console");
+    // A Windows program has no console of its own: `--show-console` opens
+    // one, and the others show the log in the terminal it was started from
+    if show_console {
+        crate::desktop::open_console();
+    } else if console {
         crate::desktop::attach_parent_console();
     }
     logger::install(console);
@@ -124,7 +114,7 @@ pub fn run_host(argv: Vec<String>) -> ExitCode {
         monitor_rules: serde_json::from_str(include_str!("../../../src/monitor-rules.json"))
             .unwrap_or_default(),
         localization_dir: localization_dir(),
-        is_really_win11: crate::win::windows_build_number() >= 22000,
+        is_really_win11: crate::desktop::windows_build() >= 22000,
     };
     let mut env = tt_settings::Env {
         is_dev: dev,

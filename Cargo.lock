@@ -5555,7 +5555,6 @@ dependencies = [
  "tt-active-window",
  "tt-ambient-sensor",
  "tt-core",
- "tt-displayconfig",
  "tt-host",
  "tt-jsval",
  "tt-monitors",

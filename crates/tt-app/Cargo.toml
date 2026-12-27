@@ -28,7 +28,6 @@ tokio = { version = "1", features = ["rt", "time", "macros", "sync", "process", 
 tt-active-window = { path = "../tt-active-window" }
 tt-ambient-sensor = { path = "../tt-ambient-sensor" }
 tt-core = { path = "../tt-core" }
-tt-displayconfig = { path = "../tt-displayconfig" }
 tt-host = { path = "../tt-host" }
 tt-jsval = { path = "../tt-jsval" }
 tt-monitors = { path = "../tt-monitors" }

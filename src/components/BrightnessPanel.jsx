@@ -42,7 +42,6 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     return localNumMonitors
   }, [state.monitors, state.hideDisplays])
 
-  let updateInterval = null
   let panelHeight = -1
 
   // Enable/Disable linked levels
@@ -191,20 +190,21 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     }
   }
 
-  const resetBrightnessInterval = () => {
-    if (updateInterval) clearInterval(updateInterval)
-    updateInterval = setInterval(() => syncBrightness(), (state.updateInterval || 500))
-  }
-
   const handleSlidersLockedUpdate = (e) => setState(prev => ({ ...prev, slidersLocked: e.detail }))
   const handleUpdateProgress = (e) => setState(prev => ({ ...prev, updateProgress: e.detail.progress }))
 
+  // Each slider move replaces state.monitors. Keep the latest values without
+  // restarting the timer, or a continuous drag never reaches its first tick.
+  const latestSync = useRef(syncBrightness)
+  React.useLayoutEffect(() => {
+    latestSync.current = syncBrightness
+  })
+
   useEffect(() => {
-    resetBrightnessInterval()
-    return () => {
-      clearInterval(updateInterval)
-    }
-  }, [state.monitors, state.updateInterval, numMonitors, doBackgroundEvent, levelsChanged, init])
+    if (!init || !levelsChanged) return
+    const timer = setInterval(() => latestSync.current(), state.updateInterval || 500)
+    return () => clearInterval(timer)
+  }, [state.updateInterval, levelsChanged, init])
 
 
   useEffect(() => {

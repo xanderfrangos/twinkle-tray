@@ -630,7 +630,7 @@ mod win {
             cyan.is_some_and(|c| near(c, cyan_want)),
             format!("want {cyan_want:?} got {cyan:?}"),
         );
-        if p.slide_from.is_some() {
+        if p.motion != tt_shell::flyout::Motion::Fade {
             result(
                 &format!("{name}_slide_moves"),
                 path.len() >= 4,
@@ -649,8 +649,35 @@ mod win {
 
     async fn hide_check(name: &str, cx: &mut AsyncApp, hwnd: isize) {
         events();
+        // The marker's path out, while the window is still on screen
+        let area = grow(window_rect(hwnd), 40);
+        let recording = Arc::new(AtomicBool::new(true));
+        let recorder = {
+            let recording = recording.clone();
+            std::thread::spawn(move || {
+                let start = Instant::now();
+                let mut path: Vec<(u128, (i32, i32))> = Vec::new();
+                while recording.load(Ordering::SeqCst) && start.elapsed() < Duration::from_secs(2) {
+                    if let Some(at) = Shot::take(area).find(MAGENTA)
+                        && path.last().is_none_or(|l| l.1 != at)
+                    {
+                        path.push((start.elapsed().as_millis(), at));
+                    }
+                }
+                path
+            })
+        };
         flyout().hide();
         let hidden = wait_for(cx, 1000, || events().contains(&FlyoutEvent::Hidden)).await;
+        recording.store(false, Ordering::SeqCst);
+        let path = recorder.join().unwrap_or_default();
+        println!(
+            "PATH {name}_out {}",
+            path.iter()
+                .map(|(t, (x, y))| format!("{t}ms:{x},{y}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
         result(
             &format!("{name}_hidden"),
             hidden && flyout().phase() == Phase::Hidden && cloaked(hwnd) && !visible(hwnd),

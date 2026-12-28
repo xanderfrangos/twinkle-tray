@@ -607,8 +607,10 @@ impl Inner {
         }
     }
 
-    fn slide_from(&self) -> Option<geometry::Edge> {
-        self.placement.get().and_then(|p| p.slide_from)
+    fn motion(&self) -> geometry::Motion {
+        self.placement
+            .get()
+            .map_or(geometry::Motion::Fade, |p| p.motion)
     }
 
     fn window_size(&self) -> (f32, f32) {
@@ -667,9 +669,9 @@ impl Inner {
         attribute(self.hwnd, DWMWA_CLOAK, 1i32);
         self.position(placement.window, true);
         self.apply_card();
-        if let Err(e) = self
-            .tree()
-            .reset_for_open(placement.slide_from, self.window_size())
+        if let Err(e) =
+            self.tree()
+                .reset_for_open(placement.motion, self.window_size(), placement.scale)
         {
             log::error!("tt-shell: couldn't place the flyout's card: {e}");
         }
@@ -722,14 +724,12 @@ impl Inner {
     fn start_in(&self, generation: u64) {
         match self
             .tree()
-            .animate_in(self.slide_from(), self.notify_target(), generation)
+            .animate_in(self.motion(), self.notify_target(), generation)
         {
             Ok(()) => self.slide_started(),
             Err(e) => {
                 log::error!("tt-shell: couldn't start the flyout's slide: {e}");
-                let _ = self
-                    .tree()
-                    .finish(self.slide_from(), self.window_size(), true);
+                let _ = self.tree().finish(self.motion(), self.window_size(), true);
                 self.slide_ended(generation);
                 self.settle_later(generation);
             }
@@ -758,10 +758,7 @@ impl Inner {
             _ => return,
         };
         log::debug!("tt-shell: the flyout's slide didn't report its end; ending it");
-        if let Err(e) = self
-            .tree()
-            .finish(self.slide_from(), self.window_size(), shown)
-        {
+        if let Err(e) = self.tree().finish(self.motion(), self.window_size(), shown) {
             log::error!("tt-shell: couldn't end the flyout's slide: {e}");
         }
         self.slide_ended(generation);
@@ -786,18 +783,16 @@ impl Inner {
             (machine.generation() == generation, machine.phase())
         };
         if current && matches!(phase, Phase::Shown | Phase::Hidden) {
-            let _ =
-                self.tree()
-                    .settle(self.slide_from(), self.window_size(), phase == Phase::Shown);
+            let _ = self
+                .tree()
+                .settle(self.motion(), self.window_size(), phase == Phase::Shown);
         }
     }
 
     /// Ends a running hide where it would end.
     fn end_hide_now(&self) {
         let generation = self.machine.borrow().generation();
-        let _ = self
-            .tree()
-            .finish(self.slide_from(), self.window_size(), false);
+        let _ = self.tree().finish(self.motion(), self.window_size(), false);
         self.slide_ended(generation);
         self.settle_later(generation);
     }
@@ -811,7 +806,7 @@ impl Inner {
         // Still cloaked: nothing to slide
         let started = !self.stop_reveal()
             && match self.tree().animate_out(
-                self.slide_from(),
+                self.motion(),
                 self.window_size(),
                 self.notify_target(),
                 generation,
@@ -825,9 +820,7 @@ impl Inner {
         if started {
             self.slide_started();
         } else {
-            let _ = self
-                .tree()
-                .finish(self.slide_from(), self.window_size(), false);
+            let _ = self.tree().finish(self.motion(), self.window_size(), false);
             self.slide_ended(generation);
             self.settle_later(generation);
         }

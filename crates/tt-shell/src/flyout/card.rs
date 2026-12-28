@@ -17,7 +17,7 @@
 
 use super::host::{self, CONTENT_SIZE};
 use super::material::{self, Material};
-use crate::flyout::geometry::Edge;
+use crate::flyout::geometry::{Edge, Motion};
 use windows::Foundation::{TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -36,11 +36,21 @@ const SLIDE_IN_MS: i64 = 267;
 const SLIDE_OUT_MS: i64 = 200;
 const FADE_IN_MS: i64 = 150;
 const FADE_OUT_MS: i64 = 120;
+/// The Windows 11 slide in, as Electron's: `transform 0.5s
+/// cubic-bezier(0.075, 0.82, 0.165, 1)` in `panel.scss`.
+const SHIFT_IN_MS: i64 = 500;
+/// Its slide back out. Electron's card vanished at once; this goes back the
+/// way it came, all the way out of the window so it doesn't vanish half
+/// seen, on the same curve so it moves away from the first frame. Played
+/// backwards, the curve would hold still for most of the time and then jump.
+const SHIFT_OUT_MS: i64 = 200;
 /// How long a slide may take to report its end before the flyout ends it
 /// itself: composition animations don't run while the displays are off,
 /// and their end is never reported then.
-pub(crate) const SLIDE_BACKSTOP_MS: u32 = 267 + 300;
-const EASE: (Vector2, Vector2) = (Vector2 { X: 0.1, Y: 0.9 }, Vector2 { X: 0.2, Y: 1.0 });
+pub(crate) const SLIDE_BACKSTOP_MS: u32 = SHIFT_IN_MS as u32 + 300;
+type Curve = (Vector2, Vector2);
+const EASE: Curve = (Vector2 { X: 0.1, Y: 0.9 }, Vector2 { X: 0.2, Y: 1.0 });
+const EASE_OUT_CIRC: Curve = (Vector2 { X: 0.075, Y: 0.82 }, Vector2 { X: 0.165, Y: 1.0 });
 
 /// The card's rectangle in window pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -224,85 +234,111 @@ impl Tree {
         }
     }
 
-    /// Puts the panel where an opening starts: beyond `edge`, or in place
-    /// and transparent when it fades.
-    pub fn reset_for_open(&self, slide_from: Option<Edge>, size: (f32, f32)) -> Result<()> {
+    /// The panel's offset `distance` DIPs towards `from`.
+    fn shifted(from: Edge, distance: f32, scale: f32) -> Vector3 {
+        let d = distance * scale;
+        match from {
+            Edge::Bottom => v3(0.0, d),
+            Edge::Top => v3(0.0, -d),
+            Edge::Right => v3(d, 0.0),
+            Edge::Left => v3(-d, 0.0),
+        }
+    }
+
+    /// The panel's offset where a closing ends: fully out of the window, the
+    /// way it came in. `None` when it fades in place.
+    fn gone(motion: Motion, size: (f32, f32)) -> Option<Vector3> {
+        match motion {
+            Motion::Through(edge) | Motion::Shift { from: edge, .. } => {
+                Some(Self::outside(edge, size))
+            }
+            Motion::Fade => None,
+        }
+    }
+
+    /// Puts the panel where an opening starts: beyond the edge, shifted
+    /// off its place, or in place and transparent when it fades.
+    pub fn reset_for_open(&self, motion: Motion, size: (f32, f32), scale: f32) -> Result<()> {
         self.panel.StopAnimation(h!("Offset"))?;
         self.panel.StopAnimation(h!("Opacity"))?;
-        match slide_from {
-            Some(edge) => {
-                self.panel.SetOffset(Self::outside(edge, size))?;
-                self.panel.SetOpacity(1.0)?;
-            }
-            None => {
-                self.panel.SetOffset(v3(0.0, 0.0))?;
-                self.panel.SetOpacity(0.0)?;
-            }
-        }
-        Ok(())
+        let (offset, opacity) = match motion {
+            Motion::Through(edge) => (Self::outside(edge, size), 1.0),
+            Motion::Shift { from, distance } => (Self::shifted(from, distance, scale), 1.0),
+            Motion::Fade => (v3(0.0, 0.0), 0.0),
+        };
+        self.panel.SetOffset(offset)?;
+        self.panel.SetOpacity(opacity)
     }
 
     /// Slides (or fades) in, from wherever the panel is now. `notify` gets
     /// `message` with `generation` when it ends.
-    pub fn animate_in(
-        &self,
-        slide_from: Option<Edge>,
-        notify: (HWND, u32),
-        generation: u64,
-    ) -> Result<()> {
-        match slide_from {
-            Some(_) => self.slide(v3(0.0, 0.0), SLIDE_IN_MS, notify, generation),
-            None => self.fade(1.0, FADE_IN_MS, notify, generation),
+    pub fn animate_in(&self, motion: Motion, notify: (HWND, u32), generation: u64) -> Result<()> {
+        let home = v3(0.0, 0.0);
+        match motion {
+            Motion::Through(_) => self.slide(home, SLIDE_IN_MS, EASE, notify, generation),
+            Motion::Shift { .. } => {
+                self.slide(home, SHIFT_IN_MS, EASE_OUT_CIRC, notify, generation)
+            }
+            Motion::Fade => self.fade(1.0, FADE_IN_MS, notify, generation),
         }
     }
 
-    /// Ends any slide at once at its end: in place (`shown`) or beyond
-    /// `slide_from`'s edge. Stopping an animation keeps its current value,
-    /// which the compositor may only work out at the next commit, so call
+    /// Ends any slide at once at its end: in place (`shown`) or where a
+    /// closing ends. Stopping an animation keeps its current value, which
+    /// the compositor may only work out at the next commit, so call
     /// [`Tree::settle`] again from a later message.
-    pub fn finish(&self, slide_from: Option<Edge>, size: (f32, f32), shown: bool) -> Result<()> {
+    pub fn finish(&self, motion: Motion, size: (f32, f32), shown: bool) -> Result<()> {
         self.panel.StopAnimation(h!("Offset"))?;
         self.panel.StopAnimation(h!("Opacity"))?;
-        self.settle(slide_from, size, shown)
+        self.settle(motion, size, shown)
     }
 
     /// Sets the panel's offset and opacity to a slide's end, without
     /// touching animations.
-    pub fn settle(&self, slide_from: Option<Edge>, size: (f32, f32), shown: bool) -> Result<()> {
-        match (slide_from, shown) {
-            (_, true) => {
-                self.panel.SetOffset(v3(0.0, 0.0))?;
-                self.panel.SetOpacity(1.0)?;
-            }
-            (Some(edge), false) => self.panel.SetOffset(Self::outside(edge, size))?,
-            (None, false) => self.panel.SetOpacity(0.0)?,
-        }
+    pub fn settle(&self, motion: Motion, size: (f32, f32), shown: bool) -> Result<()> {
+        let (offset, opacity) = match (shown, Self::gone(motion, size)) {
+            (true, _) => (v3(0.0, 0.0), 1.0),
+            (false, Some(away)) => (away, 1.0),
+            (false, None) => (v3(0.0, 0.0), 0.0),
+        };
+        self.panel.SetOffset(offset)?;
+        self.panel.SetOpacity(opacity)?;
         Ok(())
     }
 
     pub fn animate_out(
         &self,
-        slide_from: Option<Edge>,
+        motion: Motion,
         size: (f32, f32),
         notify: (HWND, u32),
         generation: u64,
     ) -> Result<()> {
-        match slide_from {
-            Some(edge) => self.slide(Self::outside(edge, size), SLIDE_OUT_MS, notify, generation),
-            None => self.fade(0.0, FADE_OUT_MS, notify, generation),
+        match (motion, Self::gone(motion, size)) {
+            (Motion::Shift { .. }, Some(to)) => {
+                self.slide(to, SHIFT_OUT_MS, EASE_OUT_CIRC, notify, generation)
+            }
+            (_, Some(to)) => self.slide(to, SLIDE_OUT_MS, EASE, notify, generation),
+            (_, None) => self.fade(0.0, FADE_OUT_MS, notify, generation),
         }
     }
 
-    fn ease(&self) -> Result<windows::UI::Composition::CubicBezierEasingFunction> {
+    fn ease(&self, curve: Curve) -> Result<windows::UI::Composition::CubicBezierEasingFunction> {
         self.compositor
-            .CreateCubicBezierEasingFunction(EASE.0, EASE.1)
+            .CreateCubicBezierEasingFunction(curve.0, curve.1)
     }
 
-    fn slide(&self, to: Vector3, ms: i64, notify: (HWND, u32), generation: u64) -> Result<()> {
+    fn slide(
+        &self,
+        to: Vector3,
+        ms: i64,
+        curve: Curve,
+        notify: (HWND, u32),
+        generation: u64,
+    ) -> Result<()> {
         let animation = self.compositor.CreateVector3KeyFrameAnimation()?;
         // From wherever it is, so a hide can turn a slide around
         animation.InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))?;
-        animation.InsertKeyFrameWithEasingFunction(1.0, to, &self.ease()?)?;
+        animation.InsertKeyFrameWithEasingFunction(1.0, to, &self.ease(curve)?)?;
         animation.SetDuration(TimeSpan {
             Duration: ms * 10_000,
         })?;
@@ -312,7 +348,7 @@ impl Tree {
     fn fade(&self, to: f32, ms: i64, notify: (HWND, u32), generation: u64) -> Result<()> {
         let animation = self.compositor.CreateScalarKeyFrameAnimation()?;
         animation.InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))?;
-        animation.InsertKeyFrameWithEasingFunction(1.0, to, &self.ease()?)?;
+        animation.InsertKeyFrameWithEasingFunction(1.0, to, &self.ease(EASE)?)?;
         animation.SetDuration(TimeSpan {
             Duration: ms * 10_000,
         })?;

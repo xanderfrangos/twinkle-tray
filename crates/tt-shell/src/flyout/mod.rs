@@ -23,7 +23,7 @@ mod screen;
 #[cfg(windows)]
 mod window;
 
-pub use geometry::{Corner, Edge, Placement, TaskbarOverride};
+pub use geometry::{Corner, Edge, Motion, Placement, TaskbarOverride};
 pub use state::{Phase, REOPEN_GUARD_MS};
 
 #[cfg(windows)]

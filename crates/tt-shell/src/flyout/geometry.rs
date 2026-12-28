@@ -92,9 +92,8 @@ pub struct Placement {
     pub scale: f32,
     /// The side the taskbar is on (after any override).
     pub taskbar_edge: Edge,
-    /// The side the card slides in through, or `None` to fade in instead
-    /// (the Windows 10 overlay, which touches no edge).
-    pub slide_from: Option<Edge>,
+    /// How the card comes in and goes out.
+    pub motion: Motion,
     /// The window corner the card rests in.
     pub corner: Corner,
     /// The card's distance from the two window edges of `corner`, in DIPs.
@@ -103,6 +102,23 @@ pub struct Placement {
     pub inset: f32,
     pub overlay: bool,
 }
+
+/// How the card comes in when the flyout opens, and goes out when it closes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Motion {
+    /// Fades in and out where it rests (the Windows 10 overlay, which
+    /// touches no edge).
+    Fade,
+    /// Slides in from fully beyond the edge, and back out (Windows 10).
+    Through(Edge),
+    /// Slides in from `distance` DIPs off its place towards `from`, and back
+    /// out there, cut by the window's edge, with no fade (Windows 11).
+    Shift { from: Edge, distance: f32 },
+}
+
+/// How far the Windows 11 card slides in: `translateX(220px)` (and
+/// `translateY(220px)` for the overlay) in `panel.scss`.
+pub const WIN11_SHIFT: f32 = 220.0;
 
 /// The card's distance from the work area on Windows 11 (`top: 12px; left:
 /// 12px; width: calc(100vw - 24px)` in `panel.scss`), and the shadow's room
@@ -271,7 +287,7 @@ pub fn place(screen: &Screen, request: &Request, overrides: &TaskbarOverride) ->
             window,
             scale,
             taskbar_edge: edge,
-            slide_from: None,
+            motion: Motion::Fade,
             corner: Corner::TopLeft,
             inset,
             overlay: true,
@@ -295,15 +311,17 @@ pub fn place(screen: &Screen, request: &Request, overrides: &TaskbarOverride) ->
             window,
             scale,
             taskbar_edge: edge,
-            slide_from: Some(Edge::Bottom),
+            motion: Motion::Shift {
+                from: Edge::Bottom,
+                distance: WIN11_SHIFT,
+            },
             corner: Corner::BottomLeft,
             inset,
             overlay: true,
         };
     }
 
-    // The panel: in the trailing corner by the taskbar, sliding in through
-    // the taskbar's edge
+    // The panel: in the trailing corner by the taskbar
     let corner = match edge {
         Edge::Bottom | Edge::Right => Corner::BottomRight,
         Edge::Top => Corner::TopRight,
@@ -329,7 +347,21 @@ pub fn place(screen: &Screen, request: &Request, overrides: &TaskbarOverride) ->
         ),
         scale,
         taskbar_edge: edge,
-        slide_from: Some(edge),
+        motion: if request.windows11 {
+            // From the right, or from the left by a left taskbar. Electron's
+            // left rule was nested in the wrong block and never applied, so
+            // it came from the right there too.
+            Motion::Shift {
+                from: if edge == Edge::Left {
+                    Edge::Left
+                } else {
+                    Edge::Right
+                },
+                distance: WIN11_SHIFT,
+            }
+        } else {
+            Motion::Through(edge)
+        },
         corner,
         inset,
         overlay: false,
@@ -398,7 +430,13 @@ mod tests {
         // 356 + 24 by 300 + 24, flush with the taskbar and the right edge
         assert_eq!(p.window, rect(2560 - 380, 1392 - 324, 2560, 1392));
         assert_eq!(p.corner, Corner::BottomRight);
-        assert_eq!(p.slide_from, Some(Edge::Bottom));
+        assert_eq!(
+            p.motion,
+            Motion::Shift {
+                from: Edge::Right,
+                distance: 220.0
+            }
+        );
         assert_eq!(p.taskbar_edge, Edge::Bottom);
         assert_eq!(p.inset, 12.0);
     }
@@ -412,6 +450,7 @@ mod tests {
         );
         assert_eq!(p.window, rect(2560 - 356, 1400 - 300, 2560, 1400));
         assert_eq!(p.inset, 0.0);
+        assert_eq!(p.motion, Motion::Through(Edge::Bottom));
     }
 
     #[test]
@@ -419,23 +458,23 @@ mod tests {
         let s = |e| screen(0, e, 48, false, 1.0);
         let top = place(&s(Edge::Top), &panel(true), &NONE);
         assert_eq!(top.window, rect(2180, 48, 2560, 48 + 324));
-        assert_eq!(
-            (top.corner, top.slide_from),
-            (Corner::TopRight, Some(Edge::Top))
-        );
+        assert_eq!(top.corner, Corner::TopRight);
         let left = place(&s(Edge::Left), &panel(true), &NONE);
         assert_eq!(left.window, rect(48, 1440 - 324, 48 + 380, 1440));
-        assert_eq!(
-            (left.corner, left.slide_from),
-            (Corner::BottomLeft, Some(Edge::Left))
-        );
+        assert_eq!(left.corner, Corner::BottomLeft);
         // On the screen's bottom edge (checklist W15: the JavaScript raised
         // it by the taskbar's width)
         let right = place(&s(Edge::Right), &panel(true), &NONE);
         assert_eq!(right.window, rect(2512 - 380, 1440 - 324, 2512, 1440));
+        assert_eq!(right.corner, Corner::BottomRight);
+        // Windows 11 comes in from the right, or the left by a left taskbar
+        let from = |p: Placement| match p.motion {
+            Motion::Shift { from, .. } => from,
+            other => panic!("{other:?}"),
+        };
         assert_eq!(
-            (right.corner, right.slide_from),
-            (Corner::BottomRight, Some(Edge::Right))
+            [from(top), from(left), from(right)],
+            [Edge::Right, Edge::Left, Edge::Right]
         );
     }
 
@@ -512,7 +551,6 @@ mod tests {
         s.work = s.monitor;
         let p = place(&s, &panel(true), &NONE);
         assert_eq!(p.window, rect(5120 - 380, 1440 - 324, 5120, 1440));
-        assert_eq!(p.slide_from, Some(Edge::Bottom));
         // Without a taskbar window, the cut work area still says where
         s.work.left += 40;
         assert_eq!(place(&s, &panel(true), &NONE).taskbar_edge, Edge::Left);
@@ -535,7 +573,6 @@ mod tests {
         };
         let p = place(&s, &panel(true), &o);
         assert_eq!(p.window, rect(2180, 30, 2560, 30 + 324));
-        assert_eq!(p.slide_from, Some(Edge::Top));
         let o = TaskbarOverride {
             edge: None,
             gap: Some(100.0),
@@ -554,7 +591,13 @@ mod tests {
         };
         let p = place(&s, &r, &NONE);
         assert_eq!(p.window, rect(1172, 1392 - 78, 1172 + 216, 1392));
-        assert_eq!(p.slide_from, Some(Edge::Bottom));
+        assert_eq!(
+            p.motion,
+            Motion::Shift {
+                from: Edge::Bottom,
+                distance: 220.0
+            }
+        );
         assert!(p.overlay);
         // Above an auto-hidden taskbar, on a secondary monitor
         let p = place(&screen(2560, Edge::Bottom, 48, true, 1.0), &r, &NONE);
@@ -578,7 +621,7 @@ mod tests {
         };
         let p = place(&screen(0, Edge::Bottom, 40, false, 1.0), &r, &NONE);
         assert_eq!(p.window, rect(50, 60, 116, 198));
-        assert_eq!(p.slide_from, None);
+        assert_eq!(p.motion, Motion::Fade);
         assert_eq!(p.corner, Corner::TopLeft);
         // Right of a left taskbar, at 150%
         let p = place(&screen(0, Edge::Left, 60, false, 1.5), &r, &NONE);

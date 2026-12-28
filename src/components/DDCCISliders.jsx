@@ -6,7 +6,7 @@ import { getInputSources } from "./utilts/monitor.util"
 import Slider from "./Slider"
 
 export default function DDCCISliders(props) {
-    const { monitor, monitorFeatures } = props
+    const { monitor, monitorFeatures, monitorName, T } = props
 
     const featureSettings = window.settings?.monitorFeaturesSettings?.[monitor?.hwid?.[1]]
     const volumeSettings = featureSettings?.["0x62"]
@@ -61,7 +61,7 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-contrast" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE793;</span></div>
-                            <Slider type="contrast" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, featureSettings?.[vcp]), true) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="contrast" label={`${T.t("PANEL_LABEL_CONTRAST")}, ${monitorName}`} monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, featureSettings?.[vcp]), true) }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 } else if (vcp === "0x62") {
@@ -69,7 +69,7 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-volume" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE767;</span></div>
-                            <Slider type="volume" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); window.dispatchEvent(new CustomEvent("set-volume", { detail: { monitor: monitor.id, value: scaleVolume(val, feature, volumeSettings) } })) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="volume" label={`${T.t("PANEL_LABEL_VOLUME")}, ${monitorName}`} monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); window.dispatchEvent(new CustomEvent("set-volume", { detail: { monitor: monitor.id, value: scaleVolume(val, feature, volumeSettings) } })) }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 } else if (vcp === "0x60") {
@@ -88,6 +88,7 @@ export default function DDCCISliders(props) {
                 } else {
                     // Custom
                     const settings = featureSettings?.[vcp] ?? {}
+                    const label = settings.iconType === "text" && settings.iconText ? settings.iconText : vcp
                     let icon
                     if (settings?.iconType === "windows" && settings?.icon) {
                         icon = (<span className="icon vfix" dangerouslySetInnerHTML={{ __html: `&#x${settings.icon};` }}></span>)
@@ -100,7 +101,7 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-volume" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon">{icon}</div>
-                            <Slider type="custom" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, settings), true) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="custom" label={`${label}, ${monitorName}`} monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, settings), true) }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 }

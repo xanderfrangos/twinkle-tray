@@ -308,6 +308,7 @@ let ddcSafetyRetryPromise = false
 
 app.on('before-quit', () => {
   isAppQuitting = true
+  flushKnownDisplays()
   if (monitorInventoryRecoveryTimer) {
     clearTimeout(monitorInventoryRecoveryTimer)
     monitorInventoryRecoveryTimer = false
@@ -1724,6 +1725,11 @@ function shouldSkipDisplay(monitorOrHwid1, skipEventCheck = false) {
   return inRules
 }
 
+// Only finish a pending save. A fresh snapshot at exit could persist idle dimming.
+function flushKnownDisplays() {
+  if (updateKnownDisplaysTimeout) updateKnownDisplays(false, true)
+}
+
 // Save all known displays to disk for future use
 async function updateKnownDisplays(force = false, immediate = false) {
 
@@ -1731,6 +1737,7 @@ async function updateKnownDisplays(force = false, immediate = false) {
   if (!force && isUserIdle) return false;
 
   const doFunc = () => {
+    updateKnownDisplaysTimeout = null
     try {
       // Get from file
       let known = getKnownDisplays(true)
@@ -2449,6 +2456,8 @@ ipcMain.on('request-settings', (event) => {
 ipcMain.on('reset-settings', () => {
   settings = Object.assign({}, defaultSettings)
   console.log("Resetting settings")
+  clearTimeout(updateKnownDisplaysTimeout)
+  updateKnownDisplaysTimeout = null
   lastKnownDisplays = {}
   fs.writeFileSync(knownDisplaysPath, JSON.stringify(lastKnownDisplays))
   writeSettings({ userClosedIntro: true })
@@ -4011,6 +4020,8 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
       : `file://${path.join(__dirname, "../build/index.html")}`
   );
 
+  // Windows logoff, restart and shutdown skip the app's before-quit event.
+  mainWindow.on("session-end", flushKnownDisplays)
   mainWindow.on("closed", () => {
     console.log("~~~~~ MAIN WINDOW CLOSED ~~~~~~")
     PowerEvents.unregisterPowerSettingNotifications()

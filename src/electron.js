@@ -6281,7 +6281,8 @@ function handleCommandLine(event, argv, directory, additionalData) {
           updateAllBrightness(brightness, type)
         } else {
           const newBrightness = minMax(type === "set" ? brightness : display.brightness + brightness)
-          console.log(`Setting brightness via command line: Display #${display.num} (${display.name}) @ ${newBrightness}%`);
+          const monitorNum = Object.values(monitors).indexOf(display) + 1
+          console.log(`Setting brightness via command line: Display #${monitorNum} (${display.name}) @ ${newBrightness}%`);
           updateBrightnessThrottle(display.id, newBrightness, true)
         }
 

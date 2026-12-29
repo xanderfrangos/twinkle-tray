@@ -2022,15 +2022,13 @@ async function doHotkey(hotkey, options = {}) {
               } else if(action.target === "sdr") {
                 updateBrightnessThrottle(monitor.id, parseInt(value), false, true, "sdr")
               } else {
-                let vcpCode = action.target
-                if (action.target === "contrast") {
-                  vcpCode = "0x12"
-                } else if (action.target === "volume") {
-                  vcpCode = "0x62"
-                } else if (action.target === "powerState") {
-                  vcpCode = "0xD2"
-                }
-                updateBrightnessThrottle(monitor.id, parseInt(value), false, true, parseInt(vcpCode))
+                const code = { contrast: 0x12, volume: 0x62, powerState: 0xD6 }[action.target] ?? parseInt(action.target)
+                if (!Number.isInteger(code) || code < 1 || code > 0xFF) continue
+                // Input and power commands are selectors, not percentages.
+                // Even the default 0–100 feature range would clip input codes above 100.
+                const selector = code === 0x60 || code === 0xD6
+                if (selector && (!Number.isInteger(value) || value < 0 || value > 0xFFFF)) continue
+                updateBrightnessThrottle(monitor.id, parseInt(value), false, true, code, selector)
                 sendToAllWindows('monitors-updated', monitors);
               }
             }
@@ -3390,6 +3388,9 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
       deferFeatureUpdate(monitor, newLevel, useCap, vcpValue, clearTransition, raw)
       return true
     }
+
+    // An all-display VCP command must not fall through to a brightness-only driver.
+    if (vcp.startsWith("0x") && monitor.type !== "ddcci") return false
 
     if (clearTransition && currentTransition) {
       clearInterval(currentTransition)

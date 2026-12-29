@@ -249,10 +249,9 @@ let monitorsThread = {
   sendNow: async function (data) {
     try {
       if (!(monitorsThreadReal?.connected && monitorsThreadReal?.exitCode === null)) {
-        startMonitorThread()
-        while(!monitorsThreadReady) {
-          await Utils.wait(50)
-        }
+        const thread = startMonitorThread()
+        if (!thread) return false
+        await waitForMonitorThreadReady(thread)
       }
       if(!monitorsThreadReady) throw("Thread not ready!");
       if(!(monitorsThreadReal?.connected && monitorsThreadReal?.exitCode === null)) throw("Thread not available!");
@@ -373,7 +372,15 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   monitorThreadStartDeferred = false
   console.log("Starting monitor thread")
   const skipTest = (settings.preferredDDCCIMethod == "auto" ? false : true)
-  monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true })
+  try {
+    monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true })
+  } catch (error) {
+    // A synchronous spawn error leaves no child to emit "error" or "exit".
+    monitorsThreadStarting = false
+    monitorsThreadReal = undefined
+    handleMonitorThreadFailure(undefined, error)
+    return false
+  }
   logger.attachChild(monitorsThreadReal, "MON")
   const monitorThread = monitorsThreadReal
   monitorThread.on("message", (data) => {
@@ -412,22 +419,20 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
       monitorsEventEmitter.emit(data.type, data)
     }
   })
-  monitorThread.on("error", error => {
-    recoverMonitorThread(monitorThread, error).then(recovered => {
-      if (recovered && !activeCapabilitiesEnrichmentPromise) {
-        scheduleMonitorInventoryRecovery()
-      }
-    })
-  })
+  monitorThread.on("error", error => handleMonitorThreadFailure(monitorThread, error))
   monitorThread.once("exit", (code, signal) => {
     const error = new Error(`Monitor thread exited (code: ${code}, signal: ${signal}).`)
-    recoverMonitorThread(monitorThread, error).then(recovered => {
-      if (recovered && !activeCapabilitiesEnrichmentPromise) {
-        scheduleMonitorInventoryRecovery()
-      }
-    })
+    handleMonitorThreadFailure(monitorThread, error)
   })
   return monitorsThreadReal
+}
+
+function handleMonitorThreadFailure(thread, error) {
+  recoverMonitorThread(thread, error).then(recovered => {
+    if (recovered && !activeCapabilitiesEnrichmentPromise) {
+      scheduleMonitorInventoryRecovery()
+    }
+  })
 }
 
 function waitForMonitorThreadReady(thread = monitorsThreadReal) {
@@ -481,7 +486,7 @@ function scheduleMonitorInventoryRecovery(generation = monitorRefreshGeneration)
 function recoverMonitorThread(thread, error) {
   // An explicit stop (wake recovery, validation retry, timeout recovery) has
   // its own replacement/refresh path and must not race this fallback.
-  if (isAppQuitting || !thread || monitorsThreadStopTarget === thread) return Promise.resolve(false)
+  if (isAppQuitting || (thread && monitorsThreadStopTarget === thread)) return Promise.resolve(false)
   if (monitorThreadRecoveryPromise) return monitorThreadRecoveryPromise
 
   console.error(error)
@@ -618,35 +623,35 @@ async function getVCP(monitor, code) {
 let monitorsThreadTest
 let wmiBridgeOK = false
 async function doWMIBridgeTest() {
-  return new Promise((resolve, reject) => {
+  try {
     monitorsThreadTest = fork(path.join(__dirname, 'wmi-bridge-test.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath()], { silent: true })
-    logger.attachChild(monitorsThreadTest, "WMI-TEST")
-    monitorsThreadTest.on("message", (data) => {
-      if (data?.type === "ready") {
-        console.log("WMI-BRIDGE TEST: READY")
-      }
-      if (data?.type === "ok") {
-        console.log("WMI-BRIDGE TEST: OK")
-        wmiBridgeOK = true
-        monitorsThreadTest.kill()
-        resolve(true)
-      }
-      if(data?.type === "failed") {
-        console.log("WMI-BRIDGE TEST: FAILED")
-        monitorsThreadTest.kill()
-        resolve(false)
-      }
-    })
-    // Close after timeout
-    setTimeout(() => {
+  } catch (error) {
+    console.error("Couldn't start WMI bridge test.", error)
+    return false
+  }
+  const probe = monitorsThreadTest
+  logger.attachChild(probe, "WMI-TEST")
+  return new Promise(resolve => {
+    const finish = ok => {
+      clearTimeout(timeout)
+      probe.removeListener("message", onMessage)
+      probe.removeListener("exit", failed)
+      probe.removeListener("error", failed)
+      wmiBridgeOK = ok
+      console.log(ok ? "WMI-BRIDGE TEST: OK" : "WMI-BRIDGE TEST: FAILED")
       try {
-        if (monitorsThreadTest.connected) {
-          console.log("WMI-BRIDGE TEST: Killing thread")
-          monitorsThreadTest.kill()
-        }
-        resolve(false)
+        if (probe.connected) probe.kill()
       } catch (e) { console.log(e) }
-    }, 2000)
+      resolve(ok)
+    }
+    const onMessage = data => {
+      if (data?.type === "ok" || data?.type === "failed") finish(data.type === "ok")
+    }
+    const failed = () => finish(false)
+    const timeout = setTimeout(failed, 2000)
+    probe.on("message", onMessage)
+    probe.once("exit", failed)
+    probe.once("error", failed)
   })
 }
 

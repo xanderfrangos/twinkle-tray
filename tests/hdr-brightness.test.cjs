@@ -18,6 +18,7 @@ function createApp(saved = '{}', settings = {}) {
         monitorsThread: { send: ({ id, type, brightness }) => writes.push([id, type, brightness]) },
         lightSensor: { setMonitors() {} }, isUserIdle: false, isWindowsUserIdle: false,
         currentTransition: null, displaysMayBeIdleBlocks: [], monitorRules: { skipReapply: [] },
+        currentProfile: undefined, preProfileBrightness: {},
         knownDisplaysPath: 'known-displays.json', lastKnownDisplays: null,
         fs: { readFileSync: () => saved, writeFileSync: (_, data) => { saved = data } },
         // Hold the debounced write until save() so switches can race the pending save.
@@ -101,6 +102,46 @@ test('saved levels survive restart per display, including zero', () => {
     restarted.writes.length = 0
     restarted.commitRefreshedMonitors({ A: display('active', 0), B: display('active', 45, 'B') }, restarted.monitors)
     assert.deepEqual(restarted.writes, [[A.id, 'brightness', 100]])
+})
+
+test('an app profile cannot replace the normal SDR level on a delayed save or HDR switch', () => {
+    const app = createApp()
+    const A = display('supported', 0)
+    app.commitRefreshedMonitors({ A })
+    app.preProfileBrightness = structuredClone(app.monitors)
+    app.currentProfile = { setBrightness: true, monitors: { [A.id]: 80 } }
+    app.applyProfileBrightness(app.currentProfile)
+    const saved = JSON.parse(app.save()).A
+    assert.equal(saved.brightness, 0)
+    assert.equal(saved.brightnessByMode.sdr, 0)
+    app.setKnownBrightness(true)
+    assert.equal(A.brightness, 80)
+
+    app.applyKnownBrightness({ [A.id]: { hdr: 'active', brightness: 65 } })
+    app.applyProfile(app.preProfileBrightness)
+    app.currentProfile = undefined
+    assert.equal(A.brightness, 65)
+    app.commitRefreshedMonitors({ A: display('supported', 65) }, app.monitors)
+    assert.equal(app.monitors.A.brightness, 0)
+})
+
+test('profile saves respect the HDR main slider, manual changes and replacement displays', () => {
+    const app = createApp('{}', { sdrAsMainSliderDisplays: { A: true } })
+    const A = { ...display('active', 70), sdrLevel: 34 }
+    app.commitRefreshedMonitors({ A })
+    app.preProfileBrightness = structuredClone(app.monitors)
+    app.currentProfile = { setBrightness: true, monitors: { [A.id]: 0 } }
+    app.applyProfileBrightness(app.currentProfile)
+    const saved = JSON.parse(app.save()).A
+    assert.equal(saved.brightnessByMode.hdr, 34)
+    assert.equal(saved.sdrLevel, 34)
+    assert.equal(A.sdrLevel, 0)
+    app.updateBrightness(A.id, 17)
+    assert.equal(JSON.parse(app.save()).A.brightnessByMode.hdr, 17)
+    const replacement = { ...display('active', 70), id: 'OTHER', sdrLevel: 50 }
+    app.commitRefreshedMonitors({ A: replacement }, app.monitors)
+    app.applyProfileBrightness(app.currentProfile)
+    assert.deepEqual(JSON.parse(app.save()).A.brightnessByMode, { hdr: 50 })
 })
 
 test('disabled auto-apply allows mode switches without brightness writes', () => {

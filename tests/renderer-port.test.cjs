@@ -25,7 +25,7 @@ class Window extends EventEmitter {
 
 function createApp(isDev, startParcel) {
     const context = {
-        isDev, path, Buffer, URL, __dirname: path.resolve('Twinkle Tray #1', 'src'),
+        isDev, panelOnce: false, path, Buffer, URL, __dirname: path.resolve('Twinkle Tray #1', 'src'),
         require(name) { return name === './parcelAPI' ? startParcel : require(name) },
         app: { on(event, handler) { context.ready = handler } },
         BrowserWindow: Window, mainWindow: null, introWindow: null, settingsWindow: null,

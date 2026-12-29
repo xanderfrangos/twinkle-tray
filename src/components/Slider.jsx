@@ -84,10 +84,10 @@ export default class Slider extends Component {
                 {this.getName()}
                 <div className="input--range" data-height={this.props.height}>
                     <div className="rangeGroup">
-                        <input type="range" min={min} max={max} value={level} data-percent={displayLevel(level) + "%"} onChange={this.handleChange} className="range" />
+                        <input type="range" aria-label={this.props.label} min={min} max={max} value={level} data-percent={displayLevel(level) + "%"} onChange={this.handleChange} className="range" />
                         <div className="progress" style={this.progressStyle()}></div>
                     </div>
-                    <input type="number" min={min} max={max} value={displayLevel(level)} onChange={this.handleChange} className="val" />
+                    <input type="number" aria-label={this.props.label} min={min} max={max} value={displayLevel(level)} onChange={this.handleChange} className="val" />
                 </div>
             </div>
         );

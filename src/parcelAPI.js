@@ -33,12 +33,12 @@ function clearDirectory(relativePath) {
     }
 }
 
-async function runParcel(mode = "dev", logLevel = null) {
+async function runParcel(mode = "dev", logLevel = null, { port = 3000, host } = {}) {
     const parcelMode = mode?.toLocaleLowerCase?.()
     if(parcelMode == "dev") {
         clearDirectory('../cache')
         const bundler = new Bundler(entryFiles, Object.assign(optionsDev, { watch: true, logLevel: (logLevel ?? 3) }))
-        return await bundler.serve(3000)
+        return await bundler.serve(port, false, host)
     }
     if(parcelMode == "live") {
         clearDirectory('../build')

@@ -4102,11 +4102,7 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
     }
   });
 
-  mainWindow.loadURL(
-    isDev
-      ? "http://localhost:3000/index.html"
-      : `file://${path.join(__dirname, "../build/index.html")}`
-  );
+  mainWindow.loadURL(rendererBaseURL + "index.html")
 
   // Windows logoff, restart and shutdown skip the app's before-quit event.
   mainWindow.on("session-end", flushKnownDisplays)
@@ -4798,11 +4794,7 @@ function doAnimationStep() {
 
 
 
-// Local Parcel server
-if(isDev) {
-  console.log("Starting Parcel bundler server...")
-  require("./parcelAPI")("dev", 1)
-}
+let rendererBaseURL = require("url").pathToFileURL(path.join(__dirname, "../build/")).href
 
 function applyStartupBrightness() {
   if (settings.brightnessAtStartup) setKnownBrightness()
@@ -4813,6 +4805,13 @@ function applyStartupBrightness() {
 }
 
 app.on("ready", async () => {
+  if (isDev) {
+    // Only load the server started by this process, even when another app owns port 3000.
+    const server = await require("./parcelAPI")("dev", 1, { port: 0, host: "127.0.0.1" })
+    const { address, port } = server.address()
+    rendererBaseURL = `http://${address}:${port}/`
+    console.log("Twinkle Tray development server:", rendererBaseURL)
+  }
   await getAllLanguages()
   await getThemeRegistry()
   //readSettings()
@@ -5224,11 +5223,7 @@ function showIntro() {
     }
   });
 
-  introWindow.loadURL(
-    isDev
-      ? "http://localhost:3000/intro.html"
-      : `file://${path.join(__dirname, "../build/intro.html")}`
-  );
+  introWindow.loadURL(rendererBaseURL + "intro.html")
 
   introWindow.on("closed", () => (introWindow = null));
 
@@ -5330,18 +5325,15 @@ function createSettings() {
     return { action: "deny" };
   });
 
-  // Prevent links from navigating a Node-enabled window.
+  // Allow Settings to reload, but keep other pages out of this Node-enabled window.
+  const settingsURL = rendererBaseURL + "settings.html"
   settingsWindow.webContents.on('will-navigate', (e, url) => {
-    if(url.startsWith("file://") || url.startsWith("http://localhost:3000")) return false;
+    if (url === settingsURL) return
     e.preventDefault()
     openExternalHttpUrl(url)
   })
 
-  settingsWindow.loadURL(
-    isDev
-      ? "http://localhost:3000/settings.html"
-      : `file://${path.join(__dirname, "../build/settings.html")}`
-  );
+  settingsWindow.loadURL(settingsURL)
 
   settingsWindow.on("closed", () => {
     nativeHotkeyRecording = false

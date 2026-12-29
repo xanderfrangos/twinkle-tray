@@ -3255,6 +3255,9 @@ function flushGammaBrightness() {
 const brightnessThrottleTargets = new Map()
 // raw: a feature value already in the display's own units with Min/Max applied
 function updateBrightnessThrottle(id, level, useCap = true, sendUpdate = true, vcp = "brightness", raw = false) {
+  // A hotkey or tray scroll can still be queued when the wake retry fires.
+  if (vcp === "brightness" && isUserIdle && hasRecentlyInteracted && !isWindowsUserIdle) idleBrightnessEdits.add(id)
+
   // A monitor can receive its brightness update and several linked feature
   // updates at once. Keep each VCP target separate so one linked feature does
   // not replace another feature (or the brightness update) in the queue.
@@ -3816,7 +3819,8 @@ ipcMain.on('request-colors', () => {
 
 ipcMain.on('update-brightness', function (event, data) {
   setRecentlyInteracted(true)
-  updateBrightness(data.index, data.level)
+  const applied = updateBrightness(data.index, data.level)
+  if (isUserIdle && applied !== false) idleBrightnessEdits.add(data.index)
 
   // If overlay is visible, keep it open
   if (hotkeyOverlayTimeout) {
@@ -5799,7 +5803,8 @@ let idleMonitor = setInterval(idleCheckLong, 5000)
 let notIdleMonitor
 let lastIdleTime = 0
 
-let preIdleMonitors = {}
+// Only the displays adjusted during this idle period should skip the retry.
+const idleBrightnessEdits = new Set()
 
 function getIdleSettingValue() {
   const detectIdleTime = (parseInt(settings.detectIdleTimeSeconds) + (settings.detectIdleTimeMinutes * 60))
@@ -5811,15 +5816,15 @@ function idleCheckLong() {
   //if(powerMonitor.onBatteryPower) return false;
   const idleTime = powerMonitor.getSystemIdleTime()
   lastIdleTime = idleTime
-  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !notIdleMonitor) {
+  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !isUserIdle) {
     startIdleCheckShort()
   }
 }
 
 async function startIdleCheckShort() {
   isUserIdle = true
+  idleBrightnessEdits.clear()
   await updateKnownDisplays(true, true)
-  preIdleMonitors = Object.assign({}, lastKnownDisplays)
   console.log(`\x1b[36mStarted short idle monitor.\x1b[0m`)
   if (notIdleMonitor) clearInterval(notIdleMonitor);
   notIdleMonitor = setInterval(idleCheckShort, 1000)
@@ -5846,6 +5851,14 @@ function isMediaPlaying() {
     console.log(e)
     return false
   }
+}
+
+function restoreIdleBrightness() {
+  if (!idleBrightnessEdits.size) return setKnownBrightness()
+  const saved = getKnownDisplays()
+  const unchanged = Object.entries(saved).filter(([, monitor]) => !idleBrightnessEdits.has(monitor?.id))
+  applyProfile(Object.fromEntries(unchanged))
+  reapplyGammaRamps()
 }
 
 function idleCheckShort() {
@@ -5886,12 +5899,12 @@ function idleCheckShort() {
       if (settings.detectIdleTimeEnabled) {
         // Always restore when dimmed
         const block = blockBadDisplays("idle:restore")
-        setKnownBrightness(false)
+        restoreIdleBrightness()
         block.release()
       } else {
         // Not dimmed, try checking ToD first. sKB as backup.
-        const foundEvent = applyCurrentAdjustmentEvent(true, true)
-        if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false);
+        const foundEvent = !idleBrightnessEdits.size && applyCurrentAdjustmentEvent(true, true)
+        if (!foundEvent && !settings.disableAutoApply) restoreIdleBrightness()
       }
 
       idleMonitorBlock?.release?.()
@@ -5907,14 +5920,18 @@ function idleCheckShort() {
         // Similar logic to above
         if (settings.detectIdleTimeEnabled) {
           // Always restore when dimmed, then check ToD
-          setKnownBrightness(false)
-          applyCurrentAdjustmentEvent(true, false)
+          restoreIdleBrightness()
+          if (!idleBrightnessEdits.size) applyCurrentAdjustmentEvent(true, false)
         } else {
           // Not dimmed, try checking ToD first. sKB as backup.
-          const foundEvent = applyCurrentAdjustmentEvent(true, true)
-          if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false)
+          const foundEvent = !idleBrightnessEdits.size && applyCurrentAdjustmentEvent(true, true)
+          if (!foundEvent && !settings.disableAutoApply) restoreIdleBrightness()
         }
 
+        // Writes while idle skip the normal save. Commit these levels before
+        // a later Windows display event can reapply the old snapshot.
+        if (idleBrightnessEdits.size) updateKnownDisplays(false, true)
+        idleBrightnessEdits.clear()
         block.release()
 
       }, parseInt(settings.idleRestoreSeconds || 4) * 1000)

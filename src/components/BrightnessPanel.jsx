@@ -426,8 +426,14 @@ const BrightnessPanel = memo(function BrightnessPanel() {
               &#xE71B;
             </div>
           }
+        </div>
+        {panelOnce ? (
+          <button type="button" className="icons close"
+            title={T.t("GENERIC_CLOSE")} aria-label={T.t("GENERIC_CLOSE")}
+            onClick={() => window.ipc.send("blur-panel")}>&#xE8BB;</button>
+        ) : <div className="icons">
           {
-            !panelOnce && window.settings.sleepAction !== "none" &&
+            window.settings.sleepAction !== "none" &&
             <div
               title={T.t("PANEL_BUTTON_TURN_OFF_DISPLAYS")}
               className="off"
@@ -435,10 +441,9 @@ const BrightnessPanel = memo(function BrightnessPanel() {
               &#xF71D;
             </div>
           }
-          {panelOnce
-            ? <button type="button" title={T.t("GENERIC_CLOSE")} aria-label={T.t("GENERIC_CLOSE")} onClick={() => window.ipc.send("blur-panel")}>&#xE8BB;</button>
-            : <div title={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</div>}
+          <div title={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</div>
         </div>
+        }
       </div>
       {state.sleeping ? (<div></div>) : getMonitors()}
       {

@@ -120,6 +120,7 @@ body[data-use-native-animation="false"] {
     margin-bottom: 20px;
 
     .title {
+        margin-right: auto;
         font-size: 14.5px;
         font-weight: 400;
     }
@@ -129,15 +130,7 @@ body[data-use-native-animation="false"] {
         font-family: "Segoe MDL2 Assets";
         font-size: 22px;
 
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            padding: 0;
-        }
-
-        div, button {
+        div {
             cursor: pointer;
             opacity: 0.7;
 
@@ -151,8 +144,25 @@ body[data-use-native-animation="false"] {
             }
         }
 
-        div+div, div+button {
+        div+div {
             margin-left: 20px;
+        }
+
+        .link {
+            margin-right: 20px;
+        }
+
+        &.close {
+            color: inherit;
+            background: none;
+            border: 0;
+            padding: 0;
+            cursor: pointer;
+            opacity: 0.7;
+
+            &:hover, &:focus-visible {
+                opacity: 1;
+            }
         }
     }
 }

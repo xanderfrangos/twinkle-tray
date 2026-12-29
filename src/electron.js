@@ -1835,6 +1835,7 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
 
 
 function applyHotkeys(monitorList = monitors) {
+  if (panelOnce) return
   try {
     syncNativeBrightnessKeys()
     globalShortcut.unregisterAll()
@@ -2961,7 +2962,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
 function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 0) {
   applyOrder(newMonitors)
   applyRemaps(newMonitors)
-  if (!panelOnce) applyHotkeys(newMonitors)
+  applyHotkeys(newMonitors)
 
   // Normalize values
   for (let id in newMonitors) {

@@ -1783,14 +1783,21 @@ function canRestoreBrightness(monitor) {
     || (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key])
 }
 
-// An app's temporary level shouldn't become the normal level for this mode.
-// A different slider value is a later adjustment and should still be saved.
-function appProfileBaseline(key, monitor) {
+// The active app profile's level for a display. It only covers the mode the
+// display was in when the app took over.
+function appProfileLevel(key, monitor) {
   if (!currentProfile?.setBrightness) return
   const before = preProfileBrightness?.[key]
   if (!before || before.id !== monitor.id || brightnessMode(before) !== brightnessMode(monitor)) return
   const level = currentProfile.monitors?.[monitor.id]
-  if (mainBrightnessLevel(monitor) === (Number.isFinite(level) ? level : 50)) return before
+  return Number.isFinite(level) ? level : 50
+}
+
+// An app's temporary level shouldn't become the normal level for this mode.
+// A different slider value is a later adjustment and should still be saved.
+function appProfileBaseline(key, monitor) {
+  const level = appProfileLevel(key, monitor)
+  if (level !== undefined && mainBrightnessLevel(monitor) === level) return preProfileBrightness[key]
 }
 
 function rememberDisplay(known, key, monitor) {
@@ -1810,6 +1817,8 @@ function rememberDisplay(known, key, monitor) {
   }
   const snapshot = JSON.parse(JSON.stringify(monitor))
   if (Object.keys(levels).length) snapshot.brightnessByMode = levels
+  // The normal level was saved, but the display was showing the app's level.
+  if (before) snapshot.atAppProfileLevel = true
   known[key] = snapshot
 }
 
@@ -1882,9 +1891,12 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
       const saved = profile[key]
       const monitor = monitors[key]
       if (!monitor || saved.id !== monitor.id || shouldSkipDisplay(monitor) || !canRestoreBrightness(monitor)) continue
-      // A display event must not undo a still-active app profile.
-      if (profile !== preProfileBrightness && appProfileBaseline(key, monitor)) continue
-      const level = savedBrightness(saved, monitor)
+      // Restoring must not undo a still-active app profile, even after idle
+      // dimming or a display reset has moved the display off the app's level.
+      const appLevel = (profile === preProfileBrightness ? undefined : appProfileLevel(key, monitor))
+      const useAppLevel = appLevel !== undefined
+        && (saved.atAppProfileLevel || mainBrightnessLevel(monitor) === appLevel)
+      const level = (useAppLevel ? appLevel : savedBrightness(saved, monitor))
       if (level === undefined) continue
       // A display event can reapply the profile just after the refresh restored it.
       if (brightnessMode(saved) !== brightnessMode(monitor) && level === monitor.brightness) continue

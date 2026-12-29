@@ -125,6 +125,30 @@ test('an app profile cannot replace the normal SDR level on a delayed save or HD
     assert.equal(app.monitors.A.brightness, 0)
 })
 
+test('a display that resets while an app is active returns to the level used in that app', () => {
+    const app = createApp()
+    const A = display('supported', 80)
+    app.commitRefreshedMonitors({ A })
+    app.updateKnownDisplays(true, true)
+    app.preProfileBrightness = { ...app.lastKnownDisplays }
+    app.currentProfile = { setBrightness: true, monitors: { [A.id]: 30 } }
+    app.applyProfileBrightness(app.currentProfile)
+    const reset = () => {
+        app.save()
+        app.commitRefreshedMonitors({ A: display('supported', 100) }, app.monitors)
+        assert.equal(app.monitors.A.brightness, 100)
+        app.setKnownBrightness()
+        return app.monitors.A.brightness
+    }
+    assert.equal(reset(), 30)
+    app.updateBrightness(A.id, 45)
+    assert.equal(reset(), 45)
+
+    app.applyProfile(app.preProfileBrightness)
+    app.currentProfile = undefined
+    assert.equal(reset(), 80)
+})
+
 test('profile saves respect the HDR main slider, manual changes and replacement displays', () => {
     const app = createApp('{}', { sdrAsMainSliderDisplays: { A: true } })
     const A = { ...display('active', 70), sdrLevel: 34 }

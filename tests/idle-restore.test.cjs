@@ -12,7 +12,7 @@ const script = new vm.Script(nodes.filter(n => n.type === 'FunctionDeclaration' 
     (n.type === 'VariableDeclaration' && ['idleBrightnessEdits', 'brightnessThrottleTargets'].includes(n.declarations[0].id.name))
 ).map(n => source.slice(n.start, n.end)).join('\n'))
 
-async function setup(dim = false) {
+async function setup(dim = false, beforeIdle = () => {}) {
     const display = (id, brightness) => ({ id, key: id, type: 'software', brightness, min: 0, max: 100 })
     const timers = new Map()
     const writes = []
@@ -39,6 +39,7 @@ async function setup(dim = false) {
         normalizeBrightness: level => level, shouldSkipDisplay: () => false,
         usesGammaSlider: () => false, usesExtendedMinimum: () => false
     })
+    beforeIdle(app)
     await app.startIdleCheckShort()
     app.idleCheckShort()
     idle = 0
@@ -119,4 +120,22 @@ test('without an edit the delayed restore still retries the saved levels', async
     app.idleCheckShort()
     run(9000)
     assert.deepEqual(writes, [['left', 60], ['right', 45], ['left', 60], ['right', 45]])
+})
+
+test('waking from idle dimming keeps an active app profile and changes made in the app', async () => {
+    const { app, run, saved, writes } = await setup(true, app => {
+        app.updateKnownDisplays(true, true)
+        app.preProfileBrightness = { ...app.lastKnownDisplays }
+        app.currentProfile = { setBrightness: true, monitors: { left: 30, right: 20 } }
+        app.applyProfileBrightness(app.currentProfile)
+        app.updateBrightness('right', 35)
+    })
+    assert.deepEqual([app.monitors.left.brightness, app.monitors.right.brightness], [0, 0])
+    app.idleCheckShort()
+    run(9000)
+    assert.deepEqual(writes, [['left', 30], ['right', 35], ['left', 30], ['right', 35]])
+    assert.equal(saved().left.brightness, 60)
+
+    app.applyProfile(app.preProfileBrightness)
+    assert.deepEqual([app.monitors.left.brightness, app.monitors.right.brightness], [60, 45])
 })

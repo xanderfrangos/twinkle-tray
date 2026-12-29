@@ -3172,10 +3172,10 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
       if (!handedToEnrichment) setIsRefreshing(false)
     }
     flushQueuedMonitorCommands()
-  }
-  if (startupBrightnessPending && lastCompletedRefresh) {
-    startupBrightnessPending = false
-    applyStartupBrightness()
+    if (startupBrightnessPending && lastCompletedRefresh) {
+      startupBrightnessPending = false
+      applyStartupBrightness()
+    }
   }
   return monitors;
 }

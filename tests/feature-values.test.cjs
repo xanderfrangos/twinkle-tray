@@ -80,6 +80,66 @@ function createContext(features, featureSettings) {
     return { context, monitor, messages }
 }
 
+function hotkeys() {
+    const range = { min: 0, max: 100 }
+    const { context, monitor, messages } = createContext(
+        { '0x60': [17, [17, 144]], '0xD6': [1, 5], '0x12': [30, 100] },
+        { '0x60': range, '0xD6': range, '0x12': { min: 20, max: 80 } })
+    const handlers = ast.program.body.filter(n => n.type === 'FunctionDeclaration' &&
+        ['doHotkey', 'updateBrightnessThrottle', 'flushBrightnessThrottle'].includes(n.id.name))
+    vm.runInContext(handlers.map(n => source.slice(n.start, n.end)).join('\n'), context)
+    let now = 1000
+    const timers = []
+    context.settings.updateInterval = 500
+    Object.assign(context, {
+        Date: { now: () => now }, lastRefreshMonitors: now, panelState: 'visible',
+        doingHotkey: false, hotkeyThrottle: [], hotkeyCycleIndexes: [], brightnessThrottleTargets: new Map(),
+        setTimeout(fn) { timers.push(fn); return fn },
+        setRecentlyInteracted() {}, sendToAllWindows() {}, getVCP: async () => 17
+    })
+    async function press(target, action) {
+        now += 150
+        await context.doHotkey({ id: target, actions: [{ allMonitors: true, target, ...action }] })
+    }
+    return { context, monitor, messages, press, flush() { timers.splice(0).forEach(fn => fn()) } }
+}
+
+test('input hotkeys preserve selector values above 100, including queued cycles (#1044)', async () => {
+    const { monitor, messages, press, flush } = hotkeys()
+    await press('0x60', { type: 'set', value: '144' })
+    await press('96', { type: 'cycle', values: ['17', '65535'] })
+    assert.deepEqual(messages.map(m => [m.code, m.value]), [[0x60, 144]])
+    flush()
+    assert.deepEqual(messages.map(m => [m.code, m.value]), [[0x60, 144], [0x60, 65535]])
+    assert.equal(monitor.features['0x60'][0], 65535)
+})
+
+test('power hotkeys write the power control and contrast still uses its range', async () => {
+    const { messages, press } = hotkeys()
+    await press('powerState', { type: 'set', value: '5' })
+    await press('contrast', { type: 'set', value: '25' })
+    assert.deepEqual(messages.map(m => [m.code, m.value]), [[0xD6, 5], [0x12, 35]])
+})
+
+test('invalid selector values and feature codes do not reach the worker', async () => {
+    const { messages, press, flush } = hotkeys()
+    for (const [target, value] of [['0x60', '-1'], ['0xD6', '65536'], ['', '12'], ['0x160', '12']]) {
+        await press(target, { type: 'set', value })
+    }
+    flush()
+    assert.deepEqual(messages, [])
+})
+
+test('an all-display input hotkey never changes brightness on other display types', async () => {
+    const { context, messages, press } = hotkeys()
+    for (const type of ['software', 'wmi', 'studio-display']) {
+        context.monitors[type] = { id: 'DISPLAY#OTHER#' + type, key: type, type, brightness: 30 }
+    }
+    await press('0x60', { type: 'set', value: '17' })
+    assert.deepEqual(messages.map(m => [m.type, m.code, m.value]), [['vcp', 0x60, 17]])
+    for (const type of ['software', 'wmi', 'studio-display']) assert.equal(context.monitors[type].brightness, 30)
+})
+
 test('a custom feature slider at its far left sends Min, not 0 (#1371)', () => {
     const settings = { min: 1, max: 2 }
     const { context, monitor, messages } = createContext({ '0xDC': [3, 100] }, { '0xDC': settings })

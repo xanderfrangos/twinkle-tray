@@ -250,10 +250,9 @@ let monitorsThread = {
   sendNow: async function (data) {
     try {
       if (!(monitorsThreadReal?.connected && monitorsThreadReal?.exitCode === null)) {
-        startMonitorThread()
-        while(!monitorsThreadReady) {
-          await Utils.wait(50)
-        }
+        const thread = startMonitorThread()
+        if (!thread) return false
+        await waitForMonitorThreadReady(thread)
       }
       if(!monitorsThreadReady) throw("Thread not ready!");
       if(!(monitorsThreadReal?.connected && monitorsThreadReal?.exitCode === null)) throw("Thread not available!");
@@ -309,6 +308,7 @@ let ddcSafetyRetryPromise = false
 
 app.on('before-quit', () => {
   isAppQuitting = true
+  flushKnownDisplays()
   if (monitorInventoryRecoveryTimer) {
     clearTimeout(monitorInventoryRecoveryTimer)
     monitorInventoryRecoveryTimer = false
@@ -374,7 +374,15 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   monitorThreadStartDeferred = false
   console.log("Starting monitor thread")
   const skipTest = (settings.preferredDDCCIMethod == "auto" ? false : true)
-  monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true })
+  try {
+    monitorsThreadReal = fork(path.join(__dirname, 'Monitors.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath(), "--skiptest=" + skipTest, "--datapath=" + app.getPath("userData")], { silent: true })
+  } catch (error) {
+    // A synchronous spawn error leaves no child to emit "error" or "exit".
+    monitorsThreadStarting = false
+    monitorsThreadReal = undefined
+    handleMonitorThreadFailure(undefined, error)
+    return false
+  }
   logger.attachChild(monitorsThreadReal, "MON")
   const monitorThread = monitorsThreadReal
   monitorThread.on("message", (data) => {
@@ -413,22 +421,20 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
       monitorsEventEmitter.emit(data.type, data)
     }
   })
-  monitorThread.on("error", error => {
-    recoverMonitorThread(monitorThread, error).then(recovered => {
-      if (recovered && !activeCapabilitiesEnrichmentPromise) {
-        scheduleMonitorInventoryRecovery()
-      }
-    })
-  })
+  monitorThread.on("error", error => handleMonitorThreadFailure(monitorThread, error))
   monitorThread.once("exit", (code, signal) => {
     const error = new Error(`Monitor thread exited (code: ${code}, signal: ${signal}).`)
-    recoverMonitorThread(monitorThread, error).then(recovered => {
-      if (recovered && !activeCapabilitiesEnrichmentPromise) {
-        scheduleMonitorInventoryRecovery()
-      }
-    })
+    handleMonitorThreadFailure(monitorThread, error)
   })
   return monitorsThreadReal
+}
+
+function handleMonitorThreadFailure(thread, error) {
+  recoverMonitorThread(thread, error).then(recovered => {
+    if (recovered && !activeCapabilitiesEnrichmentPromise) {
+      scheduleMonitorInventoryRecovery()
+    }
+  })
 }
 
 function waitForMonitorThreadReady(thread = monitorsThreadReal) {
@@ -482,7 +488,7 @@ function scheduleMonitorInventoryRecovery(generation = monitorRefreshGeneration)
 function recoverMonitorThread(thread, error) {
   // An explicit stop (wake recovery, validation retry, timeout recovery) has
   // its own replacement/refresh path and must not race this fallback.
-  if (isAppQuitting || !thread || monitorsThreadStopTarget === thread) return Promise.resolve(false)
+  if (isAppQuitting || (thread && monitorsThreadStopTarget === thread)) return Promise.resolve(false)
   if (monitorThreadRecoveryPromise) return monitorThreadRecoveryPromise
 
   console.error(error)
@@ -619,35 +625,35 @@ async function getVCP(monitor, code) {
 let monitorsThreadTest
 let wmiBridgeOK = false
 async function doWMIBridgeTest() {
-  return new Promise((resolve, reject) => {
+  try {
     monitorsThreadTest = fork(path.join(__dirname, 'wmi-bridge-test.js'), ["--isdev=" + isDev, "--apppath=" + app.getAppPath()], { silent: true })
-    logger.attachChild(monitorsThreadTest, "WMI-TEST")
-    monitorsThreadTest.on("message", (data) => {
-      if (data?.type === "ready") {
-        console.log("WMI-BRIDGE TEST: READY")
-      }
-      if (data?.type === "ok") {
-        console.log("WMI-BRIDGE TEST: OK")
-        wmiBridgeOK = true
-        monitorsThreadTest.kill()
-        resolve(true)
-      }
-      if(data?.type === "failed") {
-        console.log("WMI-BRIDGE TEST: FAILED")
-        monitorsThreadTest.kill()
-        resolve(false)
-      }
-    })
-    // Close after timeout
-    setTimeout(() => {
+  } catch (error) {
+    console.error("Couldn't start WMI bridge test.", error)
+    return false
+  }
+  const probe = monitorsThreadTest
+  logger.attachChild(probe, "WMI-TEST")
+  return new Promise(resolve => {
+    const finish = ok => {
+      clearTimeout(timeout)
+      probe.removeListener("message", onMessage)
+      probe.removeListener("exit", failed)
+      probe.removeListener("error", failed)
+      wmiBridgeOK = ok
+      console.log(ok ? "WMI-BRIDGE TEST: OK" : "WMI-BRIDGE TEST: FAILED")
       try {
-        if (monitorsThreadTest.connected) {
-          console.log("WMI-BRIDGE TEST: Killing thread")
-          monitorsThreadTest.kill()
-        }
-        resolve(false)
+        if (probe.connected) probe.kill()
       } catch (e) { console.log(e) }
-    }, 2000)
+      resolve(ok)
+    }
+    const onMessage = data => {
+      if (data?.type === "ok" || data?.type === "failed") finish(data.type === "ok")
+    }
+    const failed = () => finish(false)
+    const timeout = setTimeout(failed, 2000)
+    probe.on("message", onMessage)
+    probe.once("exit", failed)
+    probe.once("error", failed)
   })
 }
 
@@ -1046,9 +1052,9 @@ function readSettings(doProcessSettings = true) {
     } else {
       fs.writeFileSync(settingsPath, JSON.stringify({}))
     }
-    //debug.log('Settings loaded:', settings)
   } catch (e) {
-    debug.error("Couldn't load settings", e)
+    // Syntax errors can quote the contents of the settings file.
+    debug.error("Couldn't load settings", e instanceof SyntaxError ? "Invalid JSON" : e)
   }
 
   // Overrides
@@ -1400,6 +1406,10 @@ function processSettings(newSettings = {}, sendUpdate = true) {
       doRestartPanel = true
     }
 
+    if (newSettings.hideDisplays !== undefined) {
+      setTrayPercent()
+    }
+
     if (newSettings.icon !== undefined) {
       if (tray) {
         tray.setImage(getTrayIconPath())
@@ -1721,6 +1731,11 @@ function shouldSkipDisplay(monitorOrHwid1, skipEventCheck = false) {
   return inRules
 }
 
+// Only finish a pending save. A fresh snapshot at exit could persist idle dimming.
+function flushKnownDisplays() {
+  if (updateKnownDisplaysTimeout) updateKnownDisplays(false, true)
+}
+
 // Save all known displays to disk for future use
 async function updateKnownDisplays(force = false, immediate = false) {
 
@@ -1728,14 +1743,9 @@ async function updateKnownDisplays(force = false, immediate = false) {
   if (!force && isUserIdle) return false;
 
   const doFunc = () => {
+    updateKnownDisplaysTimeout = null
     try {
-      // Get from file
-      let known = getKnownDisplays(true)
-
-      // Save to memory
-      lastKnownDisplays = known
-
-      // Write back to file
+      const known = getKnownDisplays(true)
       fs.writeFileSync(knownDisplaysPath, JSON.stringify(known))
       console.log(`\x1b[36mSaved known displays!\x1b[0m`)
     } catch (e) {
@@ -1755,28 +1765,107 @@ async function updateKnownDisplays(force = false, immediate = false) {
 
 }
 
+function brightnessMode(monitor) {
+  if (settings.disableHDR) return
+  if (monitor?.hdr === "active") return "hdr"
+  // Both are non-HDR readings. A missing reading doesn't tell us the mode.
+  if (monitor?.hdr === "supported" || monitor?.hdr === "unsupported") return "sdr"
+}
+
+function mainBrightnessLevel(monitor) {
+  // Windows' SDR content level is a separate control unless it drives the main slider.
+  if (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key]) return monitor.sdrLevel
+  return monitor.brightness
+}
+
+function canRestoreBrightness(monitor) {
+  return monitor.type === "wmi" || monitor.type === "studio-display" || monitor.type === "software"
+    || (monitor.type === "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)
+    || (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[monitor.key])
+}
+
+// The active app profile's level for a display. It only covers the mode the
+// display was in when the app took over.
+function appProfileLevel(key, monitor) {
+  if (!currentProfile?.setBrightness) return
+  const before = preProfileBrightness?.[key]
+  if (!before || before.id !== monitor.id || brightnessMode(before) !== brightnessMode(monitor)) return
+  const level = currentProfile.monitors?.[monitor.id]
+  return Number.isFinite(level) ? level : 50
+}
+
+// An app's temporary level shouldn't become the normal level for this mode.
+// A different slider value is a later adjustment and should still be saved.
+function appProfileBaseline(key, monitor) {
+  const level = appProfileLevel(key, monitor)
+  if (level !== undefined && mainBrightnessLevel(monitor) === level) return preProfileBrightness[key]
+}
+
+function rememberDisplay(known, key, monitor) {
+  const before = appProfileBaseline(key, monitor)
+  if (before) {
+    monitor = { ...monitor, brightness: before.brightness, brightnessRaw: before.brightnessRaw }
+    if (monitor.hdr === "active" && settings.sdrAsMainSliderDisplays?.[key]) monitor.sdrLevel = before.sdrLevel
+  }
+  const previous = known[key]?.id === monitor.id ? known[key] : undefined
+  const levels = { ...previous?.brightnessByMode }
+  // Also seed the mode of an older known-displays entry before replacing it.
+  for (const display of [previous, monitor]) {
+    const mode = brightnessMode(display)
+    if (!mode || !canRestoreBrightness(display)) continue
+    const level = mainBrightnessLevel(display)
+    if (Number.isFinite(level) && level >= 0 && level <= 100) levels[mode] = level
+  }
+  const snapshot = JSON.parse(JSON.stringify(monitor))
+  if (Object.keys(levels).length) snapshot.brightnessByMode = levels
+  // The normal level was saved, but the display was showing the app's level.
+  if (before) snapshot.atAppProfileLevel = true
+  known[key] = snapshot
+}
+
 // Get known displays from file, along with current displays
 function getKnownDisplays(useCurrentMonitors) {
-  let known
   if (!lastKnownDisplays) {
     try {
       // Load known displays DB
-      known = fs.readFileSync(knownDisplaysPath)
-      known = JSON.parse(known)
-      lastKnownDisplays = known
+      lastKnownDisplays = JSON.parse(fs.readFileSync(knownDisplaysPath))
     } catch (e) {
-      known = {}
+      lastKnownDisplays = {}
     }
-  } else {
-    known = lastKnownDisplays
   }
 
   // Merge with existing displays
   if (useCurrentMonitors) {
-    known = Object.assign(known, JSON.parse(JSON.stringify(monitors)))
+    for (const key in monitors) rememberDisplay(lastKnownDisplays, key, monitors[key])
   }
 
-  return known
+  return lastKnownDisplays
+}
+
+function savedBrightness(saved, monitor) {
+  const mode = brightnessMode(monitor)
+  const previousMode = brightnessMode(saved)
+  // Don't guess which level to apply during a failed HDR query or on first use.
+  if (!settings.disableHDR && !mode && (previousMode || saved.brightnessByMode)) return
+  if (mode && mode !== previousMode) return saved.brightnessByMode?.[mode]
+  return mainBrightnessLevel(saved)
+}
+
+function brightnessOnModeChange(monitor, current) {
+  if (!current || current.id !== monitor.id || isUserIdle || isWindowsUserIdle) return
+  const from = brightnessMode(current)
+  const to = brightnessMode(monitor)
+  if (from === to) return
+
+  // A second switch can arrive before the delayed save. Capture the outgoing
+  // slider value now, while it's still available, even on a brightness-only read.
+  const known = getKnownDisplays()
+  if (from) rememberDisplay(known, monitor.key, current)
+  const saved = known[monitor.key]
+  if (!to || saved?.id !== monitor.id || brightnessMode(saved) === to) return
+  if (settings.disableAutoApply || settings.disableAutoRefresh || shouldSkipDisplay(monitor, true)
+    || !canRestoreBrightness(monitor)) return
+  return savedBrightness(saved, monitor)
 }
 
 // Look up all known displays and re-apply last brightness
@@ -1797,35 +1886,29 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
   applyOrder(profile)
   applyRemaps(profile)
 
-  if (useTransition) {
-    // If using smooth transition
-    let transitionMonitors = []
-    for (const hwid in profile) {
-      try {
-        const monitor = profile[hwid]
-        if(shouldSkipDisplay(monitor)) continue;
-        transitionMonitors[monitor.id] = monitor.brightness
-      } catch (e) { console.log("Couldn't set brightness for known display!") }
-    }
-    transitionBrightness(50, transitionMonitors, transitionSpeed)
-  } else {
-    // If not using a transition
-    for (const hwid in profile) {
-      try {
-        const monitor = profile[hwid]
-        if(shouldSkipDisplay(monitor)) continue;
-
-        // Apply brightness to valid display types
-        if (monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || usesGammaSlider(monitor)) {
-          // Replace DDC/CI brightness with SDR
-          if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
-            monitor.brightness = monitor.sdrLevel
-          }
-          updateBrightness(monitor.id, monitor.brightness)
-        }
-      } catch (e) { console.log("Couldn't set brightness for known display!") }
-    }
+  const transitionMonitors = {}
+  for (const key in profile) {
+    try {
+      const saved = profile[key]
+      const monitor = monitors[key]
+      if (!monitor || saved.id !== monitor.id || shouldSkipDisplay(monitor) || !canRestoreBrightness(monitor)) continue
+      // Restoring must not undo a still-active app profile, even after idle
+      // dimming or a display reset has moved the display off the app's level.
+      const appLevel = (profile === preProfileBrightness ? undefined : appProfileLevel(key, monitor))
+      const useAppLevel = appLevel !== undefined
+        && (saved.atAppProfileLevel || mainBrightnessLevel(monitor) === appLevel)
+      const level = (useAppLevel ? appLevel : savedBrightness(saved, monitor))
+      if (level === undefined) continue
+      // A display event can reapply the profile just after the refresh restored it.
+      if (brightnessMode(saved) !== brightnessMode(monitor) && level === monitor.brightness) continue
+      if (useTransition) {
+        transitionMonitors[monitor.id] = level
+      } else {
+        updateBrightness(monitor.id, level)
+      }
+    } catch (e) { console.log("Couldn't set brightness for known display!") }
   }
+  if (useTransition) transitionBrightness(50, transitionMonitors, transitionSpeed)
   
   sendToAllWindows('monitors-updated', monitors);
 }
@@ -1919,12 +2002,12 @@ async function doHotkey(hotkey, options = {}) {
 
             if (applicable) {
               // Determine new value
-              newValue = 0
+              let newValue
 
               if (action.type === "offset") {
                 let currentValue = 0
                 if (action.target === "brightness") {
-                  currentValue = monitor.brightness
+                  currentValue = Number(monitor.brightness)
                 } else if (action.target === "sdr") {
                   currentValue = monitor.sdrLevel ?? 0
                 } else if (action.target === "contrast") {
@@ -1981,11 +2064,16 @@ async function doHotkey(hotkey, options = {}) {
                   }
                 }
 
-                newValue = action.values[hotkeyCycleIndexes[hotkey.id]];
+                // Settings stores edited entries as strings. Keep the selected
+                // level numeric for the next offset hotkey or tray scroll.
+                const value = action.values[hotkeyCycleIndexes[hotkey.id]]
+                if (value == null || String(value).trim() === "") continue
+                newValue = Number(value)
               } else if (action.type === "set") {
                 newValue = parseInt(action.value);
               }
 
+              if (!Number.isFinite(newValue)) continue
               hotkeyMonitors.push({
                 monitor,
                 value: newValue
@@ -2014,15 +2102,13 @@ async function doHotkey(hotkey, options = {}) {
               } else if(action.target === "sdr") {
                 updateBrightnessThrottle(monitor.id, parseInt(value), false, true, "sdr")
               } else {
-                let vcpCode = action.target
-                if (action.target === "contrast") {
-                  vcpCode = "0x12"
-                } else if (action.target === "volume") {
-                  vcpCode = "0x62"
-                } else if (action.target === "powerState") {
-                  vcpCode = "0xD2"
-                }
-                updateBrightnessThrottle(monitor.id, parseInt(value), false, true, parseInt(vcpCode))
+                const code = { contrast: 0x12, volume: 0x62, powerState: 0xD6 }[action.target] ?? parseInt(action.target)
+                if (!Number.isInteger(code) || code < 1 || code > 0xFF) continue
+                // Input and power commands are selectors, not percentages.
+                // Even the default 0–100 feature range would clip input codes above 100.
+                const selector = code === 0x60 || code === 0xD6
+                if (selector && (!Number.isInteger(value) || value < 0 || value > 0xFFFF)) continue
+                updateBrightnessThrottle(monitor.id, parseInt(value), false, true, code, selector)
                 sendToAllWindows('monitors-updated', monitors);
               }
             }
@@ -2058,6 +2144,12 @@ function hotkeyOverlayStart(timeout = 3000, force = true) {
   hotkeyOverlayTimeout = setTimeout(() => hotkeyOverlayHide(force), timeout)
 }
 
+function isVisibleBrightnessMonitor(monitor) {
+  if (!monitor || settings.hideDisplays?.[monitor.key] === true) return false
+  return monitor.type === "ddcci" || monitor.type === "studio-display" ||
+    monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)
+}
+
 async function hotkeyOverlayShow() {
   if (currentOverlayType() === "disabled") return false;
   if (!mainWindow) return false;
@@ -2069,10 +2161,7 @@ async function hotkeyOverlayShow() {
   setAlwaysOnTop(true)
   sendToAllWindows("display-mode", "overlay")
   panelState = "overlay"
-  let monitorCount = 0
-  Object.values(monitors).forEach((monitor) => {
-    if ((monitor.type === "ddcci" || monitor.type === "studio-display" || monitor.type === "wmi" || monitor.type === "software" || usesGammaSlider(monitor)) && (settings?.hideDisplays?.[monitor.key] !== true)) monitorCount++;
-  })
+  let monitorCount = Object.values(monitors).filter(isVisibleBrightnessMonitor).length
 
   if (monitorCount && settings.linkedLevelsActive) {
     monitorCount = 1
@@ -2272,22 +2361,38 @@ const localization = {
   languages: []
 }
 let T = new Translate(localization.desired, localization.default)
-function getLocalization() {
-  // Detect language
-  let detected = app.getLocale()
 
-  if (detected === "zh-CN") {
-    detected = "zh_Hans"
-  } else if (detected === "zh-TW" || detected === "zh-HK" || detected === "zh-MO") {
-    detected = "zh-Hant"
-  } else if (detected?.split("-")[0] === "pt") {
-    detected = app.getLocale()
-  } else {
-    detected = detected?.split("-")[0]
+function getSystemLanguage() {
+  // Keep the original file IDs (including zh_Hans) for loading and Settings.
+  const available = new Map(localization.languages.map(({ id }) => [id.replaceAll("_", "-"), id]))
+  let preferred = []
+  try {
+    preferred = app.getPreferredSystemLanguages?.() ?? []
+  } catch (e) {
+    console.log("Couldn't read preferred system languages.", e)
   }
 
-  // Use detected if user has not selected one
-  localization.detected = (settings.language == "system" ? detected : settings.language)
+  // Chromium's application locale can be English on a non-English system.
+  for (const tag of [...preferred, app.getLocale()]) {
+    let locale
+    try {
+      locale = new Intl.Locale(tag.replaceAll("_", "-"))
+    } catch {
+      continue
+    }
+    const { language, region } = locale
+    // Infer the script for region-only tags such as zh-TW and zh-SG.
+    const id = available.get(locale.baseName)
+      || available.get(`${language}-${locale.maximize().script}`)
+      || available.get(`${language}-${region}`)
+      || available.get(language)
+    if (id) return id
+  }
+  return "en"
+}
+
+function getLocalization() {
+  localization.detected = settings.language === "system" ? getSystemLanguage() : settings.language
 
   // Get default localization file
   try {
@@ -2398,7 +2503,6 @@ function sendToAllWindows(eventName, data) {
 }
 
 ipcMain.on('send-settings', (event, data) => {
-  console.log("Recieved new settings", data.newSettings)
   if (data.newSettings?.preferredDDCCIMethod === "accurate" && getDDCSafetyStatus()) {
     retryDDCCIValidation(data.newSettings)
     return
@@ -2422,6 +2526,8 @@ ipcMain.on('request-settings', (event) => {
 ipcMain.on('reset-settings', () => {
   settings = Object.assign({}, defaultSettings)
   console.log("Resetting settings")
+  clearTimeout(updateKnownDisplaysTimeout)
+  updateKnownDisplaysTimeout = null
   lastKnownDisplays = {}
   fs.writeFileSync(knownDisplaysPath, JSON.stringify(lastKnownDisplays))
   writeSettings({ userClosedIntro: true })
@@ -2566,45 +2672,53 @@ const setIsRefreshing = (newValue, lockSliders = false) => {
   slidersLocked = (isRefreshing && lockSliders)
   sendToAllWindows("sliders-locked", slidersLocked)
 }
-// The refresh that turned isRefreshing on, so only it turns it off. A refresh
-// whose monitor process was stopped times out later, possibly while a newer
-// refresh is running. stopMonitorThread clears this.
+// Only the refresh that turned isRefreshing on should turn it off.
+// stopMonitorThread clears this before a replacement can start refreshing.
 let activeRefresh = false
 
 
 refreshMonitorsJob = async (fullRefresh = false, generation = 0) => {
-  return await new Promise((resolve, reject) => {
-    try {
-      const cleanup = () => {
-        clearTimeout(timeout)
-        monitorsEventEmitter.removeListener("refreshMonitors", listener)
-      }
-      const listener = data => {
-        if (data?.generation !== generation) return
-        cleanup()
-        resolve(data)
-      }
-      const timeout = setTimeout(() => {
-        cleanup()
-        reject("Monitor thread timed out.")
-      }, 60000)
-      monitorsEventEmitter.on("refreshMonitors", listener)
+  // The channel may have closed since refreshMonitors checked readiness.
+  let worker = monitorsThreadReal
+  if (!(worker?.connected && worker.exitCode === null)) {
+    worker = startMonitorThread()
+    if (worker) await waitForMonitorThreadReady(worker)
+  }
+  if (!worker?.connected || worker !== monitorsThreadReal) {
+    throw new Error("Monitor worker is not available for refresh.")
+  }
 
-      Promise.resolve(monitorsThread.send({
-        type: "refreshMonitors",
-        fullRefresh,
-        generation
-      })).then(sent => {
-        if (sent !== false) return
-        cleanup()
-        reject("Monitor thread failed to send.")
-      }).catch(() => {
-        cleanup()
-        reject("Monitor thread failed to send.")
-      })
+  return await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout)
+      monitorsEventEmitter.removeListener("refreshMonitors", listener)
+      worker.removeListener("exit", workerStopped)
+      worker.removeListener("error", workerStopped)
+      worker.removeListener("disconnect", workerStopped)
+    }
+    const listener = data => {
+      if (data?.generation !== generation) return
+      cleanup()
+      resolve(data)
+    }
+    const workerStopped = () => {
+      cleanup()
+      reject(new Error("Monitor worker stopped during refresh."))
+    }
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new Error("Monitor thread timed out."))
+    }, 60000)
+
+    try {
+      monitorsEventEmitter.on("refreshMonitors", listener)
+      worker.once("exit", workerStopped)
+      worker.once("error", workerStopped)
+      worker.once("disconnect", workerStopped)
+      worker.send({ type: "refreshMonitors", fullRefresh, generation })
     } catch (e) {
       cleanup()
-      reject("Monitor thread failed to send.")
+      reject(e)
     }
   })
 }
@@ -2701,6 +2815,7 @@ enrichMonitorCapabilitiesJob = async (generation) => {
 
 let lastRefreshMonitors = 0
 let lastCompletedRefresh = 0
+let startupBrightnessPending = false
 let monitorRefreshGeneration = 0
 let activeCapabilitiesEnrichment = 0
 let activeCapabilitiesEnrichmentPromise = false
@@ -2907,11 +3022,15 @@ function settleBrightnessReading(monitor, current, readStartedAt) {
   }
 
   if (keepCurrent) {
+    // A stale read must not relabel a newer slider write as the other mode.
+    // The next fresh reading will pick up any mode change.
+    monitor.hdr = current.hdr
     for (const field of ["brightness", "brightnessRaw", "gammaBrightness", "sdrLevel"]) {
       if (current[field] !== undefined) monitor[field] = current[field]
     }
+    return
   }
-  return keepCurrent
+  return brightnessOnModeChange(monitor, current)
 }
 
 // Keep any DDC/CI feature values the app wrote since the read started.
@@ -2934,7 +3053,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
     const known = knownBrightness?.[monitor.id]
     if (!known) continue
     const reading = Object.assign({}, monitor, known)
-    settleBrightnessReading(reading, monitor, readStartedAt)
+    const restoreLevel = settleBrightnessReading(reading, monitor, readStartedAt)
     for (const field of ["brightness", "brightnessRaw", "brightnessMax", "gammaBrightness", "sdrLevel", "hdr"]) {
       if (reading[field] !== undefined) monitor[field] = reading[field]
     }
@@ -2947,6 +3066,7 @@ function applyKnownBrightness(knownBrightness, readStartedAt) {
         }
       }
     }
+    if (restoreLevel !== undefined) updateBrightness(monitor.id, restoreLevel)
   }
 }
 
@@ -2956,16 +3076,20 @@ function commitRefreshedMonitors(newMonitors, oldMonitors = {}, readStartedAt = 
   applyHotkeys(newMonitors)
 
   // Normalize values
+  const restoreLevels = new Map()
   for (let id in newMonitors) {
     const monitor = newMonitors[id]
     const current = monitors[id]
     restoreGammaAfterReset(monitor, oldMonitors[id])
-    settleBrightnessReading(monitor, current, readStartedAt)
+    const restoreLevel = settleBrightnessReading(monitor, current, readStartedAt)
+    if (restoreLevel !== undefined) restoreLevels.set(monitor.id, restoreLevel)
 
     settleFeatureReadings(monitor, current, readStartedAt)
   }
 
   monitors = newMonitors
+  // Route writes through the new mode's main slider and calibration.
+  for (const [id, level] of restoreLevels) updateBrightness(id, level)
   lastCompletedRefresh = Date.now()
   lightSensor.setMonitors(monitors)
   flushDeferredFeatureUpdates()
@@ -3168,6 +3292,10 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
       if (!handedToEnrichment) setIsRefreshing(false)
     }
     flushQueuedMonitorCommands()
+    if (startupBrightnessPending && lastCompletedRefresh) {
+      startupBrightnessPending = false
+      applyStartupBrightness()
+    }
   }
   // If startup finished without an inventory, check the foreground app now.
   if (firstRefresh && lastCompletedRefresh && focusTrackingReady) startFocusTracking()
@@ -3223,6 +3351,9 @@ function flushGammaBrightness() {
 const brightnessThrottleTargets = new Map()
 // raw: a feature value already in the display's own units with Min/Max applied
 function updateBrightnessThrottle(id, level, useCap = true, sendUpdate = true, vcp = "brightness", raw = false) {
+  // A hotkey or tray scroll can still be queued when the wake retry fires.
+  if (vcp === "brightness" && isUserIdle && hasRecentlyInteracted && !isWindowsUserIdle) idleBrightnessEdits.add(id)
+
   // A monitor can receive its brightness update and several linked feature
   // updates at once. Keep each VCP target separate so one linked feature does
   // not replace another feature (or the brightness update) in the queue.
@@ -3369,6 +3500,9 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
       deferFeatureUpdate(monitor, newLevel, useCap, vcpValue, clearTransition, raw)
       return true
     }
+
+    // An all-display VCP command must not fall through to a brightness-only driver.
+    if (vcp.startsWith("0x") && monitor.type !== "ddcci") return false
 
     if (clearTransition && currentTransition) {
       clearInterval(currentTransition)
@@ -3531,41 +3665,32 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
 
 function updateAllBrightness(brightness, mode = "offset") {
 
+  // The first visible slider supplies the shared level. Skip hidden displays
+  // before changing their cached brightness or queuing any writes.
+  const targets = Object.values(monitors).filter(monitor =>
+    settings.hideDisplays?.[monitor.key] !== true && (monitor.type !== "none" || usesGammaSlider(monitor)))
   let linkedLevelVal
 
-  // Update internal brightness values
-  for (let key in monitors) {
-    const monitor = monitors[key]
-    if (monitor.type !== "none" || usesGammaSlider(monitor)) {
+  for (const monitor of targets) {
+    const useSDR = settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active"
+    const current = useSDR ? monitor.sdrLevel : monitor.brightness
+    let level = minMax(mode === "set" ? brightness : brightness + current)
 
-      // Replace DDC/CI brightness with SDR
-      if(settings.sdrAsMainSliderDisplays?.[monitor.key] && monitor.hdr === "active") {
-        monitor.brightness = monitor.sdrLevel
-      }
-
-      let normalizedAdjust = minMax(mode == "set" ? brightness : brightness + monitor.brightness)
-
-      // Use linked levels, if applicable
-      if (settings.linkedLevelsActive) {
-        // Set shared brightness value if not set
-        if (linkedLevelVal) {
-          normalizedAdjust = linkedLevelVal
-        } else {
-          linkedLevelVal = normalizedAdjust
-        }
-      }
-
-      monitors[key].brightness = normalizedAdjust
-      if(settings.sdrAsMainSliderDisplays?.[monitor.key]) monitors[key].sdrLevel = normalizedAdjust;
+    if (settings.linkedLevelsActive) {
+      linkedLevelVal ??= level
+      level = linkedLevelVal
     }
+
+    monitor.brightness = level
+    if (useSDR) monitor.sdrLevel = level
   }
 
   // Update UI
   sendToAllWindows('monitors-updated', monitors);
 
   // Send brightness updates
-  for (let key in monitors) {
-    updateBrightnessThrottle(monitors[key].id, monitors[key].brightness, true, false)
+  for (const monitor of targets) {
+    updateBrightnessThrottle(monitor.id, monitor.brightness, true, false)
   }
 }
 
@@ -3701,6 +3826,8 @@ function setRecentlyInteracted(hasInteracted) {
   if(!hasInteracted) {
     hasRecentlyInteracted = false
   } else {
+    // Don't replay a delayed startup restore over the user's changes.
+    startupBrightnessPending = false
     hasRecentlyInteracted = setTimeout(() => {
       hasRecentlyInteracted = false
     }, 5000)
@@ -3790,7 +3917,8 @@ ipcMain.on('request-colors', () => {
 
 ipcMain.on('update-brightness', function (event, data) {
   setRecentlyInteracted(true)
-  updateBrightness(data.index, data.level)
+  const applied = updateBrightness(data.index, data.level)
+  if (isUserIdle && applied !== false) idleBrightnessEdits.add(data.index)
 
   // If overlay is visible, keep it open
   if (hotkeyOverlayTimeout) {
@@ -3993,12 +4121,10 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
     }
   });
 
-  mainWindow.loadURL(
-    isDev
-      ? "http://localhost:3000/index.html"
-      : `file://${path.join(__dirname, "../build/index.html")}`
-  );
+  mainWindow.loadURL(rendererBaseURL + "index.html")
 
+  // Windows logoff, restart and shutdown skip the app's before-quit event.
+  mainWindow.on("session-end", flushKnownDisplays)
   mainWindow.on("closed", () => {
     console.log("~~~~~ MAIN WINDOW CLOSED ~~~~~~")
     PowerEvents.unregisterPowerSettingNotifications()
@@ -4674,13 +4800,24 @@ function doAnimationStep() {
 
 
 
-// Local Parcel server
-if(isDev) {
-  console.log("Starting Parcel bundler server...")
-  require("./parcelAPI")("dev", 1)
+let rendererBaseURL = require("url").pathToFileURL(path.join(__dirname, "../build/")).href
+
+function applyStartupBrightness() {
+  if (settings.brightnessAtStartup) setKnownBrightness()
+  if (settings.checkTimeAtStartup) {
+    lastTimeEvent = false
+    setTimeout(() => handleBackgroundUpdate(true), 3500)
+  }
 }
 
 app.on("ready", async () => {
+  if (isDev) {
+    // Only load the server started by this process, even when another app owns port 3000.
+    const server = await require("./parcelAPI")("dev", 1, { port: 0, host: "127.0.0.1" })
+    const { address, port } = server.address()
+    rendererBaseURL = `http://${address}:${port}/`
+    console.log("Twinkle Tray development server:", rendererBaseURL)
+  }
   await getAllLanguages()
   await getThemeRegistry()
   //readSettings()
@@ -4708,11 +4845,10 @@ app.on("ready", async () => {
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
 
-    if (settings.brightnessAtStartup) setKnownBrightness();
-    if (settings.checkTimeAtStartup) {
-      lastTimeEvent = false;
-      setTimeout(() => handleBackgroundUpdate(true), 3500)
-    }
+    // A failed initial refresh can finish before the replacement worker
+    // discovers the displays. Only the brightness steps need to wait.
+    if (lastCompletedRefresh) applyStartupBrightness()
+    else startupBrightnessPending = !hasRecentlyInteracted
     restartBackgroundUpdate()
     // Capture the normal startup levels before applying an app's brightness.
     focusTrackingReady = true
@@ -4767,7 +4903,7 @@ function createTray() {
 
   const { Tray } = require('electron')
   tray = new Tray(getTrayIconPath())
-  tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : ""))
+  setTrayPercent()
   setTrayMenu()
   tray.on("click", async () => toggleTray(true))
 
@@ -4876,21 +5012,21 @@ function getDebugTrayMenuItems() {
 }
 
 function setTrayPercent() {
+  if (!tray) return
   try {
-    if (tray) {
-      let averagePerc = 0
-      let i = 0
-      for (let key in monitors) {
-        if (monitors[key].type === "ddcci" || monitors[key].type === "wmi" || monitors[key].type === "software" || usesGammaSlider(monitors[key])) {
-          i++
-          averagePerc += monitors[key].brightness
-        }
-      }
-      if (i > 0) {
-        averagePerc = Math.round(averagePerc / i)
-        tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : "") + ' (' + averagePerc + '%)')
-      }
+    let total = 0
+    let count = 0
+    for (const monitor of Object.values(monitors)) {
+      if (!isVisibleBrightnessMonitor(monitor)) continue
+      // Cycle hotkeys can supply the level as a numeric string.
+      let level = monitor.brightness
+      if (typeof level === "string" && level.trim()) level = Number(level)
+      if (!Number.isFinite(level)) continue
+      total += level
+      count++
     }
+    const percentage = count ? ` (${Math.round(total / count)}%)` : ""
+    tray.setToolTip('Twinkle Tray' + (isDev ? " (Dev)" : "") + percentage)
   } catch (e) {
     console.log(e)
   }
@@ -4962,6 +5098,39 @@ function refreshKnownBrightness() {
   return knownBrightnessReadPromise
 }
 
+// A tray hover can consume the five-second eager update before a panel open.
+// The monitor's own input switch doesn't necessarily trigger a display event.
+function refreshPanelInputs() {
+  if (isWindowsUserIdle || !monitorsThreadReady || pausedMonitorUpdates || monitorWorkerHasExclusiveWork()) return
+  if (settings.getDDCBrightnessUpdates && knownBrightnessReadPromise) return
+
+  const ids = []
+  for (const monitor of Object.values(monitors)) {
+    if (monitor.type !== "ddcci" || !isVisibleBrightnessMonitor(monitor)) continue
+    const model = monitor.hwid?.[1]
+    if (!settings.monitorFeatures?.[model]?.["0x60"] || settings.monitorFeaturesSettings?.[model]?.["0x60"]?.linked) continue
+    if (monitor.features?.["0x60"]?.[1]?.length) ids.push(monitor.id)
+  }
+  if (ids.length) monitorsThread.send({
+    type: "readPanelInputs", ids, generation: monitorRefreshGeneration, readStartedAt: Date.now()
+  })
+}
+
+function applyPanelInputs({ inputs, generation, readStartedAt }) {
+  if (generation !== monitorRefreshGeneration) return
+  let changed = false
+  for (const monitor of Object.values(monitors)) {
+    const current = inputs[monitor.id]
+    const feature = monitor.features?.["0x60"]
+    if (!feature || !Number.isInteger(current) || current === feature[0]) continue
+    if (wasWrittenSince(monitor, "0x60", readStartedAt)) continue
+    feature[0] = current
+    changed = true
+  }
+  if (changed) sendToAllWindows('monitors-updated', monitors)
+}
+monitorsEventEmitter.on("panelInputs", applyPanelInputs)
+
 function quitApp() {
   app.quit()
 }
@@ -5004,6 +5173,7 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
       }
       sendMicaWallpaper()
       sendToAllWindows("display-mode", "normal")
+      refreshPanelInputs()
       showPanel(true, panelSize.height)
       panelState = "visible"
       mainWindow.focus()
@@ -5062,11 +5232,7 @@ function showIntro() {
     }
   });
 
-  introWindow.loadURL(
-    isDev
-      ? "http://localhost:3000/intro.html"
-      : `file://${path.join(__dirname, "../build/intro.html")}`
-  );
+  introWindow.loadURL(rendererBaseURL + "intro.html")
 
   introWindow.on("closed", () => (introWindow = null));
 
@@ -5113,6 +5279,9 @@ function createSettings() {
   }
 
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
+
+  // Sort before serializing the settings, without moving rows while editing.
+  sortAdjustmentTimes()
 
   settingsWindow = new BrowserWindow({
     width: (width >= 1200 ? 1024 : 600),
@@ -5165,18 +5334,15 @@ function createSettings() {
     return { action: "deny" };
   });
 
-  // Prevent links from navigating a Node-enabled window.
+  // Allow Settings to reload, but keep other pages out of this Node-enabled window.
+  const settingsURL = rendererBaseURL + "settings.html"
   settingsWindow.webContents.on('will-navigate', (e, url) => {
-    if(url.startsWith("file://") || url.startsWith("http://localhost:3000")) return false;
+    if (url === settingsURL) return
     e.preventDefault()
     openExternalHttpUrl(url)
   })
 
-  settingsWindow.loadURL(
-    isDev
-      ? "http://localhost:3000/settings.html"
-      : `file://${path.join(__dirname, "../build/settings.html")}`
-  );
+  settingsWindow.loadURL(settingsURL)
 
   settingsWindow.on("closed", () => {
     nativeHotkeyRecording = false
@@ -5199,21 +5365,11 @@ function createSettings() {
     }, 100)
   })
 
-  // Sort Time of Day Adjustments
-  // We're doing it here as it's least obtrusive to the UI. Refreshing when re-opening the window.
-  if (settings.adjustmentTimes?.length) {
-    settings.adjustmentTimes.sort((a, b) => {
-      const aVal = Utils.parseTime(a.time)
-      const bVal = Utils.parseTime(b.time)
-      return aVal - bVal
-    })
-  }
-
 }
 
 function sendSettingsBounds() {
   const newBounds = settingsWindow.getBounds()
-  settingsWindow.webContents.send("settingsWindowMove", [newBounds.x, newBounds.y])
+  settingsWindow.webContents.send("settingsWindowMove", [newBounds.x, newBounds.y, settingsWindow.isMaximized()])
 }
 
 // Native Mica (Windows 11 22H2+) replaces the fake wallpaper-based effect
@@ -5457,7 +5613,13 @@ function addEventListeners() {
   // Disable mouse events at startup
   pauseMouseEvents(true)
 
-  lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings);
+  lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, (...args) => {
+    // updateBrightness drops writes while the displays are off. Let the
+    // sensor retry on its next poll, even if the lux reading hasn't changed.
+    if (isWindowsUserIdle) return false
+    updateBrightnessThrottle(...args)
+    return true // A throttled write is accepted even when it runs later.
+  }, writeSettings)
 }
 
 let handleAccentChangeTimeout = false
@@ -5728,7 +5890,8 @@ let idleMonitor = setInterval(idleCheckLong, 5000)
 let notIdleMonitor
 let lastIdleTime = 0
 
-let preIdleMonitors = {}
+// Only the displays adjusted during this idle period should skip the retry.
+const idleBrightnessEdits = new Set()
 
 function getIdleSettingValue() {
   const detectIdleTime = (parseInt(settings.detectIdleTimeSeconds) + (settings.detectIdleTimeMinutes * 60))
@@ -5740,15 +5903,15 @@ function idleCheckLong() {
   //if(powerMonitor.onBatteryPower) return false;
   const idleTime = powerMonitor.getSystemIdleTime()
   lastIdleTime = idleTime
-  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !notIdleMonitor) {
+  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !isUserIdle) {
     startIdleCheckShort()
   }
 }
 
 async function startIdleCheckShort() {
   isUserIdle = true
+  idleBrightnessEdits.clear()
   await updateKnownDisplays(true, true)
-  preIdleMonitors = Object.assign({}, lastKnownDisplays)
   console.log(`\x1b[36mStarted short idle monitor.\x1b[0m`)
   if (notIdleMonitor) clearInterval(notIdleMonitor);
   notIdleMonitor = setInterval(idleCheckShort, 1000)
@@ -5775,6 +5938,14 @@ function isMediaPlaying() {
     console.log(e)
     return false
   }
+}
+
+function restoreIdleBrightness() {
+  if (!idleBrightnessEdits.size) return setKnownBrightness()
+  const saved = getKnownDisplays()
+  const unchanged = Object.entries(saved).filter(([, monitor]) => !idleBrightnessEdits.has(monitor?.id))
+  applyProfile(Object.fromEntries(unchanged))
+  reapplyGammaRamps()
 }
 
 function idleCheckShort() {
@@ -5815,12 +5986,12 @@ function idleCheckShort() {
       if (settings.detectIdleTimeEnabled) {
         // Always restore when dimmed
         const block = blockBadDisplays("idle:restore")
-        setKnownBrightness(false)
+        restoreIdleBrightness()
         block.release()
       } else {
         // Not dimmed, try checking ToD first. sKB as backup.
-        const foundEvent = applyCurrentAdjustmentEvent(true, true)
-        if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false);
+        const foundEvent = !idleBrightnessEdits.size && applyCurrentAdjustmentEvent(true, true)
+        if (!foundEvent && !settings.disableAutoApply) restoreIdleBrightness()
       }
 
       idleMonitorBlock?.release?.()
@@ -5836,14 +6007,18 @@ function idleCheckShort() {
         // Similar logic to above
         if (settings.detectIdleTimeEnabled) {
           // Always restore when dimmed, then check ToD
-          setKnownBrightness(false)
-          applyCurrentAdjustmentEvent(true, false)
+          restoreIdleBrightness()
+          if (!idleBrightnessEdits.size) applyCurrentAdjustmentEvent(true, false)
         } else {
           // Not dimmed, try checking ToD first. sKB as backup.
-          const foundEvent = applyCurrentAdjustmentEvent(true, true)
-          if (!foundEvent && !settings.disableAutoApply) setKnownBrightness(false)
+          const foundEvent = !idleBrightnessEdits.size && applyCurrentAdjustmentEvent(true, true)
+          if (!foundEvent && !settings.disableAutoApply) restoreIdleBrightness()
         }
 
+        // Writes while idle skip the normal save. Commit these levels before
+        // a later Windows display event can reapply the old snapshot.
+        if (idleBrightnessEdits.size) updateKnownDisplays(false, true)
+        idleBrightnessEdits.clear()
         block.release()
 
       }, parseInt(settings.idleRestoreSeconds || 4) * 1000)
@@ -5856,6 +6031,22 @@ function idleCheckShort() {
 }
 
 
+function getAdjustmentMinutes(event) {
+  const time = event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time
+  return Utils.parseTime(time || "")
+}
+
+function sortAdjustmentTimes() {
+  if (!settings.adjustmentTimes?.length) return
+  // Resolve each solar event once. Some events don't occur at all latitudes.
+  const minutes = new Map()
+  for (const event of settings.adjustmentTimes) {
+    const value = getAdjustmentMinutes(event)
+    minutes.set(event, Number.isFinite(value) ? value : Infinity)
+  }
+  settings.adjustmentTimes.sort((a, b) => minutes.get(a) - minutes.get(b))
+}
+
 // Get the currently applicable Time of Day Adjustment
 function getCurrentAdjustmentEvent() {
 
@@ -5866,8 +6057,8 @@ function getCurrentAdjustmentEvent() {
   let foundEvent = false
   try {
     for (let event of settings.adjustmentTimes) {
-      const eventTime = (event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time)
-      const eventValue = Utils.parseTime(eventTime)
+      const eventValue = getAdjustmentMinutes(event)
+      if (!Number.isFinite(eventValue)) continue
 
       // Check if event is not later than current time, last event time, or last found time
       if (eventValue <= nowValue) {
@@ -5895,8 +6086,8 @@ function getNextAdjustmentEvent() {
 
   try {
     for (let event of settings.adjustmentTimes) {
-      const eventTime = (event.useSunCalc ? getSunCalcTime(event.sunCalc, event.offset) : event.time)
-      const eventValue = Utils.parseTime(eventTime)
+      const eventValue = getAdjustmentMinutes(event)
+      if (!Number.isFinite(eventValue)) continue
 
       // Check if event is later than current time, and less than the last found event
       if (eventValue > currentEvent.value && (!closestEvent || eventValue < closestEvent.value)) {
@@ -5926,7 +6117,7 @@ function getCurrentAdjustmentEventLERP() {
     const current = getCurrentAdjustmentEvent()
     const next = getNextAdjustmentEvent()
 
-    if (!current || !next) return false;
+    if (!current || !next || current.value === next.value) return false;
 
     const date = new Date()
     const nowValue = (date.getHours() * 60) + (date.getMinutes() * 1)
@@ -5966,8 +6157,10 @@ function getCurrentAdjustmentEventLERP() {
 
 function getSunCalcTime(timeName = "solarNoon", offsetMinutes = 0) {
   const localTimes = SunCalc.getTimes(new Date(), settings.adjustmentTimeLatitude, settings.adjustmentTimeLongitude)
-  const time = new Date(localTimes[timeName])
-  time.setMinutes(time.getMinutes() + (parseInt(offsetMinutes) || 0))
+  const timestamp = localTimes[timeName]?.getTime?.()
+  if (!Number.isFinite(timestamp)) return ""
+  // Match the elapsed minutes shown in Settings, even across a clock change.
+  const time = new Date(timestamp + (parseInt(offsetMinutes) || 0) * 60000)
   return `${time.getHours()}:${time.getMinutes()}`
 }
 
@@ -6047,10 +6240,11 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
 }
 
 
+// When the startup check is disabled, skip only events already due at launch.
+const startupTime = new Date()
 let lastTimeEvent = {
-  hour: new Date().getHours(),
-  minute: new Date().getMinutes(),
-  day: new Date().getDate()
+  value: startupTime.getHours() * 60 + startupTime.getMinutes(),
+  day: startupTime.getDate()
 }
 function handleBackgroundUpdate(force = false) {
   console.log("Event: handleBackgroundUpdate");
@@ -6060,7 +6254,7 @@ function handleBackgroundUpdate(force = false) {
     sendMicaWallpaper()
 
     // Time of Day Adjustments
-    if (settings.adjustmentTimes.length > 0 && !userIdleDimmed) {
+    if (!startupBrightnessPending && settings.adjustmentTimes.length > 0 && !userIdleDimmed) {
       applyCurrentAdjustmentEvent(force, false)
     }
   } catch (e) {
@@ -6247,7 +6441,8 @@ function handleCommandLine(event, argv, directory, additionalData) {
           updateAllBrightness(brightness, type)
         } else {
           const newBrightness = minMax(type === "set" ? brightness : display.brightness + brightness)
-          console.log(`Setting brightness via command line: Display #${display.num} (${display.name}) @ ${newBrightness}%`);
+          const monitorNum = Object.values(monitors).indexOf(display) + 1
+          console.log(`Setting brightness via command line: Display #${monitorNum} (${display.name}) @ ${newBrightness}%`);
           updateBrightnessThrottle(display.id, newBrightness, true)
         }
 
@@ -6366,18 +6561,11 @@ const handleClientMessage = async (message, remote) => {
   const type = (remote ? `UDP` : `PIPE`)
 
   try {
-    if(remote) {
-      console.log(`[${type}] Got: ${message} from ${remote.address}:${remote.port}`)
-    } else {
-      console.log(`[${type}] Got: ${message}`)
-    }
-    
     const data = JSON.parse(message)
     if (typeof data !== "object" || !data?.type) {
       throw(`[${type}] Invalid command`)
     }
 
-    console.log(data.key, settings.udpKey)
     if (remote && data.key !== settings.udpKey) {
       throw("[UDP] Missing or invalid key")
     }
@@ -6392,13 +6580,18 @@ const handleClientMessage = async (message, remote) => {
       } catch (e) { return false }
     }
 
+    const parseVCPNumber = value => {
+      if (typeof value === "string" && /^(?:\d+|0x[\da-f]+)$/i.test(value.trim())) return Number(value)
+      return value
+    }
+
     const determineVCP = vcp => {
       switch (vcp) {
-        case "brightness": return 0x10;
         case "contrast": return 0x12;
+        case "input": return 0x60;
         case "power": return 0xD6;
         case "volume": return 0x62;
-        default: return parseInt(vcp);
+        default: return parseVCPNumber(vcp);
       }
     }
 
@@ -6455,31 +6648,38 @@ const handleClientMessage = async (message, remote) => {
       }
 
     } else if (data.type === "set" || data.type === "setvcp") {
-      // data.type === "set"
-      // Set property of specific monitor
-
       if (!(data.monitor && data.vcp)) throw("Missing parameters!");
 
-      const value = parseInt(data.value)
-
-      if (data.monitor === "all") {
-        updateAllBrightness(value, (data.mode ?? "set"))
-        return true
-      }
-
-      const monitor = findMonitor(data.monitor)
-      if (!monitor) throw("Couldn't find monitor!");
+      const all = data.monitor === "all"
+      const monitor = all ? null : findMonitor(data.monitor)
+      if (!all && !monitor) throw("Couldn't find monitor!");
 
       if (data.vcp === "brightness") {
+        const value = parseInt(data.value)
+        if (!Number.isFinite(value)) throw("Invalid brightness!")
+        if (all) {
+          updateAllBrightness(value, data.mode ?? "set")
+          return true
+        }
         const newBrightness = minMax(data.mode !== "offset" ? value : monitor.brightness + value)
         updateBrightnessThrottle(monitor.id, newBrightness, true)
       } else {
-        monitorsThread.send({
-          type: "vcp",
-          code: determineVCP(data.vcp),
-          value: value,
-          monitor: monitor.hwid.join("#")
-        })
+        // Raw VCP commands must not be converted to brightness percentages.
+        if (data.mode != null && data.mode !== "set") throw("Expected an absolute VCP value!")
+        const code = determineVCP(data.vcp)
+        const value = parseVCPNumber(data.value)
+        if (!Number.isInteger(code) || code < 1 || code > 0xFF) throw("Invalid VCP code!")
+        if (!Number.isInteger(value) || value < 0 || value > 0xFFFF) throw("Invalid VCP value!")
+
+        const targets = all ? Object.values(monitors).filter(display =>
+          display.type === "ddcci" && display.ddcciSupported !== false &&
+          Array.isArray(display.hwid) && display.hwid.length &&
+          !settings.hideDisplays?.[display.key] && !settings.disableDDCDisplays?.[display.key]
+        ) : [monitor]
+        for (const target of targets) {
+          monitorsThread.send({ type: "vcp", code, value, monitor: target.hwid.join("#") })
+        }
+        if (all) return true
       }
 
     } else if (data.type === "checktime") {
@@ -6493,7 +6693,8 @@ const handleClientMessage = async (message, remote) => {
     }
 
   } catch (e) {
-    console.log(`[${type}] Error:`, e)
+    // Neither the original message nor parser errors are safe to log.
+    console.log(`[${type}]`, e instanceof SyntaxError ? "Invalid JSON" : "Command failed")
   }
 }
 
@@ -6606,7 +6807,6 @@ const pipe = {
     const server = require('net').createServer(function(stream) {
       stream.on('data', async function(message) {
 
-        console.log('server data:', message.toString());
         const sendResponse = response => stream.write(`${response}`)
         try {
           const response = await handleClientMessage(message)

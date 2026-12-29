@@ -108,6 +108,22 @@ body[data-use-native-animation="false"] {
 }
 
 
+// Keep the icon and text styles inherited from the panel.
+:where(.titlebar .icons button, .updateBar button, .feature-power-icon) {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+}
+
+#panel button:not(.button):focus-visible,
+#panel .input--range input:focus-visible {
+    outline: 2px solid var(--tray-text);
+    outline-offset: 2px;
+    opacity: 1;
+}
+
 //
 // Titlebar
 //
@@ -129,7 +145,7 @@ body[data-use-native-animation="false"] {
         font-family: "Segoe MDL2 Assets";
         font-size: 22px;
 
-        div {
+        button {
             cursor: pointer;
             opacity: 0.7;
 
@@ -143,7 +159,7 @@ body[data-use-native-animation="false"] {
             }
         }
 
-        div+div {
+        button+button {
             margin-left: 20px;
         }
     }
@@ -180,7 +196,7 @@ body[data-use-native-animation="false"] {
         font-size: 13px;
         align-items: center;
 
-        a {
+        button {
             cursor: pointer;
             padding: 1px 5px;
             margin: 0px 0;
@@ -191,7 +207,7 @@ body[data-use-native-animation="false"] {
                 opacity: 0.8;
             }
 
-            &+a {
+            &+button {
                 margin-left: 6px;
             }
         }
@@ -413,7 +429,30 @@ body[data-is-win11="false"] #root {
 }
 
 .feature-inputs {
-    height: 60px;
+    height: auto;
+
+    .input-buttons {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 4px;
+        min-width: 0;
+        max-height: 98px; // Three 30px rows and two gaps
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 2px;
+    }
+
+    .button {
+        min-height: 30px;
+        padding: 4px 8px;
+        line-height: 1.25;
+
+        &:focus-visible {
+            outline: 2px solid var(--tray-text);
+            outline-offset: -2px;
+        }
+    }
 }
 
 .feature-icon {

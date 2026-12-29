@@ -42,7 +42,6 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     return localNumMonitors
   }, [state.monitors, state.hideDisplays])
 
-  let updateInterval = null
   let panelHeight = -1
 
   // Enable/Disable linked levels
@@ -63,6 +62,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
   const isSliderInUse = (key) => (sliderInUse.current[key]?.until > Date.now())
 
+  const isLinkedDisplay = (monitor) => state.hideDisplays?.[monitor.key] !== true && isAdjustableDisplay(monitor)
+
   // Handle <Slider> changes
   const handleChange = (level, slider) => {
     const monitors = { ...state.monitors }
@@ -71,6 +72,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       // Update all monitors (linked)
       for (let key in monitors) {
         const monitor = monitors[key]
+        if (!isLinkedDisplay(monitor)) continue
         monitor.brightness = level
         changedMonitors.current.add(key)
         markSliderInUse(key, level)
@@ -191,20 +193,21 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     }
   }
 
-  const resetBrightnessInterval = () => {
-    if (updateInterval) clearInterval(updateInterval)
-    updateInterval = setInterval(() => syncBrightness(), (state.updateInterval || 500))
-  }
-
   const handleSlidersLockedUpdate = (e) => setState(prev => ({ ...prev, slidersLocked: e.detail }))
   const handleUpdateProgress = (e) => setState(prev => ({ ...prev, updateProgress: e.detail.progress }))
 
+  // Each slider move replaces state.monitors. Keep the latest values without
+  // restarting the timer, or a continuous drag never reaches its first tick.
+  const latestSync = useRef(syncBrightness)
+  React.useLayoutEffect(() => {
+    latestSync.current = syncBrightness
+  })
+
   useEffect(() => {
-    resetBrightnessInterval()
-    return () => {
-      clearInterval(updateInterval)
-    }
-  }, [state.monitors, state.updateInterval, numMonitors, doBackgroundEvent, levelsChanged, init])
+    if (!init || !levelsChanged) return
+    const timer = setInterval(() => latestSync.current(), state.updateInterval || 500)
+    return () => clearInterval(timer)
+  }, [state.updateInterval, levelsChanged, init])
 
 
   useEffect(() => {
@@ -266,22 +269,14 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       }
       return (<div className="no-displays-message">{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
     } else {
-      if (state.linkedLevelsActive) {
-        // Combine all monitors
-        let lastValidMonitor
-        for(const key in state.monitors) {
-          const monitor = state.monitors[key]
-          if(monitor.type == "wmi" || monitor.type == "studio-display" || monitor.type == "software" || (monitor.type == "ddcci" && monitor.brightnessType) || monitor.hdr === "active" || usesGammaSlider(monitor)) {
-           lastValidMonitor = monitor 
-          }
-        }
-        if (lastValidMonitor) {
-          const monitor = lastValidMonitor
-          return (
-            <Slider name={T.t("GENERIC_ALL_DISPLAYS")} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
-          )
-        }
-        return (<div className="no-displays-message">{T.t("GENERIC_NO_COMPATIBLE_DISPLAYS")}</div>)
+      // Use the same starting level as scrolling on the tray icon. Displays
+      // with only an HDR slider still need their individual controls.
+      const linkedDisplay = state.linkedLevelsActive && Object.values(state.monitors).find(isLinkedDisplay)
+      if (linkedDisplay) {
+        const monitor = linkedDisplay
+        return (
+          <Slider name={T.t("GENERIC_ALL_DISPLAYS")} label={`${T.t("PANEL_LABEL_BRIGHTNESS")}, ${T.t("GENERIC_ALL_DISPLAYS")}`} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
+        )
       } else {
         // Show all valid monitors individually
         const sorted = Object.values(state.monitors).slice(0).sort((a, b) => {
@@ -340,14 +335,22 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                 useFeatures = true
                 showHDRSliders = true
               }
-              const powerOff = () => {
-                window.ipc.send("sleep-display", monitor.hwid.join("#"))
-                monitor.features["0xD6"][0] = (monitor.features["0xD6"][0] >= 4 ? 1 : settings.ddcPowerOffValue)
-              }
+              const monitorName = getMonitorName(monitor, state.names)
+              const brightnessLabel = `${T.t("PANEL_LABEL_BRIGHTNESS")}, ${monitorName}`
               const showPowerButton = () => {
                 const customFeatureEnabled = window.settings?.monitorFeaturesSettings?.[monitor?.hwid[1]]?.["0xD6"]
-                if (monitorFeatures?.["0xD6"] && (monitor.features?.["0xD6"] || customFeatureEnabled)) {
-                  return (<div className="feature-power-icon simple" onClick={powerOff}><span className="icon vfix">&#xE7E8;</span><span>{(monitor.features?.["0xD6"][0] >= 4 ? T.t("PANEL_LABEL_TURN_ON") : T.t("PANEL_LABEL_TURN_OFF"))}</span></div>)
+                const power = monitor.features?.["0xD6"]
+                if (monitorFeatures?.["0xD6"] && (power || customFeatureEnabled)) {
+                  const label = power?.[0] >= 4 ? T.t("PANEL_LABEL_TURN_ON") : T.t("PANEL_LABEL_TURN_OFF")
+                  const togglePower = () => {
+                    window.ipc.send("sleep-display", monitor.hwid.join("#"))
+                    if (power) power[0] = power[0] >= 4 ? 1 : window.settings.ddcPowerOffValue
+                  }
+                  return (
+                    <button type="button" className="feature-power-icon simple" aria-label={`${label}, ${monitorName}`} onClick={togglePower}>
+                      <span className="icon vfix" aria-hidden="true">&#xE7E8;</span><span>{label}</span>
+                    </button>
+                  )
                 }
               }
 
@@ -362,17 +365,17 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                       <div className="monitor-item" style={{ height: "auto", paddingBottom: "18px" }}>
                         <div className="name-row">
                           <div className="icon"><span>&#xE7F4;</span></div>
-                          <div className="title">{getMonitorName(monitor, state.names)}</div>
+                          <div className="title">{monitorName}</div>
                           { showPowerButton() }
                         </div>
                       </div>
-                      <HDRSliders monitor={monitor} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                      <HDRSliders monitor={monitor} label={`SDR ${brightnessLabel}`} scrollAmount={window.settings?.scrollFlyoutAmount} />
                     </div>
                   )
                 }
                 return (
                   <div className="monitor-sliders" key={monitor.key}>
-                    <Slider name={getMonitorName(monitor, state.names)} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} afterName={showPowerButton()} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                    <Slider name={monitorName} label={brightnessLabel} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} afterName={showPowerButton()} scrollAmount={window.settings?.scrollFlyoutAmount} />
                   </div>
                 )
               } else {
@@ -381,7 +384,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                     <div className="monitor-item" style={{ height: "auto", paddingBottom: "18px" }}>
                       <div className="name-row">
                         <div className="icon">{(monitor.type == "wmi" ? <span>&#xE770;</span> : <span>&#xE7F4;</span>)}</div>
-                        <div className="title">{getMonitorName(monitor, state.names)}</div>
+                        <div className="title">{monitorName}</div>
                         {showPowerButton()}
                       </div>
                     </div>
@@ -389,11 +392,11 @@ const BrightnessPanel = memo(function BrightnessPanel() {
                     { !isHDROnlySDR && (
                       <div className="feature-row feature-brightness">
                         <div className="feature-icon"><span className="icon vfix">&#xE706;</span></div>
-                        <Slider id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                        <Slider label={brightnessLabel} id={monitor.id} level={monitor.brightness} min={0} max={100} num={monitor.num} monitortype={monitor.type} hwid={monitor.key} key={monitor.key} onChange={handleChange} scrollAmount={window.settings?.scrollFlyoutAmount} />
                       </div>
                     )}
-                    <DDCCISliders monitor={monitor} monitorFeatures={monitorFeatures} scrollAmount={window.settings?.scrollFlyoutAmount} />
-                    {showHDRSliders ? <HDRSliders monitor={monitor} scrollAmount={window.settings?.scrollFlyoutAmount} /> : null}
+                    <DDCCISliders monitor={monitor} monitorName={monitorName} T={T} monitorFeatures={monitorFeatures} scrollAmount={window.settings?.scrollFlyoutAmount} />
+                    {showHDRSliders ? <HDRSliders monitor={monitor} label={`SDR ${brightnessLabel}`} scrollAmount={window.settings?.scrollFlyoutAmount} /> : null}
                   </div>
                 )
               }
@@ -411,24 +414,27 @@ const BrightnessPanel = memo(function BrightnessPanel() {
         <div className="icons">
           {
             numMonitors > 1 &&
-            <div
+            <button type="button"
               title={T.t("PANEL_BUTTON_LINK_LEVELS")}
+              aria-label={T.t("PANEL_BUTTON_LINK_LEVELS")}
+              aria-pressed={state.linkedLevelsActive}
               data-active={state.linkedLevelsActive}
               onClick={toggleLinkedLevels}
               className="link">
               &#xE71B;
-            </div>
+            </button>
           }
           {
             window.settings.sleepAction !== "none" &&
-            <div
+            <button type="button"
               title={T.t("PANEL_BUTTON_TURN_OFF_DISPLAYS")}
+              aria-label={T.t("PANEL_BUTTON_TURN_OFF_DISPLAYS")}
               className="off"
               onClick={window.turnOffDisplays}>
               &#xF71D;
-            </div>
+            </button>
           }
-          <div title={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</div>
+          <button type="button" title={T.t("GENERIC_SETTINGS")} aria-label={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</button>
         </div>
       </div>
       {state.sleeping ? (<div></div>) : getMonitors()}
@@ -441,12 +447,12 @@ const BrightnessPanel = memo(function BrightnessPanel() {
               ({state.update.version})
             </div>
             <div className="right">
-              <a onClick={window.installUpdate}>
+              <button type="button" onClick={window.installUpdate}>
                 {T.t("GENERIC_INSTALL")}
-              </a>
-              <a className="icon" title={T.t("GENERIC_DISMISS")} onClick={window.dismissUpdate}>
+              </button>
+              <button type="button" className="icon" title={T.t("GENERIC_DISMISS")} aria-label={T.t("GENERIC_DISMISS")} onClick={window.dismissUpdate}>
                 &#xEF2C;
-              </a>
+              </button>
             </div>
           </div>
           :

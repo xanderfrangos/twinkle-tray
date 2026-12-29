@@ -149,9 +149,10 @@ module.exports = {
                 console.log("Error parsing response")
             }
 
-            Object.values(displays).forEach(display => {
+            // --MonitorNum uses the one-based position in this same list.
+            Object.values(displays).forEach((display, index) => {
                 console.log(`
-\x1b[36mMonitorNum:\x1b[0m ${display.num}
+\x1b[36mMonitorNum:\x1b[0m ${index + 1}
 \x1b[36mMonitorID:\x1b[0m ${display.key}
 \x1b[36mName:\x1b[0m ${display.name}
 \x1b[36mBrightness:\x1b[0m ${display.brightness}

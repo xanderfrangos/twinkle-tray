@@ -108,7 +108,7 @@ For example: `"%LocalAppData%\Programs\twinkle-tray\Twinkle Tray.exe" --MonitorN
 ### Supported args:
 
 - `--List` List all displays. *(available in v1.14.0+)*
-- `--MonitorNum` Select monitor by number. Starts at 1. *Example: `--MonitorNum=2`*
+- `--MonitorNum` Select a monitor by its position in `--List`, starting at 1. *Example: `--MonitorNum=2`*
 - `--MonitorID` Select monitor by internal ID. Partial or whole matches accepted. *Example: `--MonitorID="UID2353"`*
 - `--All` Flag to select all monitors.
 - `--Set` Set brightness percentage. *Example: `--Set=95`*

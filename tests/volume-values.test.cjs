@@ -44,7 +44,7 @@ test('raw values round-trip through percentage and range limits', () => {
 
 // Execute the actual main-process functions with only OS/IPC effects stubbed.
 const source = fs.readFileSync(path.join(root, 'src/electron.js'), 'utf8')
-const ast = require(path.join(root, 'node_modules/@babel/parser')).parse(source, { sourceType: 'script', allowReturnOutsideFunction: true })
+const ast = require('@babel/parser').parse(source, { sourceType: 'script', allowReturnOutsideFunction: true })
 const names = ['applyLinkedFeatures', 'updateBrightness', 'normalizeBrightness']
 const functions = ast.program.body.filter(n => n.type === 'FunctionDeclaration' && names.includes(n.id.name))
 function createContext(featureSettings) {

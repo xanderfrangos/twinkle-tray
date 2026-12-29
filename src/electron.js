@@ -5472,7 +5472,13 @@ function addEventListeners() {
   // Disable mouse events at startup
   pauseMouseEvents(true)
 
-  lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, updateBrightnessThrottle, writeSettings);
+  lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, (...args) => {
+    // updateBrightness drops writes while the displays are off. Let the
+    // sensor retry on its next poll, even if the lux reading hasn't changed.
+    if (isWindowsUserIdle) return false
+    updateBrightnessThrottle(...args)
+    return true // A throttled write is accepted even when it runs later.
+  }, writeSettings)
 }
 
 let handleAccentChangeTimeout = false

@@ -3,6 +3,27 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const utils = require('../src/light-sensor/light-sensor.utilts')
+const main = fs.readFileSync(require.resolve('../src/electron.js'), 'utf8')
+const nodes = require('@babel/parser').parse(main, { allowReturnOutsideFunction: true }).program.body
+const listeners = nodes.find(node => node.id?.name === 'addEventListeners')
+const start = listeners.body.body.find(node => node.expression?.callee?.object?.name === 'lightSensor')
+
+// Use the callback registered by the main process without starting Electron.
+function registerBrightnessCallback(sensor, writes) {
+    const context = {
+        isWindowsUserIdle: true, settings: {}, monitors: {}, sendToAllWindows() {}, writeSettings() {},
+        lightSensor: { start(settings, monitors, send, update) { sensor.updateBrightnessThrottle = update } },
+        updateBrightnessThrottle(id, level, useCap, sendUpdate) {
+            // The throttle normally returns true on an immediate write, even
+            // when updateBrightness rejects it because the displays are off.
+            if (context.isWindowsUserIdle) return true
+            writes.push([id, level, useCap, sendUpdate])
+            return false // A queued write is also accepted.
+        }
+    }
+    vm.runInNewContext(main.slice(start.start, start.end), context)
+    return context
+}
 
 // Feed readings to the actual sensor controllers without loading device drivers.
 function createSensor(file, name) {
@@ -31,6 +52,19 @@ for (const [file, name] of [
     ['windows-ambient-light-sensor', 'WindowsAmbientLightSensor'],
     ['yocto-light-sensor', 'YoctoLightSensor']
 ]) {
+    test(name + ' retries an idle reading once after wake, even at unchanged lux', () => {
+        const { sensor, writes, read } = createSensor(file, name)
+        const app = registerBrightnessCallback(sensor, writes)
+        sensor.monitors = { wide: { id: 'B' } }
+        read(300)
+        read(450)
+        assert.deepEqual(writes, [])
+        app.isWindowsUserIdle = false
+        read(450)
+        read(450)
+        assert.deepEqual(writes, [['B', 75, true, false]])
+    })
+
     test(name + ' filters repeated brightness values using each display’s lux range', () => {
         const { sensor, writes, read } = createSensor(file, name)
         sensor.monitors = { normal: { id: 'A' }, wide: { id: 'B' } }

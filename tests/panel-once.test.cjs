@@ -30,6 +30,7 @@ function launch(args) {
     const events = []
     const context = {
         app: new EventEmitter(), panelOnce: !!processArgs(args).PanelOnce, isAppQuitting: false,
+        isDev: false,
         getAllLanguages() {}, getThemeRegistry() {}, getLocalization() {},
         showIntro: () => events.push('intro'),
         createPanel: (show, locked, hide = true) => events.push(['panel', show, locked, hide]),

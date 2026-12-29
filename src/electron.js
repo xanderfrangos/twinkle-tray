@@ -2604,45 +2604,53 @@ const setIsRefreshing = (newValue, lockSliders = false) => {
   slidersLocked = (isRefreshing && lockSliders)
   sendToAllWindows("sliders-locked", slidersLocked)
 }
-// The refresh that turned isRefreshing on, so only it turns it off. A refresh
-// whose monitor process was stopped times out later, possibly while a newer
-// refresh is running. stopMonitorThread clears this.
+// Only the refresh that turned isRefreshing on should turn it off.
+// stopMonitorThread clears this before a replacement can start refreshing.
 let activeRefresh = false
 
 
 refreshMonitorsJob = async (fullRefresh = false, generation = 0) => {
-  return await new Promise((resolve, reject) => {
-    try {
-      const cleanup = () => {
-        clearTimeout(timeout)
-        monitorsEventEmitter.removeListener("refreshMonitors", listener)
-      }
-      const listener = data => {
-        if (data?.generation !== generation) return
-        cleanup()
-        resolve(data)
-      }
-      const timeout = setTimeout(() => {
-        cleanup()
-        reject("Monitor thread timed out.")
-      }, 60000)
-      monitorsEventEmitter.on("refreshMonitors", listener)
+  // The channel may have closed since refreshMonitors checked readiness.
+  let worker = monitorsThreadReal
+  if (!(worker?.connected && worker.exitCode === null)) {
+    worker = startMonitorThread()
+    if (worker) await waitForMonitorThreadReady(worker)
+  }
+  if (!worker?.connected || worker !== monitorsThreadReal) {
+    throw new Error("Monitor worker is not available for refresh.")
+  }
 
-      Promise.resolve(monitorsThread.send({
-        type: "refreshMonitors",
-        fullRefresh,
-        generation
-      })).then(sent => {
-        if (sent !== false) return
-        cleanup()
-        reject("Monitor thread failed to send.")
-      }).catch(() => {
-        cleanup()
-        reject("Monitor thread failed to send.")
-      })
+  return await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timeout)
+      monitorsEventEmitter.removeListener("refreshMonitors", listener)
+      worker.removeListener("exit", workerStopped)
+      worker.removeListener("error", workerStopped)
+      worker.removeListener("disconnect", workerStopped)
+    }
+    const listener = data => {
+      if (data?.generation !== generation) return
+      cleanup()
+      resolve(data)
+    }
+    const workerStopped = () => {
+      cleanup()
+      reject(new Error("Monitor worker stopped during refresh."))
+    }
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new Error("Monitor thread timed out."))
+    }, 60000)
+
+    try {
+      monitorsEventEmitter.on("refreshMonitors", listener)
+      worker.once("exit", workerStopped)
+      worker.once("error", workerStopped)
+      worker.once("disconnect", workerStopped)
+      worker.send({ type: "refreshMonitors", fullRefresh, generation })
     } catch (e) {
       cleanup()
-      reject("Monitor thread failed to send.")
+      reject(e)
     }
   })
 }
@@ -2739,6 +2747,7 @@ enrichMonitorCapabilitiesJob = async (generation) => {
 
 let lastRefreshMonitors = 0
 let lastCompletedRefresh = 0
+let startupBrightnessPending = false
 let monitorRefreshGeneration = 0
 let activeCapabilitiesEnrichment = 0
 let activeCapabilitiesEnrichmentPromise = false
@@ -3202,6 +3211,10 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
       if (!handedToEnrichment) setIsRefreshing(false)
     }
     flushQueuedMonitorCommands()
+    if (startupBrightnessPending && lastCompletedRefresh) {
+      startupBrightnessPending = false
+      applyStartupBrightness()
+    }
   }
   return monitors;
 }
@@ -3730,6 +3743,8 @@ function setRecentlyInteracted(hasInteracted) {
   if(!hasInteracted) {
     hasRecentlyInteracted = false
   } else {
+    // Don't replay a delayed startup restore over the user's changes.
+    startupBrightnessPending = false
     hasRecentlyInteracted = setTimeout(() => {
       hasRecentlyInteracted = false
     }, 5000)
@@ -4725,6 +4740,14 @@ if(isDev) {
   require("./parcelAPI")("dev", 1)
 }
 
+function applyStartupBrightness() {
+  if (settings.brightnessAtStartup) setKnownBrightness()
+  if (settings.checkTimeAtStartup) {
+    lastTimeEvent = false
+    setTimeout(() => handleBackgroundUpdate(true), 3500)
+  }
+}
+
 app.on("ready", async () => {
   await getAllLanguages()
   await getThemeRegistry()
@@ -4753,11 +4776,10 @@ app.on("ready", async () => {
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
 
-    if (settings.brightnessAtStartup) setKnownBrightness();
-    if (settings.checkTimeAtStartup) {
-      lastTimeEvent = false;
-      setTimeout(() => handleBackgroundUpdate(true), 3500)
-    }
+    // A failed initial refresh can finish before the replacement worker
+    // discovers the displays. Only the brightness steps need to wait.
+    if (lastCompletedRefresh) applyStartupBrightness()
+    else startupBrightnessPending = !hasRecentlyInteracted
     restartBackgroundUpdate()
   
     // Set startup grace period to prevent delayed handlers from overwriting current brightness
@@ -6167,7 +6189,7 @@ function handleBackgroundUpdate(force = false) {
     sendMicaWallpaper()
 
     // Time of Day Adjustments
-    if (settings.adjustmentTimes.length > 0 && !userIdleDimmed) {
+    if (!startupBrightnessPending && settings.adjustmentTimes.length > 0 && !userIdleDimmed) {
       applyCurrentAdjustmentEvent(force, false)
     }
   } catch (e) {

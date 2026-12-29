@@ -34,7 +34,8 @@ function createApp(isDev, startParcel) {
         settingsPath: '', appVersion: '', appVersionTag: '', appBuildShort: '', isReallyWin11_22H2: false,
         getAllLanguages() {}, getThemeRegistry() {}, getLocalization() {}, applyNativeBrightnessKeys() {},
         doWMIBridgeTest() {}, startMonitorThread: () => true, monitorsThread: new EventEmitter(),
-        sendSettingsBounds() {}, shell: { openExternal(url) { context.external = url } }
+        sendSettingsBounds() {}, flushKnownDisplays() {}, sortAdjustmentTimes() {},
+        shell: { openExternal(url) { context.external = url } }
     }
     vm.runInNewContext(startup, context)
     return context

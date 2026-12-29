@@ -93,7 +93,7 @@ test('startup brightness waits for a successful inventory and runs only once', a
         const timers = [], restores = []
         const context = {
             app: { on: (_, fn) => start = fn },
-            panelOnce: false, focusTrackingReady: false, startFocusTracking() {},
+            isDev: false, panelOnce: false, focusTrackingReady: false, startFocusTracking() {},
             monitorsThread: { once: (_, fn) => ready = fn, send() {} },
             getAllLanguages() {}, getThemeRegistry() {}, getLocalization() {}, showIntro() {},
             createPanel() {}, doWMIBridgeTest() {}, startMonitorThread: () => true, T: { getString() {} },

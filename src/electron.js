@@ -6427,13 +6427,18 @@ const handleClientMessage = async (message, remote) => {
       } catch (e) { return false }
     }
 
+    const parseVCPNumber = value => {
+      if (typeof value === "string" && /^(?:\d+|0x[\da-f]+)$/i.test(value.trim())) return Number(value)
+      return value
+    }
+
     const determineVCP = vcp => {
       switch (vcp) {
-        case "brightness": return 0x10;
         case "contrast": return 0x12;
+        case "input": return 0x60;
         case "power": return 0xD6;
         case "volume": return 0x62;
-        default: return parseInt(vcp);
+        default: return parseVCPNumber(vcp);
       }
     }
 
@@ -6490,31 +6495,38 @@ const handleClientMessage = async (message, remote) => {
       }
 
     } else if (data.type === "set" || data.type === "setvcp") {
-      // data.type === "set"
-      // Set property of specific monitor
-
       if (!(data.monitor && data.vcp)) throw("Missing parameters!");
 
-      const value = parseInt(data.value)
-
-      if (data.monitor === "all") {
-        updateAllBrightness(value, (data.mode ?? "set"))
-        return true
-      }
-
-      const monitor = findMonitor(data.monitor)
-      if (!monitor) throw("Couldn't find monitor!");
+      const all = data.monitor === "all"
+      const monitor = all ? null : findMonitor(data.monitor)
+      if (!all && !monitor) throw("Couldn't find monitor!");
 
       if (data.vcp === "brightness") {
+        const value = parseInt(data.value)
+        if (!Number.isFinite(value)) throw("Invalid brightness!")
+        if (all) {
+          updateAllBrightness(value, data.mode ?? "set")
+          return true
+        }
         const newBrightness = minMax(data.mode !== "offset" ? value : monitor.brightness + value)
         updateBrightnessThrottle(monitor.id, newBrightness, true)
       } else {
-        monitorsThread.send({
-          type: "vcp",
-          code: determineVCP(data.vcp),
-          value: value,
-          monitor: monitor.hwid.join("#")
-        })
+        // Raw VCP commands must not be converted to brightness percentages.
+        if (data.mode != null && data.mode !== "set") throw("Expected an absolute VCP value!")
+        const code = determineVCP(data.vcp)
+        const value = parseVCPNumber(data.value)
+        if (!Number.isInteger(code) || code < 1 || code > 0xFF) throw("Invalid VCP code!")
+        if (!Number.isInteger(value) || value < 0 || value > 0xFFFF) throw("Invalid VCP value!")
+
+        const targets = all ? Object.values(monitors).filter(display =>
+          display.type === "ddcci" && display.ddcciSupported !== false &&
+          Array.isArray(display.hwid) && display.hwid.length &&
+          !settings.hideDisplays?.[display.key] && !settings.disableDDCDisplays?.[display.key]
+        ) : [monitor]
+        for (const target of targets) {
+          monitorsThread.send({ type: "vcp", code, value, monitor: target.hwid.join("#") })
+        }
+        if (all) return true
       }
 
     } else if (data.type === "checktime") {

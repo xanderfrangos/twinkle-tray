@@ -11,7 +11,7 @@ const tracking = source.slice(source.indexOf('let forcedFocusID'), source.indexO
 const player = { path: 'C:\\Video\\VLC.exe', application: 'VLC' }
 const editor = { path: 'C:\\Tools\\editor.exe', application: 'Editor' }
 
-function setup(initialWindow = editor) {
+function setup(initialWindow = editor, start = true) {
     let notify
     const writes = []
     const monitors = {
@@ -43,15 +43,48 @@ function setup(initialWindow = editor) {
         applyOrder() {}, applyRemaps() {}, shouldSkipDisplay: () => false,
         structuredClone
     }
-    vm.runInNewContext(source.slice(source.indexOf('function applyProfile('), source.indexOf('function applyHotkeys(')), context)
+    // Include the display snapshot and restore helpers used by applyProfile.
+    vm.runInNewContext(source.slice(source.indexOf('async function updateKnownDisplays('), source.indexOf('function applyHotkeys(')), context)
     vm.runInNewContext(tracking, context)
-    context.startFocusTracking()
+    if (start) context.startFocusTracking()
     return { context, profiles, writes, focus: window => notify(window), levels: () => [monitors.a.brightness, monitors.b.brightness] }
 }
 
 test('a player that already has focus gets its profile at startup', () => {
     const { levels } = setup(player)
     assert.deepEqual(levels(), [85, 0])
+})
+
+test('a replacement worker finishes display detection before the current profile starts', async () => {
+    const { context, writes, focus, levels } = setup(player, false)
+    let available = false
+    Object.assign(context, {
+        isWindowsUserIdle: false, monitorsThreadReady: true, pausedMonitorUpdates: false,
+        activeCapabilitiesEnrichmentPromise: false, queuedRefreshPromise: false,
+        isRefreshing: false, lastCompletedRefresh: 0, monitorRefreshGeneration: 0,
+        shouldShowPanel: false, startupBrightnessPending: false,
+        setIsRefreshing(value) { context.isRefreshing = value }, flushQueuedMonitorCommands() {},
+        async refreshMonitorsJob() {
+            if (!available) throw new Error('worker stopped')
+            return { monitors: context.monitors, canEnrichCapabilities: true }
+        },
+        commitRefreshedMonitors() { context.lastCompletedRefresh = Date.now() },
+        async queueCapabilitiesEnrichment() {
+            await new Promise(resolve => setImmediate(resolve))
+            context.monitors.a.brightness = 22
+            context.isRefreshing = false
+        }
+    })
+    const refresh = source.slice(source.indexOf('async function refreshMonitors('), source.indexOf('let pausedMonitorUpdates'))
+    vm.runInNewContext(refresh, context)
+    await context.refreshMonitors(true)
+    vm.runInNewContext('focusTrackingReady = true', context)
+    assert.deepEqual(writes, [])
+    available = true
+    await context.refreshMonitors(true)
+    assert.deepEqual(levels(), [85, 0])
+    focus(editor)
+    assert.deepEqual(levels(), [22, 60])
 })
 
 test('a video title change does not reapply brightness or replace the original levels', () => {

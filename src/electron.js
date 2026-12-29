@@ -1445,7 +1445,7 @@ function processSettings(newSettings = {}, sendUpdate = true) {
       rebuildTray = true
       if (!settings.profiles.length && focusTrackingID) {
         stopFocusTracking()
-      } else if (focusTrackingReady && newSettings.profiles?.length) {
+      } else if (focusTrackingReady && lastCompletedRefresh && newSettings.profiles?.length) {
         startFocusTracking()
       }
     }
@@ -3102,6 +3102,7 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
   }
   const refreshToken = {}
   activeRefresh = refreshToken
+  const firstRefresh = !lastCompletedRefresh
   let handedToEnrichment = false
   // Everything from turning isRefreshing on is in this try, so an error can't
   // leave it on. That would hold back every later refresh and brightness change.
@@ -3154,7 +3155,10 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
       const enrichmentPromise = queueCapabilitiesEnrichment(generation)
       // The capabilities scan turns isRefreshing off when it ends
       handedToEnrichment = true
-      if (waitForFeatureEnrichment) await enrichmentPromise
+      // The first scan can run on a replacement worker. Wait until it knows
+      // which displays support brightness before capturing the profile baseline.
+      const needsProfileLevels = firstRefresh && settings.profiles?.some(profile => profile.setBrightness && profile.path)
+      if (waitForFeatureEnrichment || needsProfileLevels) await enrichmentPromise
     }
   } catch (e) {
     console.log("Monitor refresh failed.", e)
@@ -3165,6 +3169,8 @@ async function refreshMonitors(fullRefresh = false, bypassRateLimit = false, byp
     }
     flushQueuedMonitorCommands()
   }
+  // If startup finished without an inventory, check the foreground app now.
+  if (firstRefresh && lastCompletedRefresh && focusTrackingReady) startFocusTracking()
   return monitors;
 }
 
@@ -4700,20 +4706,17 @@ app.on("ready", async () => {
     })
 
     isRefreshing = false
-    // A fast scan can still report a display as unsupported. Wait for its
-    // brightness control before saving levels that a profile must restore.
-    const hasAppBrightness = settings.profiles?.some(profile => profile.setBrightness && profile.path)
-    await refreshMonitors(true, true, false, hasEnabledLinkedFeatures() || hasAppBrightness)
+    await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
 
     if (settings.brightnessAtStartup) setKnownBrightness();
-    // Capture the normal startup levels before applying an app's brightness.
-    focusTrackingReady = true
-    startFocusTracking()
     if (settings.checkTimeAtStartup) {
       lastTimeEvent = false;
       setTimeout(() => handleBackgroundUpdate(true), 3500)
     }
     restartBackgroundUpdate()
+    // Capture the normal startup levels before applying an app's brightness.
+    focusTrackingReady = true
+    if (lastCompletedRefresh) startFocusTracking()
   
     // Set startup grace period to prevent delayed handlers from overwriting current brightness
     isStartupGracePeriod = true

@@ -4984,6 +4984,39 @@ function refreshKnownBrightness() {
   return knownBrightnessReadPromise
 }
 
+// A tray hover can consume the five-second eager update before a panel open.
+// The monitor's own input switch doesn't necessarily trigger a display event.
+function refreshPanelInputs() {
+  if (isWindowsUserIdle || !monitorsThreadReady || pausedMonitorUpdates || monitorWorkerHasExclusiveWork()) return
+  if (settings.getDDCBrightnessUpdates && knownBrightnessReadPromise) return
+
+  const ids = []
+  for (const monitor of Object.values(monitors)) {
+    if (monitor.type !== "ddcci" || !isVisibleBrightnessMonitor(monitor)) continue
+    const model = monitor.hwid?.[1]
+    if (!settings.monitorFeatures?.[model]?.["0x60"] || settings.monitorFeaturesSettings?.[model]?.["0x60"]?.linked) continue
+    if (monitor.features?.["0x60"]?.[1]?.length) ids.push(monitor.id)
+  }
+  if (ids.length) monitorsThread.send({
+    type: "readPanelInputs", ids, generation: monitorRefreshGeneration, readStartedAt: Date.now()
+  })
+}
+
+function applyPanelInputs({ inputs, generation, readStartedAt }) {
+  if (generation !== monitorRefreshGeneration) return
+  let changed = false
+  for (const monitor of Object.values(monitors)) {
+    const current = inputs[monitor.id]
+    const feature = monitor.features?.["0x60"]
+    if (!feature || !Number.isInteger(current) || current === feature[0]) continue
+    if (wasWrittenSince(monitor, "0x60", readStartedAt)) continue
+    feature[0] = current
+    changed = true
+  }
+  if (changed) sendToAllWindows('monitors-updated', monitors)
+}
+monitorsEventEmitter.on("panelInputs", applyPanelInputs)
+
 function quitApp() {
   app.quit()
 }
@@ -5026,6 +5059,7 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
       }
       sendMicaWallpaper()
       sendToAllWindows("display-mode", "normal")
+      refreshPanelInputs()
       showPanel(true, panelSize.height)
       panelState = "visible"
       mainWindow.focus()

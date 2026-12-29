@@ -8,18 +8,21 @@ const { EventEmitter } = require('node:events')
 const source = fs.readFileSync(require.resolve('../src/electron.js'), 'utf8')
 const nodes = require('@babel/parser').parse(source, { allowReturnOutsideFunction: true }).program.body
 const panel = nodes.find(n => n.id?.name === 'createPanel')
+// Load the display snapshot helpers together, without pulling in the settings writer.
+const helpers = nodes.slice(nodes.findIndex(n => n.id?.name === 'flushKnownDisplays'),
+    nodes.findIndex(n => n.id?.name === 'setKnownBrightness'))
 const handlers = [...nodes, ...panel.body.body].filter(n =>
-    ['updateKnownDisplays', 'getKnownDisplays', 'flushKnownDisplays'].includes(n.id?.name) ||
-    (n.expression?.callee?.property?.name === 'on' &&
-        ['before-quit', 'session-end', 'reset-settings'].includes(n.expression.arguments[0]?.value)))
-const script = new vm.Script(handlers.map(n => source.slice(n.start, n.end)).join('\n'))
+    n.expression?.callee?.property?.name === 'on' &&
+    ['before-quit', 'session-end', 'reset-settings'].includes(n.expression.arguments[0]?.value))
+const script = new vm.Script([...helpers, ...handlers].map(n => source.slice(n.start, n.end)).join('\n'))
 
 function setup() {
     const writes = []
     const timers = new Set()
     const ctx = {
         app: new EventEmitter(), mainWindow: new EventEmitter(), ipcMain: new EventEmitter(),
-        monitorInventoryRecoveryTimer: null, defaultSettings: {}, writeSettings() {},
+        monitorInventoryRecoveryTimer: null, settings: {}, defaultSettings: {}, writeSettings() {},
+        currentProfile: undefined, preProfileBrightness: undefined,
         isUserIdle: false, lastKnownDisplays: null, updateKnownDisplaysTimeout: null,
         monitors: { A: { brightness: 0 } }, knownDisplaysPath: 'known-displays.json',
         fs: {

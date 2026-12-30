@@ -3739,41 +3739,40 @@ function transitionBrightness(level, eventMonitors = [], stepSpeed = 1) {
     default: stepSpeedMult = 1; break;
   }
 
-  const step = (stepSpeed * stepSpeedMult)
+  const step = stepSpeed * stepSpeedMult
+  const pending = new Map()
+  for (const [key, monitor] of Object.entries(monitors)) {
+    const individual = settings.adjustmentTimeIndividualDisplays && eventMonitors[monitor.id] >= 0
+    const target = Number(individual ? eventMonitors[monitor.id] : level)
+    if (Number.isFinite(target)) pending.set(key, { id: monitor.id, target })
+  }
 
   currentTransition = setInterval(() => {
-    if (recentlyWokeUp || isWindowsUserIdle) clearInterval(currentTransition);
-    let numDone = 0
-    for (let key in monitors) {
+    if (recentlyWokeUp || isWindowsUserIdle) pending.clear()
+
+    let changed = false
+    for (const [key, { id, target }] of pending) {
       const monitor = monitors[key]
-
-      let normalized = level * 1
-      if (settings.adjustmentTimeIndividualDisplays) {
-        // If using individual monitor settings
-        normalized = (eventMonitors[monitor.id] >= 0 ? eventMonitors[monitor.id] : level)
+      if (!monitor || monitor.id !== id || !Number.isFinite(monitor.brightness) || !canRestoreBrightness(monitor)) {
+        pending.delete(key)
+        continue
       }
 
-      if (settings.remaps) {
-        for (let remapName in settings.remaps) {
-          if (remapName == monitor.name) {
-            normalized = normalized
-          }
-        }
-      }
-      if (!Number.isFinite(monitor.brightness) || !Number.isFinite(parseFloat(normalized))) {
-        // Nothing to step from or to, so don't hold the transition open
-        numDone++
-      } else if (monitor.brightness < normalized + (step + 1) && monitor.brightness > normalized - (step + 1)) {
-        updateBrightness(monitor.id, normalized, undefined, undefined, false)
-        numDone++
-      } else {
-        updateBrightness(monitor.id, (monitor.brightness < normalized ? monitor.brightness + step : monitor.brightness - step), undefined, undefined, false)
-      }
-      sendToAllWindows('monitors-updated', monitors)
-      if (numDone === Object.keys(monitors).length) {
-        clearInterval(currentTransition);
-        currentTransition = null
-      }
+      const before = monitor.brightness
+      const done = Math.abs(target - before) < step + 1
+      const next = done ? target : before + Math.sign(target - before) * step
+      updateBrightness(id, next, undefined, undefined, false)
+
+      // A successful step updates the cached level synchronously. Hidden or
+      // blocked displays must not keep the timer and other displays active.
+      if (done || monitor.brightness === before) pending.delete(key)
+      if (monitor.brightness !== before) changed = true
+    }
+
+    if (changed) sendToAllWindows('monitors-updated', monitors)
+    if (!pending.size) {
+      clearInterval(currentTransition)
+      currentTransition = null
     }
   }, settings.updateInterval * transitionIntervalMult)
 }

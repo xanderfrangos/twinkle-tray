@@ -6,8 +6,8 @@ const Utils = require('../src/Utils')
 
 const source = fs.readFileSync(require.resolve('../src/electron.js'), 'utf8')
 const ast = require('@babel/parser').parse(source, { allowReturnOutsideFunction: true })
-const names = ['getAdjustmentMinutes', 'getSunCalcTime', 'sortAdjustmentTimes', 'getCurrentAdjustmentEvent',
-    'getNextAdjustmentEvent', 'getCurrentAdjustmentEventLERP', 'applyCurrentAdjustmentEvent']
+const names = ['getAdjustmentMinutes', 'getSunCalcTime', 'sortAdjustmentTimes', 'getAdjustmentInterval',
+    'getCurrentAdjustmentEventLERP', 'applyCurrentAdjustmentEvent']
 const nodes = ast.program.body.filter(n =>
     (n.type === 'FunctionDeclaration' && names.includes(n.id.name)) ||
     (n.type === 'VariableDeclaration' && ['startupTime', 'lastTimeEvent'].includes(n.declarations[0].id.name)))
@@ -58,8 +58,9 @@ test('solar adjustments use their resolved time and offset for ordering and exec
     assert.deepEqual(times, [early, fixed, golden, later, unavailable])
     assert.equal(golden.time, '10:59')
     setTime(19, 44)
-    assert.equal(context.getCurrentAdjustmentEvent().brightness, 50)
-    assert.equal(context.getNextAdjustmentEvent().brightness, 40)
+    const { current, next } = context.getAdjustmentInterval()
+    assert.equal(current.brightness, 50)
+    assert.equal(next.brightness, 40)
 })
 
 test('solar offsets agree with Settings across the spring clock change', t => {
@@ -87,17 +88,42 @@ test('solar offsets agree with Settings across the spring clock change', t => {
 })
 
 test('a single valid event has no interval to interpolate', () => {
-    const { context } = schedule([
+    const { context, setTime } = schedule([
         { useSunCalc: true, sunCalc: 'night' }, { time: '08:00', brightness: 60 }
     ])
+    context.settings.adjustmentTimeAnimate = true
     assert.equal(context.getCurrentAdjustmentEventLERP(), false)
+    setTime(7, 0)
+    assert.equal(context.getAdjustmentInterval().current, false)
 })
 
-test('animation interpolates across midnight and skips unavailable solar events', () => {
-    const { context, setTime } = schedule([
+test('animated schedules keep interpolating after midnight until the first valid event', async () => {
+    const { context, setTime, writes } = schedule([
         { useSunCalc: true, sunCalc: 'night' }, { time: '00:30', brightness: 20 },
         { time: '23:30', brightness: 80 }
     ])
-    setTime(23, 45)
-    assert.equal(context.getCurrentAdjustmentEventLERP(), 65)
+    setTime(0, 0)
+    assert.equal(context.getAdjustmentInterval().current, false) // Static schedules still wait.
+    context.settings.adjustmentTimeAnimate = true
+    context.readKnownBrightnessJob = async () => ({ brightness: {} })
+    context.applyKnownBrightness = () => {}
+    context.applyAnimatedBrightness = level => writes.push(level)
+    for (const [hour, minute] of [[23, 45], [24, 0], [0, 15], [0, 30]]) {
+        setTime(hour, minute)
+        await context.applyCurrentAdjustmentEvent()
+    }
+    assert.deepEqual(writes, [65, 50, 35, 20])
+})
+
+test('overnight animation uses individual levels and the resolved solar time', () => {
+    const times = [
+        { time: '23:30', monitors: { A: 80, B: 0 } },
+        { useSunCalc: true, sunCalc: 'sunrise', offset: -290, monitors: { A: 20, B: 100 } }
+    ]
+    const { context, setTime } = schedule(times)
+    context.settings.adjustmentTimeAnimate = true
+    context.settings.adjustmentTimeIndividualDisplays = true
+    setTime(0, 15)
+    assert.deepEqual({ ...context.getCurrentAdjustmentEventLERP() }, { A: 35, B: 75 })
+    assert.deepEqual(times[0].monitors, { A: 80, B: 0 })
 })

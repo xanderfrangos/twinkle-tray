@@ -6050,107 +6050,56 @@ function sortAdjustmentTimes() {
   settings.adjustmentTimes.sort((a, b) => minutes.get(a) - minutes.get(b))
 }
 
-// Get the currently applicable Time of Day Adjustment
-function getCurrentAdjustmentEvent() {
+// Resolve both ends of the interval at the same time, including solar offsets.
+function getAdjustmentInterval(date = new Date()) {
+  const nowValue = date.getHours() * 60 + date.getMinutes()
+  let current = false
+  let next = false
+  let earliest = false
+  let latest = false
 
-  const date = new Date()
-  const nowValue = (date.getHours() * 60) + (date.getMinutes() * 1)
+  for (const event of settings.adjustmentTimes) {
+    const value = getAdjustmentMinutes(event)
+    if (!Number.isFinite(value)) continue
+    const resolved = { ...event, monitors: { ...event.monitors }, value }
 
-  // Find most recent event
-  let foundEvent = false
-  try {
-    for (let event of settings.adjustmentTimes) {
-      const eventValue = getAdjustmentMinutes(event)
-      if (!Number.isFinite(eventValue)) continue
-
-      // Check if event is not later than current time, last event time, or last found time
-      if (eventValue <= nowValue) {
-        // Check if found event is greater than last found event
-        if (foundEvent === false || foundEvent.value <= eventValue) {
-          foundEvent = Object.assign({}, event)
-          foundEvent.monitors = Object.assign({}, event.monitors)
-          foundEvent.value = eventValue
-        }
-      }
+    if (!earliest || value < earliest.value) earliest = resolved
+    if (!latest || value >= latest.value) latest = resolved
+    if (value <= nowValue) {
+      if (!current || value >= current.value) current = resolved
+    } else if (!next || value < next.value) {
+      next = resolved
     }
-  } catch (e) {
-    console.log("Error getting adjustment times!", e)
   }
 
-  return foundEvent
-}
-
-function getNextAdjustmentEvent() {
-  const currentEvent = getCurrentAdjustmentEvent()
-  if (!currentEvent) return false
-
-  let earliestEvent = false
-  let closestEvent = false
-
-  try {
-    for (let event of settings.adjustmentTimes) {
-      const eventValue = getAdjustmentMinutes(event)
-      if (!Number.isFinite(eventValue)) continue
-
-      // Check if event is later than current time, and less than the last found event
-      if (eventValue > currentEvent.value && (!closestEvent || eventValue < closestEvent.value)) {
-        closestEvent = Object.assign({}, event)
-        closestEvent.monitors = Object.assign({}, event.monitors)
-        closestEvent.value = eventValue
-      }
-
-      // Check if event is the earliest
-      if (!earliestEvent || eventValue < earliestEvent.value) {
-        earliestEvent = Object.assign({}, event)
-        earliestEvent.monitors = Object.assign({}, event.monitors)
-        earliestEvent.value = eventValue
-      }
-    }
-  } catch (e) {
-    console.log("Error getting adjustment times!", e)
+  // Before the first event, only an animation can span the previous day.
+  if (!current && settings.adjustmentTimeAnimate && latest && latest.value !== earliest.value) {
+    current = latest
   }
-
-  // Return closest event or earliest event
-  return (closestEvent ? closestEvent : earliestEvent)
+  return { current, next: next || earliest, nowValue }
 }
 
-
-function getCurrentAdjustmentEventLERP() {
+function getCurrentAdjustmentEventLERP({ current, next, nowValue } = getAdjustmentInterval()) {
   try {
-    const current = getCurrentAdjustmentEvent()
-    const next = getNextAdjustmentEvent()
-
     if (!current || !next || current.value === next.value) return false;
 
-    const date = new Date()
-    const nowValue = (date.getHours() * 60) + (date.getMinutes() * 1)
-
-    if (current.value > next.value) {
-      next.value += 1440 // Add 24hr if next event is tomorrow
-    }
-
-    // Calculate 0-1 percentage of progress
-    const lerpValues = {
-      next: next.value - current.value,
-      current: current.value - current.value,
-      now: nowValue - current.value
-    }
-    lerpValues.progress = lerpValues.next - lerpValues.now
-    lerpValues.end = lerpValues.next
-    lerpValues.percent = 1 - (lerpValues.progress / lerpValues.end)
+    // Count forward on the 24-hour clock on either side of midnight.
+    const duration = (next.value - current.value + 1440) % 1440
+    const elapsed = (nowValue - current.value + 1440) % 1440
+    const percent = elapsed / duration
 
     // Generate result depending on if displays are linked
     if (settings.adjustmentTimeIndividualDisplays) {
       const keys = Object.keys(next.monitors)
-      const monitors = Object.assign(current.monitors)
+      const monitors = { ...current.monitors }
       keys.forEach(key => {
         if (monitors[key] > -1) {
-          monitors[key] = Math.round(Utils.lerp(current.monitors[key], next.monitors[key], lerpValues.percent))
+          monitors[key] = Math.round(Utils.lerp(current.monitors[key], next.monitors[key], percent))
         }
       })
       return monitors
     } else {
-      return Math.round(Utils.lerp(current.brightness, next.brightness, lerpValues.percent))
+      return Math.round(Utils.lerp(current.brightness, next.brightness, percent))
     }
   } catch (e) {
     console.log("Error generating Adjustment Time LERP", e)
@@ -6192,14 +6141,15 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
     }
 
     // Find most recent event
-    const foundEvent = getCurrentAdjustmentEvent()
+    const interval = getAdjustmentInterval(date)
+    const foundEvent = interval.current
     if (foundEvent) {
       const isNewScheduleEvent = lastTimeEvent == false || lastTimeEvent.value < foundEvent.value
       if (isNewScheduleEvent || settings.adjustmentTimeAnimate) {
 
         if (settings.adjustmentTimeAnimate) {
           // If LERPing, override foundEvent with interpolated value
-          lerp = getCurrentAdjustmentEventLERP()
+          const lerp = getCurrentAdjustmentEventLERP(interval)
           if (typeof lerp === "number") {
             foundEvent.brightness = lerp
           } else if (typeof lerp === "object") {

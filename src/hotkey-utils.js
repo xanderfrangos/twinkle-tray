@@ -22,6 +22,18 @@ function getCharacterKeyName(code) {
     return characterKeyNames[code]
 }
 
+// The names from KeyboardEvent.key differ from Electron's accelerator names.
+function mediaKeyName(key) {
+    switch (key) {
+        case 'AudioVolumeMute': return 'VolumeMute'
+        case 'AudioVolumeUp': return 'VolumeUp'
+        case 'AudioVolumeDown': return 'VolumeDown'
+        case 'MediaTrackNext': return 'MediaNextTrack'
+        case 'MediaTrackPrevious': return 'MediaPreviousTrack'
+        default: return key
+    }
+}
+
 // Name of a key in an Electron accelerator, from a key event's key and keyCode
 const cleanUpKeyboardKeys = (inKey, inCode = false) => {
     let key = inKey
@@ -68,17 +80,30 @@ const cleanUpKeyboardKeys = (inKey, inCode = false) => {
         case 111: key = "numdiv"; break;
     }
 
-    return key;
+    return mediaKeyName(key)
 }
 
-const modifierKeys = ["Control", "Alt", "Shift", "Super"]
+const modifierKeys = new Set([
+    'control', 'ctrl', 'alt', 'altgr', 'option', 'shift', 'super', 'meta',
+    'command', 'cmd', 'commandorcontrol', 'cmdorctrl'
+])
+const isModifier = key => modifierKeys.has(key.toLowerCase())
+
+// Electron keeps only the last non-modifier. Never turn e.g. Alt+Z+Up into
+// a global Alt+Up binding. Also normalize media keys in existing settings.
+function getRegistrationAccelerator(accelerator) {
+    const keys = accelerator.split('+').map(key => key.trim())
+    if (keys.includes('') || keys.filter(key => !isModifier(key)).length !== 1) return null
+    return keys.map(mediaKeyName).join('+')
+}
 
 // Joins the held keys into an accelerator, modifiers first. Digit keys would
 // otherwise come first, as object keys that look like numbers are listed
 // before the others.
-const getAccelerator = keys => keys.slice().sort((a, b) => modifierKeys.includes(b) - modifierKeys.includes(a)).join("+")
+const getAccelerator = keys => keys.slice().sort((a, b) => isModifier(b) - isModifier(a)).join("+")
 
 module.exports = {
     cleanUpKeyboardKeys,
-    getAccelerator
+    getAccelerator,
+    getRegistrationAccelerator
 }

@@ -5,10 +5,11 @@ export const SettingsOptionLabel = React.createContext(undefined)
 export function SettingsOption(props) {
     const [expanded, setExpanded] = useState((props.startExpanded ?? false))
     const titleId = React.useId()
+    const childrenId = React.useId()
 
     const title = (props.title ? <div id={titleId} className="option-title">{props.title}</div> : null)
     const icon = (props.icon ? <div className="option-icon icon" dangerouslySetInnerHTML={{ __html: `&#x${props.icon};` }}></div> : null)
-    const description = (props.description ? <div className="option-description">{props.description}</div> : null)
+    const description = (props.description ? <div id={props.title ? undefined : titleId} className="option-description">{props.description}</div> : null)
     const elem = (props.content ? <div className="option-elem">{props.content}</div> : null)
     const labeledInput = props.title && React.isValidElement(props.input) && props.input.type === "select"
         && !props.input.props["aria-label"] && !props.input.props["aria-labelledby"]
@@ -28,9 +29,17 @@ export function SettingsOption(props) {
                         {elem}
                     </div>
                     {input}
-                    <div className="expand" onClick={() => setExpanded(!expanded)}><div className="icon">&#xE70D;</div></div>
+                    {props.expandable && (
+                        <button type="button" className="expand"
+                            aria-label={props.expandLabel}
+                            aria-labelledby={props.expandLabel ? undefined : titleId}
+                            aria-expanded={expanded} aria-controls={childrenId}
+                            onClick={() => setExpanded(value => !value)}>
+                            <span className="icon" aria-hidden="true">&#xE70D;</span>
+                        </button>
+                    )}
                 </div>
-                <div className="settings-option-children">
+                <div id={childrenId} className="settings-option-children">
                     <div className="children-inner">
                         {props.children}
                     </div>

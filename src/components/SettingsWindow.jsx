@@ -54,7 +54,7 @@ const monitorSort = (a, b) => {
 
 const deleteIcon = (<span className="icon" dangerouslySetInnerHTML={{ __html: "&#xE74D;" }}></span>)
 
-const defaultAction = {
+const createDefaultAction = () => ({
     type: "set",
     target: "brightness",
     monitors: {},
@@ -62,7 +62,7 @@ const defaultAction = {
     value: 0,
     values: [0],
     id: uuid()
-}
+})
 
 let T = new TranslateReact({}, {})
 
@@ -761,7 +761,7 @@ export default class SettingsWindow extends PureComponent {
                             if(!hotkey.actions?.length) {
                                 hotkey.actions = []
                             }
-                            hotkey.actions.push(Object.assign({}, defaultAction))
+                            hotkey.actions.push(createDefaultAction())
                             this.updateHotkey(hotkey, idx)
                         }}>+ {T.t("SETTINGS_HOTKEY_ADD_ACTION")}</a>
                     </SettingsChild>
@@ -1574,9 +1574,7 @@ export default class SettingsWindow extends PureComponent {
                                         <p><a className="button" onClick={() => {
                                             this.state.hotkeys.push({
                                                 accelerator: "",
-                                                actions: [
-                                                    Object.assign({}, defaultAction)
-                                                ],
+                                                actions: [createDefaultAction()],
                                                 id: uuid()
                                             })
                                             window.sendSettings({ hotkeys: this.state.hotkeys.slice() })

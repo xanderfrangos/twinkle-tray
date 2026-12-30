@@ -1960,11 +1960,7 @@ async function doHotkey(hotkey, options = {}) {
     doingHotkey = true
     setRecentlyInteracted(true)
 
-    // First let's figure out where we're at in the cycle, if applicable
-
-    let hasCheckedFirstCycleAction = false
-
-    for (const action of hotkey.actions) {
+    for (const [actionIndex, action] of hotkey.actions.entries()) {
       try {
 
         // Read current brightness first if that hasn't happened recently
@@ -1982,6 +1978,7 @@ async function doHotkey(hotkey, options = {}) {
 
           // Build list of all applicable monitors
           const hotkeyMonitors = []
+          let cycleIndex
 
           // Determine applicable monitors and new values
           for (const monitor of Object.values(monitors)) {
@@ -2024,48 +2021,18 @@ async function doHotkey(hotkey, options = {}) {
                 // Nothing to cycle through. Returning here would leave doingHotkey
                 // set, which blocks every hotkey until restart.
                 if (!action.values?.length) continue;
-                if (!hotkeyCycleIndexes[hotkey.id]) {
-                  hotkeyCycleIndexes[hotkey.id] = 0
-                }
-
-                let currentCycleValue = 0
-                if (action.target === "brightness") {
-                  currentCycleValue = monitor.brightness
-                } else if (action.target === "sdr") {
-                  currentCycleValue = monitor.sdrLevel ?? 0
-                } else if (action.target === "contrast") {
-                  currentCycleValue = await getVCP(monitor, parseInt("0x12"))
-                } else if (action.target === "volume") {
-                  currentCycleValue = await getVCP(monitor, parseInt("0x62"))
-                } else if (action.target === "powerState") {
-                  currentCycleValue = await getVCP(monitor, parseInt("0xD6"))
-                } else {
-                  // Get VCP
-                  currentCycleValue = await getVCP(monitor, parseInt(action.target))
-                }
-
-                // Update cycle if it's the first "cycle" action
-                if (!hasCheckedFirstCycleAction) {
-                  hasCheckedFirstCycleAction = true
-                  // If current value is same as measured, move onto next value. Else reset.
-                  if (true || currentCycleValue == parseInt(action.values[hotkeyCycleIndexes[hotkey.id]])) {
-
-                    if (hotkeyCycleIndexes[hotkey.id] >= action.values.length - 1) {
-                      // End of list, reset
-                      hotkeyCycleIndexes[hotkey.id] = 0
-                    } else {
-                      // Next value
-                      hotkeyCycleIndexes[hotkey.id]++
-                    }
-                  } else {
-                    // Reset
-                    hotkeyCycleIndexes[hotkey.id] = 0
-                  }
+                // Advance once for the first applicable display. Saved actions
+                // can share an ID, so each position has its own cycle.
+                if (cycleIndex === undefined) {
+                  const cycleKey = `${hotkey.id}:${actionIndex}`
+                  const previous = hotkeyCycleIndexes[cycleKey] ?? 0
+                  cycleIndex = previous >= action.values.length - 1 ? 0 : previous + 1
+                  hotkeyCycleIndexes[cycleKey] = cycleIndex
                 }
 
                 // Settings stores edited entries as strings. Keep the selected
                 // level numeric for the next offset hotkey or tray scroll.
-                const value = action.values[hotkeyCycleIndexes[hotkey.id]]
+                const value = action.values[cycleIndex]
                 if (value == null || String(value).trim() === "") continue
                 newValue = Number(value)
               } else if (action.type === "set") {

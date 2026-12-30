@@ -18,8 +18,8 @@ const isAppX = (app.name == "twinkle-tray-appx" ? true : false)
 const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 
 const Utils = require("./Utils")
-const { scaleVolume } = require("./volume-utils")
-const { scaleFeature } = require("./feature-utils")
+const { scaleVolume, unscaleVolume } = require("./volume-utils")
+const { scaleFeature, unscaleFeature } = require("./feature-utils")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -1949,6 +1949,18 @@ let hotkeyOverlayTimeout
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
+
+// Raw value for an offset hotkey on a control with Min/Max limits. Steps move
+// along the same range as the control's slider, but always by at least one unit
+// so that small steps can't get stuck.
+function offsetWithinLimits(code, rawValue, offset, feature, featureSettings) {
+  const [scale, unscale] = (code === 0x62 ? [scaleVolume, unscaleVolume] : [scaleFeature, unscaleFeature])
+  const level = unscale(rawValue, feature, featureSettings) + offset
+  const value = scale(level, feature, featureSettings)
+  if (value !== rawValue) return value
+  return minMax(rawValue + Math.sign(offset), scale(0, feature, featureSettings), scale(100, feature, featureSettings))
+}
+
 async function doHotkey(hotkey, options = {}) {
   const now = Date.now()
   if (!doingHotkey && (hotkeyThrottle[hotkey.id] === undefined || now > hotkeyThrottle[hotkey.id] + 100)) {
@@ -2002,6 +2014,7 @@ async function doHotkey(hotkey, options = {}) {
             if (applicable) {
               // Determine new value
               let newValue
+              let isRawValue = false
 
               if (action.type === "offset") {
                 let currentValue = 0
@@ -2020,6 +2033,17 @@ async function doHotkey(hotkey, options = {}) {
                   currentValue = await getVCP(monitor, parseInt(action.target))
                 }
                 newValue = currentValue + parseInt(action.value);
+
+                // Min/Max are applied to values as they're sent, but readings
+                // already are within them. Applying them again would turn
+                // "volume up" into a lower volume.
+                const code = { contrast: 0x12, volume: 0x62, powerState: 0xD6 }[action.target] ?? parseInt(action.target)
+                const featureSettings = settings.monitorFeaturesSettings?.[monitor.hwid?.[1]]?.[vcpStr(code)]
+                const hasLimits = featureSettings?.min > 0 || featureSettings?.max < 100
+                if (hasLimits && currentValue >= 0 && code !== 0x60 && code !== 0xD6) {
+                  newValue = offsetWithinLimits(code, currentValue, parseInt(action.value), monitor.features?.[vcpStr(code)], featureSettings)
+                  isRawValue = true
+                }
               } else if (action.type === "cycle") {
                 // Nothing to cycle through. Returning here would leave doingHotkey
                 // set, which blocks every hotkey until restart.
@@ -2075,7 +2099,8 @@ async function doHotkey(hotkey, options = {}) {
               if (!Number.isFinite(newValue)) continue
               hotkeyMonitors.push({
                 monitor,
-                value: newValue
+                value: newValue,
+                raw: isRawValue
               })
             }
 
@@ -2084,7 +2109,7 @@ async function doHotkey(hotkey, options = {}) {
           // Apply change
           if (hotkeyMonitors?.length) {
             for (const hotkeyMonitor of hotkeyMonitors) {
-              const { monitor, value } = hotkeyMonitor
+              const { monitor, value, raw } = hotkeyMonitor
               if (action.target === "brightness") {
                 const normalizedAdjust = minMax(value)
                 monitors[monitor.key].brightness = normalizedAdjust
@@ -2107,7 +2132,7 @@ async function doHotkey(hotkey, options = {}) {
                 // Even the default 0–100 feature range would clip input codes above 100.
                 const selector = code === 0x60 || code === 0xD6
                 if (selector && (!Number.isInteger(value) || value < 0 || value > 0xFFFF)) continue
-                updateBrightnessThrottle(monitor.id, parseInt(value), false, true, code, selector)
+                updateBrightnessThrottle(monitor.id, parseInt(value), false, true, code, selector || raw)
                 sendToAllWindows('monitors-updated', monitors);
               }
             }

@@ -2,10 +2,11 @@ import React, { useEffect, useRef } from "react"
 const { scaleVolume, unscaleVolume } = require("../volume-utils")
 const { scaleFeature, unscaleFeature } = require("../feature-utils")
 import { useObject } from "../hooks/useObject"
+import { getInputSources } from "./utilts/monitor.util"
 import Slider from "./Slider"
 
 export default function DDCCISliders(props) {
-    const { monitor, monitorFeatures } = props
+    const { monitor, monitorFeatures, monitorName, T } = props
 
     const featureSettings = window.settings?.monitorFeaturesSettings?.[monitor?.hwid?.[1]]
     const volumeSettings = featureSettings?.["0x62"]
@@ -14,9 +15,9 @@ export default function DDCCISliders(props) {
 
     // Feature values are raw; the sliders show them as a percentage
     for (const vcp in monitor?.features) {
-        defaultValues[vcp] = vcp === "0x60"
-            ? monitor?.features?.[vcp] ?? 0
-            : unscaleFeature(monitor?.features?.[vcp]?.[0] ?? 0, monitor?.features?.[vcp], featureSettings?.[vcp])
+        // Input buttons always follow the latest reading, even just after a click.
+        if (vcp === "0x60") continue
+        defaultValues[vcp] = unscaleFeature(monitor.features[vcp]?.[0] ?? 0, monitor.features[vcp], featureSettings?.[vcp])
     }
     defaultValues["0x62"] = volumeLevel
     const [values, setValues] = useObject(defaultValues)
@@ -41,32 +42,6 @@ export default function DDCCISliders(props) {
         if (Object.keys(updates).length) setValues(updates)
     }, [monitor.id, defaultValuesKey])
 
-    const inputsData = {
-        1: "VGA-1",
-        2: "VGA-2",
-        3: "DVI-1",
-        4: "DVI-2",
-        5: "Composite video 1",
-        6: "Composite video 2",
-        7: "S-Video-1",
-        8: "S-Video-2",
-        9: "Tuner-1",
-        10: "Tuner-2",
-        11: "Tuner-3",
-        12: "Component video (YPrPb/YCrCb) 1",
-        13: "Component video (YPrPb/YCrCb) 2",
-        14: "Component video (YPrPb/YCrCb) 3",
-        15: "DisplayPort-1",
-        16: "DisplayPort-2",
-        17: "HDMI-1",
-        18: "HDMI-2"
-    }
-
-    const changeInputsState = (code) => {
-        const a = [code, [...values["0x60"][1]]]
-        setValueInUse("0x60", a)
-    }
-
     let extraHTML = []
 
     if (monitor?.features) {
@@ -86,7 +61,7 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-contrast" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE793;</span></div>
-                            <Slider type="contrast" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, featureSettings?.[vcp]), true) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="contrast" label={`${T.t("PANEL_LABEL_CONTRAST")}, ${monitorName}`} monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, featureSettings?.[vcp]), true) }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 } else if (vcp === "0x62") {
@@ -94,17 +69,18 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-volume" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE767;</span></div>
-                            <Slider type="volume" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); window.dispatchEvent(new CustomEvent("set-volume", { detail: { monitor: monitor.id, value: scaleVolume(val, feature, volumeSettings) } })) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="volume" label={`${T.t("PANEL_LABEL_VOLUME")}, ${monitorName}`} monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); window.dispatchEvent(new CustomEvent("set-volume", { detail: { monitor: monitor.id, value: scaleVolume(val, feature, volumeSettings) } })) }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 } else if (vcp === "0x60") {
-                    // Input
+                    const inputs = getInputSources(feature)
+                    if (!inputs.length) continue
                     extraHTML.push(
                         <div className="feature-row feature-inputs" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon"><span className="icon vfix">&#xE839;</span></div>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "3px" }}>
-                                {values["0x60"][1].map(e =>
-                                    <button key={e + monitor.id} className={values["0x60"][0] === e ? "button disabled" : "button"} disabled={values["0x60"][0] === e} onClick={() => { setVCP(monitor.id, parseInt(vcp), e); changeInputsState(e) }}>{inputsData[e]}</button>
+                            <div className="input-buttons">
+                                {inputs.map(({ code, label, active }) =>
+                                    <button key={code} className={active ? "button disabled" : "button"} disabled={active} onClick={() => setVCP(monitor.id, 0x60, code, true)}>{label}</button>
                                 )}
                             </div>
                         </div >
@@ -112,6 +88,7 @@ export default function DDCCISliders(props) {
                 } else {
                     // Custom
                     const settings = featureSettings?.[vcp] ?? {}
+                    const label = settings.iconType === "text" && settings.iconText ? settings.iconText : vcp
                     let icon
                     if (settings?.iconType === "windows" && settings?.icon) {
                         icon = (<span className="icon vfix" dangerouslySetInnerHTML={{ __html: `&#x${settings.icon};` }}></span>)
@@ -124,7 +101,7 @@ export default function DDCCISliders(props) {
                     extraHTML.push(
                         <div className="feature-row feature-volume" key={monitor.key + "_" + vcp}>
                             <div className="feature-icon">{icon}</div>
-                            <Slider type="custom" monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, settings), true) }} scrollAmount={props.scrollAmount} />
+                            <Slider type="custom" label={`${label}, ${monitorName}`} monitorID={monitor.id} level={values[vcp]} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setValueInUse(vcp, val); setVCP(monitor.id, parseInt(vcp), scaleFeature(val, feature, settings), true) }} scrollAmount={props.scrollAmount} />
                         </div>
                     )
                 }

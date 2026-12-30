@@ -12,7 +12,7 @@ export default function HDRSliders(props) {
     extraHTML.push(
         <div className="feature-row feature-sdr" key={monitor.key + "_sdr"}>
             <div className="feature-icon"><span className="text vfix">SDR</span></div>
-            <Slider type="sdr" monitorID={monitor.id} level={sdrLevel} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setSDRLevel( val ); setSDRBrightness(monitor.id, parseInt(val)) }} scrollAmount={props.scrollAmount} />
+            <Slider type="sdr" label={props.label} monitorID={monitor.id} level={sdrLevel} monitorName={monitor.name} monitortype={monitor.type} onChange={val => { setSDRLevel( val ); setSDRBrightness(monitor.id, parseInt(val)) }} scrollAmount={props.scrollAmount} />
         </div>
     )
 

@@ -201,6 +201,18 @@ async function handleMonitorMessage(data) {
                 unreadable,
                 requestId: data.requestId
             })
+        } else if (data.type === "readPanelInputs") {
+            // Only ask for the current source. Keep the previous selection on
+            // a failed read and leave brightness and other controls alone.
+            const inputs = {}
+            for (const monitor of Object.values(monitors)) {
+                if (!data.ids.includes(monitor.id) || !monitor.features) continue
+                const input = await checkVCP(monitor.id, 0x60, false, false)
+                if (!Number.isInteger(input?.[0]) || !input[1].includes(input[0])) continue
+                monitor.features["0x60"] = input
+                inputs[monitor.id] = input[0]
+            }
+            process.send({ type: "panelInputs", inputs, generation: data.generation, readStartedAt: data.readStartedAt })
         } else if (data.type === "enrichMonitorCapabilities") {
             const results = await enrichMonitorCapabilities()
             if (results) lastRefresh = deepCopy(results)
@@ -286,6 +298,11 @@ async function handleMonitorMessage(data) {
                 value: vcp
             })
         } else if (data.type === "getReport") {
+            // Reports are often shared publicly. Only redact the report copy.
+            const reportSettings = deepCopy(settings)
+            if (reportSettings?.udpKey !== undefined) reportSettings.udpKey = "[redacted]"
+            const yocto = reportSettings?.lightSensor?.sensors?.yocto
+            if (yocto?.hubUrl !== undefined) yocto.hubUrl = "[redacted]"
             process.send({
                 type: `getReport`,
                 report: {
@@ -297,7 +314,7 @@ async function handleMonitorMessage(data) {
                     monitorReports,
                     monitorReportsRaw,
                     lastRefresh,
-                    settings,
+                    settings: reportSettings,
                     unstableDDC,
                     ddcSafetyFallback: getDDCSafetyReport()
                 }
@@ -854,6 +871,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
             const monitor = featuresList[hwid2]
             const { features, id, hwid, vcpCodes, path, ddcciSupported, highLevelSupported, featureScanTimedOut } = monitor
             const canUseHighLevelBrightness = !settings.disableHighLevel && highLevelSupported?.brightness
+            const brightnessOverride = ddcBrightnessVCPs?.[hwid?.[1]]
             // A timed-out DDC scan must not trigger another DDC probe. Use the
             // standard luminance VCP as the high-level API's placeholder so
             // downstream feature and display-type handling remains valid.
@@ -862,12 +880,9 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
                 ? false
                 : featureScanTimedOut
                     ? (canUseHighLevelBrightness ? 0x10 : false)
-                    : (ddcciSupported || ddcBrightnessVCPs?.[hwid?.[1]]
+                    : (ddcciSupported || brightnessOverride
                         ? await determineBrightnessVCPCode(id)
-                        // DDC/CI validation already failed for this display (e.g. an
-                        // internal panel), so probing brightness VCPs only produces
-                        // device errors. Fall back to the high-level placeholder.
-                        : (canUseHighLevelBrightness ? 0x10 : false))
+                        : false) || (canUseHighLevelBrightness ? 0x10 : false)
 
             let ddcciInfo = {
                 id: id,
@@ -887,9 +902,11 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
             }
 
             let brightness;
-            if(canUseHighLevelBrightness && !(brightnessType > 0x10)) {
+            // Read the same range that setBrightness writes when a VCP is specified.
+            const useVCP = !featureScanTimedOut && (brightnessOverride || brightnessType > 0x10)
+            if (canUseHighLevelBrightness && !useVCP) {
                 brightness = await getHighLevelBrightness(id)
-            } else {
+            } else if (brightnessType) {
                 brightness = await checkVCP(id, parseInt(brightnessType))
             }
             
@@ -903,14 +920,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
                 features[vcpStr(brightnessType)] = brightness
             }       
 
-            ddcciInfo.brightnessRaw = ddcciInfo.brightnessValues[0]
-            ddcciInfo.brightnessMax = ddcciInfo.brightnessValues[1]
-
-            // Get normalization info
-            ddcciInfo = applyRemap(ddcciInfo)
-
-            // Unnormalize brightness
-            ddcciInfo.brightness = normalizeBrightness(ddcciInfo.brightnessRaw, true, ddcciInfo.min, ddcciInfo.max)
+            ddcciInfo = applyDDCBrightness(ddcciInfo, ddcciInfo.brightnessValues)
             updateDisplay(foundMonitors, hwid2, ddcciInfo)
         }
         console.log(`getFeaturesDDC() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
@@ -1583,7 +1593,11 @@ checkMonitorFeatures = async (monitor, skipCache = false, ddcciMethod = "accurat
             ]
             for(const [code, setting] of defaultFeatures) {
                 if(shouldAbort()) return {}
-                features[vcpStr(code)] = await checkVCPIfEnabled(monitor, code, setting, skipCache)
+                // Enabled controls may already have been read in this scan.
+                // Input selections in particular are never cached across scans.
+                const key = vcpStr(code)
+                if (features[key]) continue
+                features[key] = await checkVCPIfEnabled(monitor, code, setting, skipCache)
                 if(shouldAbort()) return {}
             }
         }
@@ -1609,9 +1623,8 @@ determineBrightnessVCPCode = async (monitor) => {
     if(await checkIfVCPSupported(monitor, 0x6B)) {
         return 0x6b // backlight level white
     }
-    if(await checkIfVCPSupported(monitor, 0x12)) {
-        return 0x12 // contrast
-    }
+    // A failed brightness probe must not redirect brightness writes to
+    // contrast (0x12). Explicit VCP overrides are handled above.
     return false
 }
 
@@ -1658,6 +1671,17 @@ getBrightnessWMI = () => {
 
 }
 
+// Both discovery and subsequent reads expose a percentage to the main process.
+// Keep the hardware values for writes and for fallback if the next read fails.
+function applyDDCBrightness(monitor, values) {
+    monitor.brightnessRaw = values[0]
+    monitor.brightnessMax = values[1] || 100
+    const percent = monitor.brightnessRaw * (100 / monitor.brightnessMax)
+    monitor = applyRemap(monitor)
+    monitor.brightness = normalizeBrightness(percent, true, monitor.min, monitor.max)
+    return monitor
+}
+
 getBrightnessDDC = (monitorObj, includeFeatures = true, reportReadFailure = false) => {
     return new Promise(async (resolve, reject) => {
         let monitor = Object.assign({}, monitorObj)
@@ -1693,14 +1717,7 @@ getBrightnessDDC = (monitorObj, includeFeatures = true, reportReadFailure = fals
                 }
             }
 
-            monitor.brightness = brightnessValues[0] * (100 / (brightnessValues[1] || 100))
-            monitor.brightnessMax = (brightnessValues[1] || 100)
-            monitor.brightnessRaw = brightnessValues[0] // Raw value from DDC/CI. Not normalized or adjusted.
-
-            // Get normalization info
-            monitor = applyRemap(monitor)
-            // Unnormalize brightness
-            monitor.brightness = normalizeBrightness(monitor.brightness, true, monitor.min, monitor.max)
+            monitor = applyDDCBrightness(monitor, brightnessValues)
 
             // Get custom DDC/CI features. "shown" skips linked features,
             // which follow brightness and aren't shown in the flyout.
@@ -1779,6 +1796,9 @@ function setBrightness(brightness, id) {
                         console.log(`Couldn't set software brightness for monitor ${monitor.id}`)
                         return false
                     }
+                } else if (!monitor.brightnessType) {
+                    // A pending write can arrive after a scan lost this control.
+                    return false
                 } else if(!settings.disableHighLevel && monitor.highLevelSupported?.brightness && !hasCustomBrightnessVCP) {
                     setHighLevelBrightness(monitor.hwid.join("#"), brightness)
                 } else {
@@ -1870,7 +1890,7 @@ async function checkVCP(monitor, code, skipCacheWrite = false, useCachedOnError 
     if(isDDCBlocked(monitor)) return false;
     try {
         let result = ddcci._getVCP(monitor, parseInt(vcpString))
-        if (code === 96) return getMonitorInputs(monitor, result[0])
+        if (vcpString === "0x60") return getMonitorInputs(monitor, result[0])
         if (!skipCacheWrite) {
             if (!vcpCache[monitor]) vcpCache[monitor] = {};
             vcpCache[monitor]["vcp_" + vcpString] = result
@@ -1891,24 +1911,13 @@ async function checkVCP(monitor, code, skipCacheWrite = false, useCachedOnError 
     }
 }
 
-// Input lists come from the capabilities string the last refresh left in the
-// native cache, so no refresh is needed for a monitor it found. The list is only
-// rebuilt when flushvcp cleared it after the handles were opened.
+// The scan already parsed the input list. Asking the native module to
+// parse it again can crash the entire worker on some displays (#1365).
 function getMonitorInputs(monitor, currentInput) {
-    try {
-        return ddcci.getMonitorInputs(monitor, currentInput)
-    } catch (e) {
-        if (!e?.message?.startsWith("Monitor not found")) throw e
-    }
-    withDDCSentinel("refresh", false, () =>
-        ddcci._refresh(
-            (shouldEnrichCapabilities() ? "accurate" : determineDDCCIMethod()),
-            true,
-            !settings.disableHighLevel,
-            getDDCBlockedKeys()
-        )
-    )
-    return ddcci.getMonitorInputs(monitor, currentInput)
+    const codes = monitorReports[monitor]?.["0x60"]
+    if (!Array.isArray(codes)) return false
+    const inputs = [...new Set(codes)].filter(code => Number.isInteger(code) && code >= 0 && code <= 0xFFFF)
+    return inputs.length ? [currentInput, inputs] : false
 }
 
 async function setVCP(monitor, code, value) {

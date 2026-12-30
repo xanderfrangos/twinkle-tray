@@ -1,14 +1,20 @@
 import React, { useState, useEffect } from "react"
 import SafeRender from "./SafeRender"
+export const SettingsOptionLabel = React.createContext(undefined)
 
 export function SettingsOption(props) {
     const [expanded, setExpanded] = useState((props.startExpanded ?? false))
+    const titleId = React.useId()
 
-    const title = (props.title ? <div className="option-title">{props.title}</div> : null)
+    const title = (props.title ? <div id={titleId} className="option-title">{props.title}</div> : null)
     const icon = (props.icon ? <div className="option-icon icon" dangerouslySetInnerHTML={{ __html: `&#x${props.icon};` }}></div> : null)
     const description = (props.description ? <div className="option-description">{props.description}</div> : null)
     const elem = (props.content ? <div className="option-elem">{props.content}</div> : null)
-    const input = (props.input ? <div className="input-area">{props.input}</div> : null)
+    const labeledInput = props.title && React.isValidElement(props.input) && props.input.type === "select"
+        && !props.input.props["aria-label"] && !props.input.props["aria-labelledby"]
+        ? React.cloneElement(props.input, { "aria-labelledby": titleId })
+        : props.input
+    const input = (props.input ? <div className="input-area"><SettingsOptionLabel.Provider value={props.title ? titleId : undefined}>{labeledInput}</SettingsOptionLabel.Provider></div> : null)
     const className = `settings-option-elem ${props.className ?? ""}`
 
     return (
@@ -35,12 +41,17 @@ export function SettingsOption(props) {
 }
 
 export function SettingsChild(props) {
-    const title = (props.title ? <div className="child-option-title">{props.title}</div> : null)
+    const titleId = React.useId()
+    const title = (props.title ? <div id={titleId} className="child-option-title">{props.title}</div> : null)
     const icon = (props.icon ? <div className="option-icon icon" dangerouslySetInnerHTML={{ __html: `&#x${props.icon};` }}></div> : null)
     const description = (props.description ? <div className="child-option-description">{props.description}</div> : null)
     const elem = (props.content ? <div className="option-elem">{props.content}</div> : null)
     const children = (props.children ? <div className="option-elem">{props.children}</div> : null)
-    const input = (props.input ? <div className="input-area">{props.input}</div> : null)
+    const labeledInput = props.title && React.isValidElement(props.input) && props.input.type === "select"
+        && !props.input.props["aria-label"] && !props.input.props["aria-labelledby"]
+        ? React.cloneElement(props.input, { "aria-labelledby": titleId })
+        : props.input
+    const input = (props.input ? <div className="input-area"><SettingsOptionLabel.Provider value={props.title ? titleId : undefined}>{labeledInput}</SettingsOptionLabel.Provider></div> : null)
     const className = `settings-child-elem ${props.className ?? ""}`
     return Array.isArray(props.children)
         ?

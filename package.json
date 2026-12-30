@@ -19,6 +19,7 @@
     "appx-arm64": "npm run parcel-build && electron-builder --arm64 -w appx -c.extraMetadata.name=twinkle-tray-appx -c.win.artifactName=\"${productName} v${version}-store-arm64.${ext}\"",
     "build": "npm ci & npm run parcel-build && npm run electron-build",
     "build-all": "npm run build && npm run appx && npm run appx-arm64",
+    "test": "node --test \"tests/*.test.cjs\"",
     "test-wmibridge": "node src/modules/wmi-bridge/example.js"
   },
   "keywords": [
@@ -207,7 +208,7 @@
     "@babel/runtime": "^7.23.6",
     "bindings": "1.5.0",
     "cross-env": "^7.0.3",
-    "electron": "^43.4.0",
+    "electron": "^43.10.1",
     "electron-builder": "26.3.2",
     "node-addon-api": "^8.2.2",
     "node-gyp": "^12.1.0",

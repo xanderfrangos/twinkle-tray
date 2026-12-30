@@ -74,3 +74,43 @@ test('modifiers come before the key', () => {
     assert.equal(record([['Meta', 91], ['Alt', 18], ['ArrowUp', 38]]), 'Super+Alt+Up')
     assert.equal(record([['Shift', 16], ['Control', 17], ['F5', 116]]), 'Shift+Control+F5')
 })
+
+test('audio and track keys use Electron accelerator names', () => {
+    for (const [key, code, name] of [
+        ['AudioVolumeMute', 173, 'VolumeMute'],
+        ['AudioVolumeDown', 174, 'VolumeDown'],
+        ['AudioVolumeUp', 175, 'VolumeUp'],
+        ['MediaTrackNext', 176, 'MediaNextTrack'],
+        ['MediaTrackPrevious', 177, 'MediaPreviousTrack'],
+        ['MediaPlayPause', 179, 'MediaPlayPause']
+    ]) {
+        assert.equal(record([['Control', 17], [key, code]]), 'Control+' + name)
+    }
+})
+
+test('only register the full shortcut, including for previously saved hotkeys', () => {
+    const source = require('node:fs').readFileSync(path.join(root, 'src/electron.js'), 'utf8')
+    const { program } = require('@babel/parser').parse(source, { allowReturnOutsideFunction: true })
+    const fn = program.body.find(node => node.id?.name === 'applyHotkeys')
+    const hotkeys = [
+        'Alt+Z+Up', 'O+num8', 'Alt+K+L', 'Control+Shift', 'Ctrl++A',
+        'Alt+Up', 'num8', 'Ctrl+Alt+Shift+W', 'Super+Plus', 'Control+AudioVolumeMute',
+        'BrightnessUp', 'BrightnessUp'
+    ].map(accelerator => ({ accelerator, active: true }))
+    const registered = []
+    const context = {
+        ...require('../src/hotkey-utils'),
+        settings: { hotkeys }, monitors: {}, panelOnce: false, sendToAllWindows() {},
+        syncNativeBrightnessKeys() {}, nativeBrightnessKeysRegistered: true,
+        nativeBrightnessAccelerators: { up: 'BrightnessUp', down: 'BrightnessDown' },
+        globalShortcut: {
+            unregisterAll() {},
+            register(key) { registered.push(key); return true }
+        }
+    }
+    require('node:vm').runInNewContext(source.slice(fn.start, fn.end), context)
+    context.applyHotkeys()
+    assert.deepEqual(registered, ['Alt+Up', 'num8', 'Ctrl+Alt+Shift+W', 'Super+Plus', 'Control+VolumeMute'])
+    assert.deepEqual(hotkeys.filter(h => h.active).map(h => h.accelerator),
+        ['Alt+Up', 'num8', 'Ctrl+Alt+Shift+W', 'Super+Plus', 'Control+AudioVolumeMute', 'BrightnessUp'])
+})

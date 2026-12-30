@@ -20,6 +20,7 @@ const isPortable = (app.name == "twinkle-tray-portable" ? true : false)
 const Utils = require("./Utils")
 const { scaleVolume } = require("./volume-utils")
 const { scaleFeature } = require("./feature-utils")
+const { getRegistrationAccelerator } = require("./hotkey-utils")
 const logger = require("./Logger")
 
 const configFilesDir = (isPortable ? path.join(__dirname, "../../config/") : app.getPath("userData"))
@@ -1928,7 +1929,9 @@ function applyHotkeys(monitorList = monitors) {
               hotkey.active = nativeBrightnessKeysRegistered && !claimedNativeAccelerators.has(hotkey.accelerator)
               claimedNativeAccelerators.add(hotkey.accelerator)
             } else {
-              hotkey.active = globalShortcut.register(hotkey.accelerator, () => {
+              const accelerator = getRegistrationAccelerator(hotkey.accelerator)
+              if (!accelerator) continue
+              hotkey.active = globalShortcut.register(accelerator, () => {
                 doHotkey(hotkey)
               })
             }

@@ -4621,7 +4621,7 @@ function showPanel(show = true, height = 300) {
     // Show panel
     if (startHideTimeout) clearTimeout(startHideTimeout); // Reset "hide" timeout
     startHideTimeout = null
-    mainWindow.restore()
+    if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindowHandle = mainWindow.getNativeWindowHandle().readBigUInt64LE(0)
     repositionPanel()
     panelHeight = height
@@ -4680,7 +4680,7 @@ function showPanel(show = true, height = 300) {
     }
     // Pause mouse events
     pauseMouseEvents(true)
-    if(mainWindow.isVisible) startHidePanel();
+    if (mainWindow) startHidePanel();
   }
 }
 
@@ -4698,8 +4698,8 @@ let startHideTimeout
 function startHidePanel() {
   if (!startHideTimeout) {
     startHideTimeout = setTimeout(() => {
-      if (mainWindow) {
-        mainWindow.minimize();
+      if (mainWindow && mainWindow.isVisible()) {
+        mainWindow.hide();
       }
       startHideTimeout = null
     }, 100)

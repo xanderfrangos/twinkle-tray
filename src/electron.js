@@ -3343,7 +3343,7 @@ function flushGammaBrightness() {
 // latest update waiting to be written, and the timer that will write it.
 const brightnessThrottleTargets = new Map()
 // raw: a feature value already in the display's own units with Min/Max applied
-function updateBrightnessThrottle(id, level, useCap = true, sendUpdate = true, vcp = "brightness", raw = false) {
+function updateBrightnessThrottle(id, level, useCap = true, sendUpdate = true, vcp = "brightness", raw = false, clearTransition = true) {
   // A hotkey or tray scroll can still be queued when the wake retry fires.
   if (vcp === "brightness" && isUserIdle && hasRecentlyInteracted && !isWindowsUserIdle) idleBrightnessEdits.add(id)
 
@@ -3366,7 +3366,7 @@ function updateBrightnessThrottle(id, level, useCap = true, sendUpdate = true, v
   const now = Date.now()
   if (!state.timeout && now >= state.lastTime + settings.updateInterval) {
     state.lastTime = now
-    updateBrightness(id, level, useCap, vcp, true, raw)
+    updateBrightness(id, level, useCap, vcp, clearTransition, raw)
     if (sendUpdate) sendToAllWindows('monitors-updated', monitors);
     return true
   }
@@ -3375,7 +3375,7 @@ function updateBrightnessThrottle(id, level, useCap = true, sendUpdate = true, v
   recordMonitorWrite(id, vcpKey)
 
   // Keep only the latest level, but still notify windows if any skipped update asked to
-  state.pending = { id, level, useCap, vcp, raw, sendUpdate: (sendUpdate || state.pending?.sendUpdate) }
+  state.pending = { id, level, useCap, vcp, raw, clearTransition, sendUpdate: (sendUpdate || state.pending?.sendUpdate) }
   if (!state.timeout) {
     // Each target has its own timer, so it's never written sooner than
     // updateInterval after its own last write
@@ -3391,7 +3391,7 @@ function flushBrightnessThrottle(state) {
   if (!update) return
   state.lastTime = Date.now()
   try {
-    updateBrightness(update.id, update.level, update.useCap, update.vcp, true, update.raw)
+    updateBrightness(update.id, update.level, update.useCap, update.vcp, update.clearTransition, update.raw)
   } catch (e) {
     console.error(e)
   }
@@ -3424,12 +3424,13 @@ function applyLinkedFeatures(monitor, newLevel, useCap = true) {
       }
 
       const capped = parseInt(normalizeBrightness(processedLevel, true, 0, maxBrightness))
+      // A linked write follows a brightness step and must not cancel its transition.
       if (vcp === "0x62") {
         // Scale volume the same way the volume sliders do, so it respects the maximum override
-        updateBrightnessThrottle(monitor.id, scaleVolume(capped, monitor.features[vcp], featuresSettings[vcp]), useCap, false, "volume-raw")
+        updateBrightnessThrottle(monitor.id, scaleVolume(capped, monitor.features[vcp], featuresSettings[vcp]), useCap, false, "volume-raw", false, false)
       } else {
         // Scale the same way the feature sliders do, so Min/Max are respected
-        updateBrightnessThrottle(monitor.id, scaleFeature(capped, monitor.features[vcp], featuresSettings[vcp]), useCap, false, vcp, true)
+        updateBrightnessThrottle(monitor.id, scaleFeature(capped, monitor.features[vcp], featuresSettings[vcp]), useCap, false, vcp, true, false)
       }
     }
   }

@@ -33,6 +33,9 @@ function getArgumentVars() {
 
 // Show or hide the brightness panel
 function setPanelVisibility(visible) {
+    // The panel can still have a slider change waiting for its next tick.
+    // Send it before updateBrightness starts ignoring hidden-panel writes.
+    if (window.showPanel && !visible) window.dispatchEvent(new CustomEvent('panelWillHide'))
     window.showPanel = visible
 
     if (visible) {

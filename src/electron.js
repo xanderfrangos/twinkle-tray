@@ -676,6 +676,22 @@ const NATIVE_BRIGHTNESS_KEY_REPEAT_LIMIT = 10000 // Holding the key longer than 
 // decides whether a repeat is dropped, so the rate wobbles between 100-200 ms.
 const NATIVE_BRIGHTNESS_KEY_REPEAT_INTERVAL = 120
 
+// Explorer can show its indicator after WM_INPUT, even after a quick release.
+// It shares the window with volume, so stop at the first success and never
+// leave a delayed timer looking for an unrelated popup.
+let brightnessPopupRetry
+let brightnessPopupArmed = false
+function hideWindowsBrightnessPopup() {
+  clearTimeout(brightnessPopupRetry)
+  const deadline = Date.now() + 150
+  function tryHide() {
+    if(!nativeBrightnessKeysRegistered || !settings.hideWindowsBrightnessPopup ||
+      nativeHotkeyRecording || Date.now() > deadline) return;
+    if(!BrightnessKeys.hidePopup(isReallyWin11_22H2)) brightnessPopupRetry = setTimeout(tryHide, 16)
+  }
+  tryHide()
+}
+
 function stopNativeBrightnessKeyRepeat() {
   nativeBrightnessKey = false
   if(nativeBrightnessKeyRepeatDelay) clearTimeout(nativeBrightnessKeyRepeatDelay);
@@ -698,6 +714,7 @@ function triggerNativeBrightnessHotkey(direction) {
   // Windows already applies dedicated brightness keys to the built-in panel.
   // Avoid applying a configured offset to that panel a second time.
   doHotkey(hotkey, { skipInternalBrightnessOffset: true })
+  if(brightnessPopupArmed && hotkey.actions?.length) hideWindowsBrightnessPopup()
   return true
 }
 
@@ -706,10 +723,18 @@ function handleNativeBrightnessKey(key) {
     stopNativeBrightnessKeyRepeat()
     return
   }
+  if(key === "other") {
+    // Another device can use the shared indicator while this key repeats.
+    brightnessPopupArmed = false
+    clearTimeout(brightnessPopupRetry)
+    return
+  }
   if(key !== "up" && key !== "down") return;
   if(nativeBrightnessKey === key) return;
 
+  clearTimeout(brightnessPopupRetry)
   stopNativeBrightnessKeyRepeat()
+  brightnessPopupArmed = settings.hideWindowsBrightnessPopup
   nativeBrightnessKey = key
   if(!triggerNativeBrightnessHotkey(key)) {
     nativeBrightnessKey = false
@@ -738,6 +763,7 @@ function syncNativeBrightnessKeys(force = false) {
   nativeBrightnessKeysWanted = wanted
 
   try {
+    clearTimeout(brightnessPopupRetry)
     stopNativeBrightnessKeyRepeat()
     BrightnessKeys.unregister()
     nativeBrightnessKeysRegistered = false
@@ -925,6 +951,7 @@ const defaultSettings = {
   killWhenIdle: false,
   remaps: {},
   hotkeys: [],
+  hideWindowsBrightnessPopup: false,
   hotkeyPercent: 10,
   adjustmentTimes: [],
   adjustmentTimeIndividualDisplays: false,

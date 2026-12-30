@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cwchar>
 #include <string>
 #include <vector>
 
@@ -66,6 +67,65 @@ Napi::Boolean UnregisterBrightnessKeys(const Napi::CallbackInfo& info)
 
     return Napi::Boolean::New(
       info.Env(), RegisterRawInputDevices(&device, 1, sizeof(device)) != FALSE);
+}
+
+// Other Explorer surfaces (e.g. Snap Layouts) use the same XAML window
+// class. Only the hardware indicator runs on this dedicated UI thread.
+bool IsIndicatorThread(DWORD threadId)
+{
+    // Older Windows 10 builds don't export GetThreadDescription.
+    using GetDescription = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    static const auto getDescription = reinterpret_cast<GetDescription>(
+      GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
+    if (!getDescription) return false;
+
+    HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, threadId);
+    if (!thread) return false;
+    PWSTR name = nullptr;
+    const HRESULT result = getDescription(thread, &name);
+    CloseHandle(thread);
+    if (FAILED(result) || !name) return false;
+
+    const bool matches = std::wcscmp(name, L"HardwareConfirmator UI Thread") == 0;
+    LocalFree(name);
+    return matches;
+}
+
+bool HideIndicator(DWORD shellPid, bool modern)
+{
+    const wchar_t* host = modern ? L"XamlExplorerHostIslandWindow" : L"NativeHWNDHost";
+    HWND window = nullptr;
+    while ((window = FindWindowExW(nullptr, window, host, nullptr)) != nullptr) {
+        if (!IsWindowVisible(window)) continue;
+        DWORD pid = 0;
+        const DWORD threadId = GetWindowThreadProcessId(window, &pid);
+        if (pid != shellPid) continue;
+
+        if (modern) {
+            if (!IsIndicatorThread(threadId)) continue;
+        } else if (GetWindowTextLengthW(window) != 0 ||
+                   !FindWindowExW(window, nullptr, L"DirectUIHWND", nullptr)) {
+            continue;
+        }
+
+        // Dismiss this occurrence only. Explorer can reuse the window
+        // for its next indicator without us restoring styles or focus.
+        return ShowWindowAsync(window, SW_HIDE) != FALSE;
+    }
+    return false;
+}
+
+Napi::Boolean HideBrightnessPopup(const Napi::CallbackInfo& info)
+{
+    if (info.Length() < 1 || !info[0].IsBoolean()) {
+        return Napi::Boolean::New(info.Env(), false);
+    }
+
+    DWORD shellPid = 0;
+    GetWindowThreadProcessId(GetShellWindow(), &shellPid);
+    // Only Windows 11 22H2 and later use the XAML host.
+    const bool modern = info[0].As<Napi::Boolean>().Value();
+    return Napi::Boolean::New(info.Env(), shellPid != 0 && HideIndicator(shellPid, modern));
 }
 
 std::string ReadBrightnessKey(HRAWINPUT inputHandle)
@@ -191,6 +251,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("register", Napi::Function::New(env, RegisterBrightnessKeys));
     exports.Set("unregister", Napi::Function::New(env, UnregisterBrightnessKeys));
     exports.Set("getKey", Napi::Function::New(env, GetBrightnessKey));
+    exports.Set("hidePopup", Napi::Function::New(env, HideBrightnessPopup));
     return exports;
 }
 

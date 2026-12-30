@@ -444,6 +444,7 @@ body[data-is-win11="false"] #root {
     }
 
     .button {
+        color: var(--tray-text);
         min-height: 30px;
         padding: 4px 8px;
         line-height: 1.25;

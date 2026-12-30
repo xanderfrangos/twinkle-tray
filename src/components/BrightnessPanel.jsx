@@ -8,6 +8,7 @@ import { usesGammaSlider, isAdjustableDisplay } from "./utilts/monitor.util";
 
 const BrightnessPanel = memo(function BrightnessPanel() {
 
+  const panelOnce = window.jsVars?.panelOnce
   const [state, setState] = useState({
     // The preload may receive monitor data before this component registers
     // its event listener, so begin with the latest available snapshot.
@@ -48,9 +49,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   const toggleLinkedLevels = () => {
     const linkedLevelsActive = (state.linkedLevelsActive ? false : true)
     setState(prev => ({ ...prev, linkedLevelsActive }))
-    window.sendSettings({
-      linkedLevelsActive
-    })
+    if (!panelOnce) window.sendSettings({ linkedLevelsActive })
   }
 
   // A slider stays the user's for this long after their last input
@@ -174,9 +173,9 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
 
   // Send new brightness to monitors, if changed
-  const syncBrightness = () => {
+  const syncBrightness = (flush = false) => {
     const monitors = state.monitors
-    if (init && levelsChanged && (window.showPanel || doBackgroundEvent) && numMonitors) {
+    if ((flush || (init && levelsChanged)) && (window.showPanel || doBackgroundEvent) && numMonitors) {
       setDoBackgroundEvent(false)
       setLevelsChanged(false)
       const changed = changedMonitors.current
@@ -209,6 +208,14 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     return () => clearInterval(timer)
   }, [state.updateInterval, levelsChanged, init])
 
+  // The one-shot window can close before a timer starts. Keep its final
+  // write independent of the interval used for normal slider updates.
+  React.useLayoutEffect(() => {
+    if (!panelOnce) return
+    const flushChanges = () => syncBrightness(true)
+    window.addEventListener("beforeunload", flushChanges)
+    return () => window.removeEventListener("beforeunload", flushChanges)
+  }, [panelOnce, state.monitors, numMonitors, doBackgroundEvent])
 
   useEffect(() => {
     const handleMonitorsUpdated = (e) => recievedMonitors(e)
@@ -424,6 +431,12 @@ const BrightnessPanel = memo(function BrightnessPanel() {
               &#xE71B;
             </button>
           }
+        </div>
+        {panelOnce ? (
+          <button type="button" className="icons close"
+            title={T.t("GENERIC_CLOSE")} aria-label={T.t("GENERIC_CLOSE")}
+            onClick={() => window.ipc.send("blur-panel")}>&#xE8BB;</button>
+        ) : <div className="icons">
           {
             window.settings.sleepAction !== "none" &&
             <button type="button"
@@ -436,6 +449,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
           }
           <button type="button" title={T.t("GENERIC_SETTINGS")} aria-label={T.t("GENERIC_SETTINGS")} className="settings" onClick={window.openSettings}>&#xE713;</button>
         </div>
+        }
       </div>
       {state.sleeping ? (<div></div>) : getMonitors()}
       {

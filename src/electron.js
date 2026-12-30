@@ -28,9 +28,10 @@ const knownDisplaysPath = path.join(configFilesDir, `\\known-displays${(isDev ? 
 const ddcUnstablePath = path.join(app.getPath("userData"), "ddc-unstable.json")
 
 // Handle multiple instances before continuing
+const launchArgs = Utils.processArgs(process.argv)
 const singleInstanceLock = app.requestSingleInstanceLock(process.argv)
 if (!singleInstanceLock) {
-  try { Utils.handleProcessedArgs(Utils.processArgs(process.argv, app), knownDisplaysPath, settingsPath).then(() => app.exit()) } catch (e) { app.exit() }
+  try { Utils.handleProcessedArgs(launchArgs, knownDisplaysPath, settingsPath).then(() => app.exit()) } catch (e) { app.exit() }
   return false
 } else {
   // Tee console output into the session log file. In non-dev (without --console),
@@ -40,8 +41,12 @@ if (!singleInstanceLock) {
   app.on('second-instance', handleCommandLine)
 }
 
+// Only the instance started by --PanelOnce should quit with its panel.
+const panelOnce = !!launchArgs.PanelOnce
+
 function reopenAppWithConsole() {
   const args = [__filename, "--console"]
+  if (panelOnce) args.push("--PanelOnce")
   require('child_process').spawn('conhost.exe', ['cmd.exe', '/c', app.getPath("exe"), ...args], { detached: true, stdio: 'ignore' }).unref()
   app.exit()
   return false
@@ -804,8 +809,7 @@ function enableMouseEvents() {
           } else {
             // Panel is displayed
             if (!mainWindow.webContents.isDevToolsOpened()) {
-              sendToAllWindows("panelBlur")
-              showPanel(false)
+              dismissPanel()
             }
           }
         }
@@ -1914,6 +1918,7 @@ function applyProfile(profile = {}, useTransition = false, transitionSpeed = 1, 
 
 
 function applyHotkeys(monitorList = monitors) {
+  if (panelOnce) return
   try {
     syncNativeBrightnessKeys()
     globalShortcut.unregisterAll()
@@ -2462,7 +2467,12 @@ async function getAllLanguages() {
 ipcMain.on('request-localization', () => { sendToAllWindows("localization-updated", localization) })
 
 function getSettings() {
-  processSettings({})
+  if (panelOnce) {
+    // Don't register login startup, hotkeys or background services for a single adjustment.
+    nativeTheme.themeSource = determineTheme(settings.theme)
+  } else {
+    processSettings({})
+  }
   sendToAllWindows('settings-updated', settings)
 }
 
@@ -3989,6 +3999,7 @@ ipcMain.on('panel-hidden', () => {
 })
 
 ipcMain.on('blur-panel', () => {
+  if (panelOnce) return dismissPanel()
   if (mainWindow) mainWindow.blur();
 })
 
@@ -4108,6 +4119,7 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
         appVersion: appVersion,
         appVersionTag: appVersionTag,
         appBuild: appBuildShort,
+        panelOnce,
         slidersLocked: startLocked
       })).toString('base64')],
       allowRunningInsecureContent: true,
@@ -4121,6 +4133,8 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
   mainWindow.on("session-end", flushKnownDisplays)
   mainWindow.on("closed", () => {
     console.log("~~~~~ MAIN WINDOW CLOSED ~~~~~~")
+    isAnimatingPanel = false
+    panelSize.visible = false
     PowerEvents.unregisterPowerSettingNotifications()
     BrightnessKeys.unregister()
     nativeBrightnessKeysRegistered = false
@@ -4136,7 +4150,12 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
 
       panelReady = true
       console.log("Panel ready!")
-      createTray()
+      if (panelOnce) {
+        // Keep the outside-click fallback when Windows doesn't send blur.
+        enableMouseEvents()
+      } else {
+        createTray()
+      }
 
       if(showOnLoad) showPanel(false);
 
@@ -4156,8 +4175,7 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
     // Only run when not in an overlay
     if (canReposition) {
       if (!mainWindow.webContents.isDevToolsOpened()) {
-        sendToAllWindows("panelBlur")
-        showPanel(false)
+        dismissPanel()
       }
     }
   })
@@ -4277,7 +4295,7 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
   })
 
   if(!settings.disablePowerNotifications) PowerEvents.registerPowerSettingNotifications(getMainWindowHandle())
-  applyNativeBrightnessKeys()
+  if (!panelOnce) applyNativeBrightnessKeys()
 
 }
 
@@ -4614,6 +4632,17 @@ let primaryDPI = 1
 let mainWindowHandle
 let easeOutQuad = t => 1 + (--t) * t * t * t * t
 
+function dismissPanel() {
+  if (panelOnce) {
+    if (!panelSize.visible) return
+    panelSize.visible = false
+    mainWindow?.close()
+    return
+  }
+  sendToAllWindows("panelBlur")
+  showPanel(false)
+}
+
 // Set brightness panel state (visible or not)
 function showPanel(show = true, height = 300) {
 
@@ -4829,8 +4858,8 @@ app.on("ready", async () => {
   await getThemeRegistry()
   //readSettings()
   getLocalization()
-  showIntro()
-  createPanel(false, true)
+  if (!panelOnce) showIntro()
+  createPanel(panelOnce, true, !panelOnce)
 
   await doWMIBridgeTest()
   // Windows may already say the user is away, so the monitors may be off. The
@@ -4851,6 +4880,7 @@ app.on("ready", async () => {
 
     isRefreshing = false
     await refreshMonitors(true, true, false, hasEnabledLinkedFeatures())
+    if (panelOnce) return
 
     // A failed initial refresh can finish before the replacement worker
     // discovers the displays. Only the brightness steps need to wait.
@@ -4871,8 +4901,36 @@ app.on("ready", async () => {
 })
 
 app.on("window-all-closed", () => {
-  //app.quit();
-});
+  if (panelOnce && !isAppQuitting) quitAfterPanel()
+})
+
+async function quitAfterPanel() {
+  // A stalled monitor must not keep a windowless instance running.
+  const timeout = setTimeout(quitApp, 5000)
+  try {
+    for (const state of brightnessThrottleTargets.values()) {
+      if (!state.pending) continue
+      clearTimeout(state.timeout)
+      flushBrightnessThrottle(state)
+    }
+    if (updateKnownDisplaysTimeout) updateKnownDisplays(true, true)
+    if (!monitorsThreadReady || !monitorsThreadReal?.connected) return
+
+    // The quit handler stops the worker. Wait for it to process the last
+    // slider change, including any commands held during display detection.
+    await waitForMonitorWorkerIdle()
+    await flushQueuedMonitorCommands()
+    await new Promise(resolve => {
+      monitorsEventEmitter.once("writes-complete", resolve)
+      monitorsThreadReal.send({ type: "flush-writes" })
+    })
+  } catch (e) {
+    console.log("Couldn't finish monitor updates before quitting.", e)
+  } finally {
+    clearTimeout(timeout)
+    quitApp()
+  }
+}
 
 app.on("activate", () => {
   if (mainWindow === null) {
@@ -4883,6 +4941,7 @@ app.on("activate", () => {
 app.on('quit', () => {
   restoreGammaRampsOnQuit()
   try {
+    if (monitorsThreadTest?.connected) monitorsThreadTest.kill()
     PowerEvents.unregisterPowerSettingNotifications()
     BrightnessKeys.unregister()
     nativeBrightnessKeysRegistered = false
@@ -5890,7 +5949,7 @@ let userIdleDimmed = false
 let idleMonitorBlock
 let isWindowsUserIdle = false // Idle detection as defined by Windows
 
-let idleMonitor = setInterval(idleCheckLong, 5000)
+if (!panelOnce) setInterval(idleCheckLong, 5000)
 let notIdleMonitor
 let lastIdleTime = 0
 
@@ -6345,7 +6404,7 @@ Example: --VCP="0xD6:5"
 Flag to show brightness levels in the overlay
 Example: --Overlay
 
---Panel
+--Panel / --PanelOnce
 Flag to show brightness levels in the panel
 Example: --Panel
 
@@ -6430,7 +6489,7 @@ function handleCommandLine(event, argv, directory, additionalData) {
           hotkeyOverlayStart()
         }
 
-        // Show panel
+        // --PanelOnce also opens the panel here, without changing this instance's lifetime.
         if (arg.indexOf("--panel") === 0 && panelState !== "visible") {
           toggleTray(true)
         }

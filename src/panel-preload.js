@@ -245,7 +245,9 @@ ipc.on('display-mode', (event, mode) => {
 })
 
 ipc.on('request-height', () => {
-    ipc.send('panel-height', window.document.getElementById("panel").offsetHeight)
+    // The panel can open before React mounts. It sends its height on mount too.
+    const panel = window.document.getElementById("panel")
+    if (panel) ipc.send('panel-height', panel.offsetHeight)
 })
 
 // Whether sliders are locked while the list of displays may change

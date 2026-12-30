@@ -92,6 +92,16 @@ If some of your monitors are not being detected, please see [this page](https://
 
 ## Command Line Arguments
 
+Use `--PanelOnce` to adjust brightness without leaving Twinkle Tray running. You can also use this command as a Windows shortcut target.
+
+    "%LocalAppData%\Programs\twinkle-tray\Twinkle Tray.exe" --PanelOnce
+
+Wait for display detection, adjust the sliders, then click away, press Esc, or click Close to quit. Hardware brightness stays set. As with a normal exit, software dimming is reset.
+
+If Twinkle Tray is already running, this command opens its panel and leaves it running. To use the shortcut on demand, turn off startup at login and quit the tray app first.
+
+### Controlling a running instance
+
 Twinkle Tray (v1.13.0+) supports requesting brightness changes from the command line. Twinkle Tray must already be running. One monitor argument and one brightness argument are required. Multiple arguments will override each other.
 
 For example: `"%LocalAppData%\Programs\twinkle-tray\Twinkle Tray.exe" --MonitorNum=1 --Offset=-30` will adjust monitor number 1 by -30 brightness.

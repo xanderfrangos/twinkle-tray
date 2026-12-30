@@ -174,9 +174,9 @@ const BrightnessPanel = memo(function BrightnessPanel() {
 
 
   // Send new brightness to monitors, if changed
-  const syncBrightness = () => {
+  const syncBrightness = (flush = false) => {
     const monitors = state.monitors
-    if (init && levelsChanged && (window.showPanel || doBackgroundEvent) && numMonitors) {
+    if ((flush || (init && levelsChanged)) && (window.showPanel || doBackgroundEvent) && numMonitors) {
       setDoBackgroundEvent(false)
       setLevelsChanged(false)
       const changed = changedMonitors.current
@@ -219,6 +219,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     }
     const handleUpdateUpdated = (e) => recievedUpdate(e)
     const handleSleepUpdated = (e) => recievedSleep(e)
+    const flushPendingBrightness = () => latestSync.current(true)
     const handleSlidersLockedUpdated = (e) => handleSlidersLockedUpdate(e)
     const handleProgressUpdated = (e) => handleUpdateProgress(e)
 
@@ -227,6 +228,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
     window.addEventListener("localizationUpdated", handleLocalizationUpdated)
     window.addEventListener("updateUpdated", handleUpdateUpdated)
     window.addEventListener("sleepUpdated", handleSleepUpdated)
+    window.addEventListener("panelWillHide", flushPendingBrightness)
     window.addEventListener("slidersLocked", handleSlidersLockedUpdated)
 
     if (window.isAppX === false) {
@@ -249,6 +251,7 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       window.removeEventListener("localizationUpdated", handleLocalizationUpdated)
       window.removeEventListener("updateUpdated", handleUpdateUpdated)
       window.removeEventListener("sleepUpdated", handleSleepUpdated)
+      window.removeEventListener("panelWillHide", flushPendingBrightness)
       window.removeEventListener("slidersLocked", handleSlidersLockedUpdated)
       window.removeEventListener("updateProgress", handleProgressUpdated)
     }

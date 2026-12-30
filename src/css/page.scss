@@ -630,6 +630,62 @@ select {
         margin: 0;
     }
 }
+.profile-app-path {
+    display: flex;
+    gap: 10px;
+
+    input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    select {
+        width: 170px;
+        min-width: 0;
+        max-width: 50%;
+
+        &, &::picker(select) {
+            appearance: base-select;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--page-text);
+        }
+
+        &::picker(select) {
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            max-height: 50vh;
+            background: var(--page-background);
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+        }
+
+        option:not([hidden]) {
+            display: block;
+            padding: 6px 10px;
+            background: transparent;
+            color: var(--page-text);
+
+            &, &::after {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            &::after {
+                content: attr(value);
+                display: block;
+                font-size: 12px;
+                color: var(--page-text-mid);
+            }
+
+            &:hover, &:focus {
+                background: var(--sidebar-item-hover);
+            }
+        }
+    }
+}
 .input-row {
     display: flex;
     justify-content: flex-start;

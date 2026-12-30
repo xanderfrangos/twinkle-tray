@@ -13,6 +13,7 @@ Twinkle Tray enables brightness control on external displays in Windows 10 & 11.
 - Adds brightness sliders to the system tray, similar to the built-in Windows volume flyout.
 - Seamlessly blends in with Windows 10 and Windows 11. Uses your Personalization settings to match your taskbar.
 - Can automatically change monitor brightness depending on the time of day or when idle.
+- Set different brightness levels for each display based on the app in focus.
 - Bind hotkeys to adjust the brightness of specific or all displays.
 - Normalize backlight across different monitors.
 - Control DDC/CI features such as contrast.
@@ -78,6 +79,14 @@ scoop update twinkle-tray
 - Click the icon to bring up the Adjust Brightness flyout. 
 - Click away to hide the flyout.
 - Right-click the system tray icon to quit.
+
+### Brightness per application
+
+To raise brightness while watching a video, open **Settings → Hotkeys & Shortcuts → Profiles**. Select **New Profile**, give it a name, and expand it. Enable **Set brightness when active** and set each display's slider.
+
+Under **App path**, enter the player's executable name (for example, `vlc.exe`) or switch to the player and back, then choose **Add a recent app**. You can also enter full or partial paths. Separate multiple apps with commas, as in `vlc.exe, mpv.exe`. Put quotes around a path that contains a comma.
+
+The profile follows the focused app. When you switch to an app without a brightness profile, Twinkle Tray restores the previous levels.
 
 ## Compatibility
 Twinkle Tray uses DDC/CI and WMI to communicate with your monitors. Most monitors offer DDC/CI compatibility, but it may be off by default. Make sure you have the appropriate option(s) enabled on your monitor so that it can work with Twinkle Tray. Refer to your monitor's user manual for more information.

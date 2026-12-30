@@ -60,7 +60,11 @@ body[data-is-win11="true"], body[data-is-win11="false"] {
                 display: none;
                 width: 60px;
                 margin: 0 -10px;
-                padding-right: 4px;
+                padding: 0 4px 0 0;
+                background: transparent;
+                border: 0;
+                color: inherit;
+                font: inherit;
                 text-align: center;
                 box-sizing: border-box;
                 user-select: none;
@@ -68,6 +72,11 @@ body[data-is-win11="true"], body[data-is-win11="false"] {
                 align-self: stretch;
                 justify-content: center;
                 align-items: center;
+
+                &:focus-visible {
+                    outline: 2px solid Highlight;
+                    outline-offset: -2px;
+                }
 
                 .icon {
                     transition: transform 0.2s;

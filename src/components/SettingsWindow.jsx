@@ -718,9 +718,9 @@ export default class SettingsWindow extends PureComponent {
 
         return this.state.hotkeys?.map?.((hotkey, idx) => {
             return (
-                <SettingsOption className="win10-has-background" key={hotkey.id} content={
+                <SettingsOption className="win10-has-background" key={hotkey.id} expandLabel={hotkey.accelerator || `${T.t("SETTINGS_HOTKEYS_TITLE")} #${idx + 1}`} content={
                     <div className="row hotkey-combo-input">
-                        <input placeholder={T.t("SETTINGS_HOTKEYS_PRESS_KEYS_HINT")} value={hotkey.accelerator} type="text" readOnly={true} onFocus={() => {
+                        <input aria-label={T.t("SETTINGS_HOTKEYS_PRESS_KEYS_HINT")} placeholder={T.t("SETTINGS_HOTKEYS_PRESS_KEYS_HINT")} value={hotkey.accelerator} type="text" readOnly={true} onFocus={() => {
                             this.recordingHotkeyId = hotkey.id
                             window.ipc.send("set-native-hotkey-recording", true)
                         }} onBlur={() => {
@@ -729,10 +729,13 @@ export default class SettingsWindow extends PureComponent {
                             window.ipc.send("set-native-hotkey-recording", false)
                         }} onKeyDown={
                             (e) => {
+                                // Let Tab and Shift+Tab move focus without replacing the shortcut.
+                                if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) return
                                 e.preventDefault()
                                 let key = cleanUpKeyboardKeys(e.key, e.keyCode)
                                 if (this.downKeys[key] === undefined) {
                                     this.downKeys[key] = true;
+                                    if (key === "Shift" && Object.keys(this.downKeys).length === 1) return
                                     hotkey.accelerator = getAccelerator(Object.keys(this.downKeys))
                                     this.updateHotkey(hotkey, idx);
                                 }
@@ -1841,7 +1844,7 @@ function AppProfile(props) {
     if (!profile.monitors) profile.monitors = {};
 
     return (
-        <SettingsOption title={<input type="text" placeholder={T.t("SETTINGS_PROFILES_NAME")} value={profile.name} onChange={e => updateValue("name", e.target.value)} style={{width:"100%"}}></input>} expandable={true} input={<a className="add-new button button-primary block" onClick={onDelete}>{ deleteIcon } <span>{T.t("GENERIC_DELETE")}</span></a>} className="appProfileItem win10-has-background" key={profile.id}>
+        <SettingsOption expandLabel={profile.name || T.t("SETTINGS_PROFILES_NAME")} title={<input type="text" placeholder={T.t("SETTINGS_PROFILES_NAME")} value={profile.name} onChange={e => updateValue("name", e.target.value)} style={{width:"100%"}}></input>} expandable={true} input={<a className="add-new button button-primary block" onClick={onDelete}>{ deleteIcon } <span>{T.t("GENERIC_DELETE")}</span></a>} className="appProfileItem win10-has-background" key={profile.id}>
             <SettingsChild content={
                 <>
                     <div className="feature-toggle-row">

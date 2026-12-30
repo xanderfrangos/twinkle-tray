@@ -96,3 +96,67 @@ test('contrast and manual VCP requests retain their original normalization', () 
     assert.equal(messages[0].value, 35)
     assert.equal(messages[1].value, 35)
 })
+
+// Exercise the actual throttle and both types of linked writes on a manual clock.
+function transition(linked = true) {
+    const { context, monitor, messages } = createContext({ linked })
+    const handlers = ast.program.body.filter(n => n.type === 'FunctionDeclaration' &&
+        ['updateBrightnessThrottle', 'flushBrightnessThrottle', 'transitionBrightness', 'canRestoreBrightness'].includes(n.id.name))
+    vm.runInContext(handlers.map(n => source.slice(n.start, n.end)).join('\n'), context)
+    context.settings.updateInterval = 100
+    context.settings.monitorFeatures.TEST['0x12'] = true
+    context.settings.monitorFeaturesSettings.TEST['0x12'] = { linked }
+    monitor.features['0x12'] = [20, 100]
+    monitor.brightnessType = 0x10
+    monitor.brightness = 20
+    const timers = []
+    let now = 1000
+    let interval
+    Object.assign(context, {
+        scaleFeature: require('../src/feature-utils').scaleFeature,
+        Date: { now: () => now }, brightnessThrottleTargets: new Map(),
+        recentlyWokeUp: false, isUserIdle: false, usesGammaSlider: () => false,
+        setInterval(fn) { interval = fn; return fn }, clearInterval() { interval = null },
+        setTimeout(fn) { timers.push(fn); return fn }, sendToAllWindows() {}
+    })
+    return {
+        context, monitor, messages,
+        tick(ms = 100) { now += ms; interval?.() },
+        flush(ms) { now += ms; timers.splice(0).forEach(fn => fn()) }
+    }
+}
+
+test('linked volume and contrast follow every step without cancelling a brightness transition', () => {
+    const { context, monitor, messages, tick } = transition()
+    context.transitionBrightness(23)
+    tick()
+    tick()
+    tick()
+    assert.equal(monitor.brightness, 23)
+    assert.equal(context.currentTransition, null)
+    for (const code of [0x62, 0x12]) {
+        assert.deepEqual(messages.filter(m => m.code === code).map(m => m.value), [21, 22, 23])
+    }
+})
+
+test('delayed linked writes keep the transition running when the throttle flushes', () => {
+    const { context, monitor, messages, tick, flush } = transition()
+    context.applyLinkedFeatures(monitor, 20)
+    context.transitionBrightness(23)
+    tick(50)
+    assert.equal(messages.length, 3)
+    flush(50)
+    assert.equal(messages.length, 5)
+    tick(50)
+    assert.equal(monitor.brightness, 22)
+})
+
+test('unlinked controls stay unchanged and a manual brightness edit still stops the transition', () => {
+    const { context, monitor, messages, tick } = transition(false)
+    context.transitionBrightness(23)
+    tick()
+    context.updateBrightnessThrottle(monitor.id, 40)
+    tick()
+    assert.equal(context.currentTransition, null)
+    assert.deepEqual(messages.map(m => m.brightness), [21, 40])
+})

@@ -100,7 +100,7 @@ test('only register the full shortcut, including for previously saved hotkeys', 
     const registered = []
     const context = {
         ...require('../src/hotkey-utils'),
-        settings: { hotkeys }, monitors: {}, sendToAllWindows() {},
+        settings: { hotkeys }, monitors: {}, panelOnce: false, sendToAllWindows() {},
         syncNativeBrightnessKeys() {}, nativeBrightnessKeysRegistered: true,
         nativeBrightnessAccelerators: { up: 'BrightnessUp', down: 'BrightnessDown' },
         globalShortcut: {

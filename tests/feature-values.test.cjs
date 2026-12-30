@@ -5,6 +5,7 @@ const vm = require('node:vm')
 const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 const { getFeatureRawRange, scaleFeature, unscaleFeature } = require(path.join(root, 'src/feature-utils'))
+const { scaleVolume, unscaleVolume } = require(path.join(root, 'src/volume-utils'))
 
 test('Min/Max are percentages of the reported maximum', () => {
     assert.deepEqual(getFeatureRawRange([0, 100], {}), [0, 100])
@@ -66,7 +67,7 @@ function createContext(features, featureSettings) {
     const monitor = { id: 'DISPLAY#TEST#ONE', hwid: ['DISPLAY', 'TEST', 'ONE'], key: 'ONE', type: 'ddcci', min: 0, max: 100, features }
     const enabled = Object.fromEntries(Object.keys(features).map(vcp => [vcp, true]))
     const context = {
-        scaleVolume() { throw new Error('unexpected volume') }, scaleFeature, Utils: require(path.join(root, 'src/Utils')),
+        scaleVolume() { throw new Error('unexpected volume') }, scaleFeature, unscaleFeature, Utils: require(path.join(root, 'src/Utils')),
         settings: { monitorFeaturesSettings: { TEST: featureSettings }, monitorFeatures: { TEST: enabled } },
         monitors: { ONE: monitor }, monitorsThread: { send: message => messages.push(message) },
         isWindowsUserIdle: false, currentTransition: null,
@@ -86,13 +87,14 @@ function hotkeys() {
         { '0x60': [17, [17, 144]], '0xD6': [1, 5], '0x12': [30, 100] },
         { '0x60': range, '0xD6': range, '0x12': { min: 20, max: 80 } })
     const handlers = ast.program.body.filter(n => n.type === 'FunctionDeclaration' &&
-        ['doHotkey', 'updateBrightnessThrottle', 'flushBrightnessThrottle'].includes(n.id.name))
+        ['doHotkey', 'offsetWithinLimits', 'minMax', 'vcpStr', 'updateBrightnessThrottle', 'flushBrightnessThrottle'].includes(n.id.name))
     vm.runInContext(handlers.map(n => source.slice(n.start, n.end)).join('\n'), context)
     let now = 1000
     const timers = []
     context.settings.updateInterval = 500
     Object.assign(context, {
         Date: { now: () => now }, lastRefreshMonitors: now, panelState: 'visible',
+        scaleVolume, unscaleVolume,
         doingHotkey: false, hotkeyThrottle: [], hotkeyCycleIndexes: [], brightnessThrottleTargets: new Map(),
         setTimeout(fn) { timers.push(fn); return fn },
         setRecentlyInteracted() {}, sendToAllWindows() {}, getVCP: async () => 17
@@ -119,6 +121,37 @@ test('power hotkeys write the power control and contrast still uses its range', 
     await press('powerState', { type: 'set', value: '5' })
     await press('contrast', { type: 'set', value: '25' })
     assert.deepEqual(messages.map(m => [m.code, m.value]), [[0xD6, 5], [0x12, 35]])
+})
+
+test('offset hotkeys step through the Min/Max range in the right direction', async () => {
+    const { context, monitor, messages, press, flush } = hotkeys()
+    const features = { volume: '0x62', contrast: '0x12', '0xE0': '0xE0' }
+    async function steps(target, limits, start, value, count, maximum = 100) {
+        const vcp = features[target]
+        context.settings.monitorFeaturesSettings.TEST[vcp] = limits
+        monitor.features[vcp] = [start, maximum]
+        // The display reports what was last sent to it
+        context.getVCP = async (display, code) => display.features[`0x${code.toString(16).toUpperCase()}`][0]
+        messages.length = 0
+        for (let i = 0; i < count; i++) {
+            await press(target, { type: 'offset', value })
+            flush()
+        }
+        return messages.map(m => m.value)
+    }
+    assert.deepEqual(await steps('volume', { min: 0, max: 50 }, 30, '10', 5), [35, 40, 45, 50, 50])
+    assert.deepEqual(await steps('volume', { min: 20, max: 100 }, 40, '-10', 4), [32, 24, 20, 20])
+    assert.deepEqual(await steps('contrast', { min: 20, max: 80 }, 50, '10', 2), [56, 62])
+    assert.deepEqual(await steps('0xE0', { min: 0, max: 50 }, 30, '10', 2), [35, 40])
+    // Small steps don't get stuck, and a value outside the range returns to it
+    assert.deepEqual(await steps('volume', { min: 0, max: 40 }, 20, '1', 3), [21, 22, 23])
+    assert.deepEqual(await steps('volume', { min: 0, max: 40 }, 20, '-1', 3), [19, 18, 17])
+    assert.deepEqual(await steps('volume', { min: 0, max: 50 }, 80, '-10', 1), [45])
+    // Min and Max are percentages of the display's maximum
+    assert.deepEqual(await steps('contrast', { min: 0, max: 50 }, 100, '10', 1, 200), [100])
+    assert.deepEqual(await steps('volume', { min: 0, max: 50 }, 60, '10', 2, 200), [70, 80])
+    // Without limits, the step is still added to the reading
+    assert.deepEqual(await steps('volume', { min: 0, max: 100 }, 30, '10', 2), [40, 50])
 })
 
 test('invalid selector values and feature codes do not reach the worker', async () => {

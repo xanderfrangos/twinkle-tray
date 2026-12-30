@@ -1256,19 +1256,42 @@ if (settings.forceLowPowerGPU) {
 }
 
 let writeSettingsTimeout = false
+let pendingSettingsFile = null
+
+// Replace the file only after the complete snapshot has been written.
+// On quit we can't wait for a timer or an outstanding asynchronous write.
+async function saveSettings(flush = false) {
+  if (!writeSettingsTimeout && !pendingSettingsFile) return
+  clearTimeout(writeSettingsTimeout)
+  writeSettingsTimeout = false
+  if (pendingSettingsFile && !flush) {
+    writeSettingsTimeout = setTimeout(saveSettings, 333)
+    return
+  }
+
+  const file = settingsPath + (pendingSettingsFile ? ".quit.tmp" : ".tmp")
+  pendingSettingsFile = file
+  try {
+    const data = JSON.stringify(settings, null, '\t')
+    if (flush) fs.writeFileSync(file, data)
+    else await fs.promises.writeFile(file, data)
+
+    // A synchronous save on quit supersedes an older write.
+    if (pendingSettingsFile === file) fs.renameSync(file, settingsPath)
+    else fs.unlinkSync(file)
+  } catch (e) {
+    try { fs.unlinkSync(file) } catch {}
+    debug.error("Couldn't save settings.", settingsPath, e)
+  } finally {
+    if (pendingSettingsFile === file) pendingSettingsFile = null
+  }
+}
+
 function writeSettings(newSettings = {}, processAfter = true, sendUpdate = true) {
   settings = Object.assign(settings, newSettings)
 
   if (!writeSettingsTimeout) {
-    writeSettingsTimeout = setTimeout(() => {
-      // Save new settings
-      try {
-        fs.writeFile(settingsPath, JSON.stringify(settings, null, '\t'), (e) => { if (e) debug.error(e) })
-      } catch (e) {
-        debug.error("Couldn't save settings.", settingsPath, e)
-      }
-      writeSettingsTimeout = false
-    }, 333)
+    writeSettingsTimeout = setTimeout(saveSettings, 333)
   }
 
   if (processAfter) processSettings(newSettings, sendUpdate);
@@ -4881,6 +4904,7 @@ app.on("activate", () => {
 });
 
 app.on('quit', () => {
+  saveSettings(true)
   restoreGammaRampsOnQuit()
   try {
     PowerEvents.unregisterPowerSettingNotifications()

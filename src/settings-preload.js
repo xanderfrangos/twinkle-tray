@@ -42,14 +42,22 @@ function sendSettings(newSettings = {}) {
     sendSettingsObj = Object.assign(sendSettingsObj, newSettings)
     if (!sendSettingsThrottle) {
         actuallySendSettings()
-        sendSettingsThrottle = setTimeout(() => {
-            actuallySendSettings()
-            sendSettingsThrottle = false
-        }, 500)
+        sendSettingsThrottle = setTimeout(flushSettings, 500)
     }
 }
 
+function flushSettings() {
+    clearTimeout(sendSettingsThrottle)
+    sendSettingsThrottle = false
+    if (Object.keys(sendSettingsObj).length) actuallySendSettings()
+}
+
+// Closing Settings also stops its timer, so send any last edits first.
+window.addEventListener('beforeunload', flushSettings)
+
 function sendSettingsImmediate(newSettings = {}) {
+    // An older queued edit must not overwrite a newer immediate one.
+    for (const key of Object.keys(newSettings)) delete sendSettingsObj[key]
     ipc.send('send-settings', {
         newSettings,
         sendUpdate: false
@@ -69,6 +77,9 @@ function requestSettings() {
 }
 
 function resetSettings() {
+    sendSettingsObj = {}
+    clearTimeout(sendSettingsThrottle)
+    sendSettingsThrottle = false
     ipc.send('reset-settings')
 }
 

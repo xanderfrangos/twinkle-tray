@@ -233,9 +233,9 @@ function queuedCommandTarget(data) {
 function queuedCommandTargetsCurrentMonitor(data) {
   if (data.type === "brightness" || data.type === "sdr" || data.type === "gamma") {
     if (!data.id) return true
-    return Object.values(monitors || {}).some(monitor =>
-      monitor?.id === data.id || monitor?.id?.indexOf(data.id) >= 0
-    )
+    // Queued writes already have a full ID. A longer ID can belong to a
+    // different display left behind after a refresh.
+    return Object.values(monitors || {}).some(monitor => monitor?.id === data.id)
   }
   if (data.type === "vcp" || data.type === "getVCP") {
     return Object.values(monitors || {}).some(monitor =>
@@ -3456,9 +3456,9 @@ function updateBrightness(index, newLevel, useCap = true, vcpValue = "brightness
 
     let monitor = false
     if (typeof index == "string" && index * 1 != index) {
-      monitor = Object.values(monitors).find((display) => {
-        return display?.id?.indexOf(index) === 0
-      })
+      const displays = Object.values(monitors)
+      monitor = displays.find(display => display?.id === index)
+        ?? displays.find(display => display?.id?.startsWith(index))
     } else {
       if (index >= Object.keys(monitors).length) {
         console.log("updateBrightness: Invalid monitor")
@@ -6382,10 +6382,11 @@ function handleCommandLine(event, argv, directory, additionalData) {
 
         // Get display by ID (partial or whole)
         if (arg.indexOf("--monitorid=") === 0) {
-          const monID = Object.keys(monitors).find(id => {
-            return id.toLowerCase().indexOf(arg.substring(12)) >= 0
-          })
-          display = monitors[monID]
+          const searchID = arg.substring(12).trim()
+          const ids = Object.keys(monitors)
+          const monID = ids.find(id => id.toLowerCase() === searchID)
+            ?? ids.find(id => id.toLowerCase().includes(searchID))
+          display = searchID && monitors[monID]
         }
 
         // Run on all displays
@@ -6575,10 +6576,11 @@ const handleClientMessage = async (message, remote) => {
 
     const findMonitor = monitor => {
       try {
-        const searchID = monitor.toLowerCase()
-        const monID = Object.keys(monitors).find(id => {
-          return id.toLowerCase().indexOf(searchID) >= 0
-        })
+        const searchID = monitor.trim().toLowerCase()
+        if (!searchID) return false
+        const ids = Object.keys(monitors)
+        const monID = ids.find(id => id.toLowerCase() === searchID)
+          ?? ids.find(id => id.toLowerCase().includes(searchID))
         return monitors[monID]
       } catch (e) { return false }
     }

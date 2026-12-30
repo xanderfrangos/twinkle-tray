@@ -137,7 +137,8 @@ function setSoftwareBrightness(monitor, brightness) {
 function setGammaBrightness(brightness, id) {
     if (!monitors || !id) return false
 
-    const monitor = Object.values(monitors).find(mon => mon.id?.indexOf(id) >= 0)
+    const displays = Object.values(monitors)
+    const monitor = displays.find(mon => mon.id === id) ?? displays.find(mon => mon.id?.includes(id))
     if (!monitor) return false
 
     const applied = setSoftwareBrightness(monitor, brightness)
@@ -1785,7 +1786,8 @@ function setSDRBrightness(brightness, id) {
 function setBrightness(brightness, id) {
     try {
         if (id) {
-            let monitor = Object.values(monitors).find(mon => mon.id?.indexOf(id) >= 0)
+            const displays = Object.values(monitors)
+            const monitor = displays.find(mon => mon.id === id) ?? displays.find(mon => mon.id?.includes(id))
             if(monitor) {
                 // Check if user has set a custom brightness VCP code for this monitor
                 const hasCustomBrightnessVCP = monitor.hwid && ddcBrightnessVCPs[monitor.hwid[1]]

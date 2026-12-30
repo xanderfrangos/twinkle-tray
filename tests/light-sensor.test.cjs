@@ -11,7 +11,8 @@ const start = listeners.body.body.find(node => node.expression?.callee?.object?.
 // Use the callback registered by the main process without starting Electron.
 function registerBrightnessCallback(sensor, writes) {
     const context = {
-        isWindowsUserIdle: true, settings: {}, monitors: {}, sendToAllWindows() {}, writeSettings() {},
+        isWindowsUserIdle: true, userIdleDimmed: false,
+        settings: {}, monitors: {}, sendToAllWindows() {}, writeSettings() {},
         lightSensor: { start(settings, monitors, send, update) { sensor.updateBrightnessThrottle = update } },
         updateBrightnessThrottle(id, level, useCap, sendUpdate) {
             // The throttle normally returns true on an immediate write, even
@@ -63,6 +64,21 @@ for (const [file, name] of [
         read(450)
         read(450)
         assert.deepEqual(writes, [['B', 75, true, false]])
+    })
+
+    test(name + ' keeps idle dimming in effect until brightness is restored', () => {
+        const { sensor, writes, read } = createSensor(file, name)
+        const app = registerBrightnessCallback(sensor, writes)
+        sensor.monitors = { wide: { id: 'B' } }
+        app.isWindowsUserIdle = false
+        read(300)
+        app.userIdleDimmed = true
+        read(450)
+        assert.deepEqual(writes, [['B', 50, true, false]])
+        app.userIdleDimmed = false
+        read(450)
+        read(450)
+        assert.deepEqual(writes, [['B', 50, true, false], ['B', 75, true, false]])
     })
 
     test(name + ' filters repeated brightness values using each display’s lux range', () => {

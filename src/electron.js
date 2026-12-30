@@ -5618,9 +5618,9 @@ function addEventListeners() {
   pauseMouseEvents(true)
 
   lightSensor.start(settings.lightSensor, monitors, sendToAllWindows, (...args) => {
-    // updateBrightness drops writes while the displays are off. Let the
-    // sensor retry on its next poll, even if the lux reading hasn't changed.
-    if (isWindowsUserIdle) return false
+    // Don't undo idle dimming or cache a reading while displays are off.
+    // Returning false lets the sensor retry the same lux after restoration.
+    if (isWindowsUserIdle || userIdleDimmed) return false
     updateBrightnessThrottle(...args)
     return true // A throttled write is accepted even when it runs later.
   }, writeSettings)

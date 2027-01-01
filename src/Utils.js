@@ -111,8 +111,8 @@ module.exports = {
             }
 
             // DDC/CI command
-            if (arg.indexOf("--vcp=") === 0 && arg.indexOf(":")) {
-                validArgs.VCP = true
+            if (arg.startsWith("--vcp=")) {
+                validArgs.VCP = !!parseVCPArgument(arg.substring(6))
             }
 
             // Show overlay
@@ -166,7 +166,10 @@ module.exports = {
                 console.log("\x1b[41mMissing monitor argument.\x1b[0m")
                 failed = true
             }
-            if (args.Brightness === undefined && !args.VCP && !args.UseTime) {
+            if (args.VCP === false) {
+                console.log("Invalid VCP argument. Expected --VCP=code:value.")
+                failed = true
+            } else if (args.Brightness === undefined && !args.VCP && !args.UseTime) {
                 console.log("\x1b[41mMissing brightness argument.\x1b[0m")
                 failed = true
             }
@@ -226,6 +229,7 @@ Flag to show brightness levels in the panel
         0xD6: "powerState",
         0x62: "volume"
     },
+    parseVCPArgument,
     upgradeAdjustmentTimes,
     getVersionValue,
     lerp,
@@ -233,6 +237,16 @@ Flag to show brightness levels in the panel
     getCalibratedValue
 }
 
+
+// The second instance reports command validity, but the running instance
+// performs the write. Both must reject partial numbers and missing values.
+function parseVCPArgument(argument) {
+    const parts = argument.trim().replace(/^"(.+)"$/, "$1").split(":")
+    if (parts.length !== 2 || !parts.every(part => /^(?:\d+|0x[\da-f]+)$/i.test(part.trim()))) return false
+    const [code, value] = parts.map(Number)
+    if (code < 1 || code > 0xFF || value > 0xFFFF) return false
+    return { code, value }
+}
 
 function upgradeAdjustmentTimes(times = []) {
     const newTimes = []

@@ -302,6 +302,7 @@ function getKnownDisplays(knownDisplaysPath) {
  */
 function getCalibratedValue(value, calibrationPoints = [], reverse = false) {
     // Ensure value is within 0–100
+    const validReading = Number.isFinite(value);
     value = Math.max(0, Math.min(100, value));
 
     // Add default start and end points if not provided
@@ -347,8 +348,15 @@ function getCalibratedValue(value, calibrationPoints = [], reverse = false) {
                 return p1.input + ratio * (p2.input - p1.input);
             }
         }
-        // Fallback
-        return value;
+        // Rounding can put the reading just outside the calibrated range.
+        // The closest output can be at either end or at an interior point.
+        if (!validReading) return value;
+        let nearest = points[0];
+        for (const point of points) {
+            if (!Number.isFinite(point.output) || !Number.isFinite(point.input)) return value;
+            if (Math.abs(point.output - value) < Math.abs(nearest.output - value)) nearest = point;
+        }
+        return nearest.input;
     } else {
         // Forward mapping: input -> output
         if (value === 0 && points.length > 0 && points[0].input === 0) {

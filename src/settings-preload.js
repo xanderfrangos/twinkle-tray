@@ -203,7 +203,7 @@ ipc.on('localization-updated', (event, localization) => {
 
 const processTheme = (event, theme) => {
     try {
-        window.theme = (theme.SystemUsesLightTheme == 0 ? "dark" : "light")
+        window.theme = ((theme.AppsUseLightTheme ?? theme.SystemUsesLightTheme) == 0 ? "dark" : "light")
         window.document.body.dataset["systemTheme"] = (theme.SystemUsesLightTheme == 0 ? "dark" : "light")
         window.document.body.dataset["theme"] = (settings.theme == "dark" || settings.theme == "light" ? settings.theme : window.theme)
         window.document.body.dataset["transparent"] = (theme.EnableTransparency == 0 || theme.UseAcrylic == 0 ? "false" : "true")

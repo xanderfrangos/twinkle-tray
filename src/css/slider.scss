@@ -177,6 +177,10 @@
 
 // Windows 11 style
 body[data-is-win11="true"]:not(.ignoreWin11) {
+    --slider-accent: var(--system-accent-dark1);
+    &[data-theme="dark"] {
+        --slider-accent: var(--system-accent-light2);
+    }
 
     .input--range {
     
@@ -184,10 +188,7 @@ body[data-is-win11="true"]:not(.ignoreWin11) {
             height: 4px;
             border-radius: 50px;
             margin-top: 0px;
-            background-color: var(--system-accent-dark1);
-            @media screen and (prefers-color-scheme: dark) {
-                background-color: var(--system-accent-light2);
-            }
+            background-color: var(--slider-accent);
         }
     
         .rangeGroup {
@@ -213,7 +214,7 @@ body[data-is-win11="true"]:not(.ignoreWin11) {
                 height: 10px;
                 width: 10px;
                 border-radius: 50px;
-                background-color: var(--system-accent-dark1);
+                background-color: var(--slider-accent);
                 margin-top: -3px;
 
                 transform: scale(1);
@@ -224,9 +225,6 @@ body[data-is-win11="true"]:not(.ignoreWin11) {
 
                 transition: box-shadow 0.15s, transform 0.15s;
                 will-change: box-shadow, transform;
-                @media screen and (prefers-color-scheme: dark) {
-                    background-color: var(--system-accent-light2);
-                }
                 &:hover {
                     box-shadow: 0 0 0 2px var(--slider-thumb-border), 0 0.5px 3px 0 rgba(0, 0, 0, 0.603);
                     transform: scale(1.3);

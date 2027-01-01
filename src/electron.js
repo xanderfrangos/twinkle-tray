@@ -1287,10 +1287,7 @@ function processSettings(newSettings = {}, sendUpdate = true) {
     settings.settingsVer = "v" + appVersion
     settings.settingsBuild = appBuild
 
-    if (settings.theme) {
-      nativeTheme.themeSource = determineTheme(settings.theme)
-      sendToAllWindows('theme-settings', lastTheme)
-    }
+    if (settings.theme) updateNativeTheme()
 
     handleAccentChange()
 
@@ -1505,6 +1502,8 @@ function processSettings(newSettings = {}, sendUpdate = true) {
   }
 
   if (sendUpdate) sendToAllWindows('settings-updated', settings);
+  // The renderers need the new theme override before applying the Windows colors.
+  if (settings.theme) sendToAllWindows('theme-settings', lastTheme)
   if (shouldRefreshMonitors) {
     refreshMonitors(true, true)
   } else if (shouldReadBrightness) {
@@ -2288,14 +2287,25 @@ function minMax(value, min = 0, max = 100) {
   return out;
 }
 
-function determineTheme(themeName) {
-  theme = themeName.toLowerCase()
+function determineTheme(themeName, useLightTheme) {
+  const theme = String(themeName).toLowerCase()
   if (theme === "dark" || theme === "light") return theme;
-  if (lastTheme && lastTheme.SystemUsesLightTheme) {
-    return "light"
-  } else {
-    return "dark"
-  }
+  if (useLightTheme == null) return "system"
+  return useLightTheme == 0 ? "dark" : "light"
+}
+
+function updateNativeTheme(theme = lastTheme) {
+  // Let Electron track the Windows app mode unless automatic updates are disabled.
+  const appMode = theme?.AppsUseLightTheme
+  const fixedMode = appMode == null ? theme?.SystemUsesLightTheme : (settings.disableThemeChanges ? appMode : undefined)
+  const source = determineTheme(settings.theme, fixedMode)
+  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source
+}
+
+function getPanelAcrylicColor() {
+  if (lastTheme?.ColorPrevalence) return getAccentColors().dark + "D0"
+  const panelTheme = determineTheme(settings.theme, lastTheme?.SystemUsesLightTheme)
+  return panelTheme === "light" ? "#DBDBDBDD" : "#292929DD"
 }
 
 function enableStartup(appName, appPath) {
@@ -2562,6 +2572,7 @@ async function getThemeRegistry() {
     }
   }
 
+  if (settings.theme) updateNativeTheme(themeSettings)
   // Send it off!
   sendToAllWindows('theme-settings', themeSettings)
   lastTheme = themeSettings
@@ -3994,11 +4005,7 @@ ipcMain.on('blur-panel', () => {
 
 ipcMain.on('show-acrylic', () => {
   if (settings.useAcrylic && !settings.useNativeAnimation) {
-    if (lastTheme && lastTheme.ColorPrevalence) {
-      tryVibrancy(mainWindow, { theme: getAccentColors().dark + (settings.useAcrylic ? "D0" : "70"), effect: (settings.useAcrylic ? "acrylic" : "blur") })
-    } else {
-      tryVibrancy(mainWindow, { theme: (lastTheme && nativeTheme.themeSource === "light" ? (settings.useAcrylic ? "#DBDBDBDD" : "#DBDBDB70") : (settings.useAcrylic ? "#292929DD" : "#29292970")), effect: (settings.useAcrylic ? "acrylic" : "blur") })
-    }
+    tryVibrancy(mainWindow, { theme: getPanelAcrylicColor(), effect: "acrylic" })
   } else {
     tryVibrancy(mainWindow, false)
     mainWindow.setBackgroundColor("#00000000")
@@ -4634,11 +4641,7 @@ function showPanel(show = true, height = 300) {
 
     if (settings.useNativeAnimation && settings.useAcrylic && lastTheme.EnableTransparency) {
       // Acrylic + Native Animation
-      if (lastTheme && lastTheme.ColorPrevalence) {
-        tryVibrancy(mainWindow, { theme: getAccentColors().dark + (settings.useAcrylic ? "D0" : "70"), effect: (settings.useAcrylic ? "acrylic" : "blur") })
-      } else {
-        tryVibrancy(mainWindow, { theme: (lastTheme && lastTheme.SystemUsesLightTheme ? (settings.useAcrylic ? "#DBDBDBDD" : "#DBDBDB70") : (settings.useAcrylic ? "#292929DD" : "#29292970")), effect: (settings.useAcrylic ? "acrylic" : "blur") })
-      }
+      tryVibrancy(mainWindow, { theme: getPanelAcrylicColor(), effect: "acrylic" })
       startPanelAnimation()
     } else {
       // No blur, or CSS Animation

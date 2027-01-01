@@ -6618,6 +6618,11 @@ const handleClientMessage = async (message, remote) => {
       const getMonitorProperty = (monitor, property) => {
         try {
           const { features } = monitor
+          // Discovery stores [current, maximum] by VCP code. Older snapshots
+          // may still use the feature name.
+          const contrast = features?.["0x12"] ?? features?.contrast
+          const powerState = features?.["0xD6"] ?? features?.powerState
+          const volume = features?.["0x62"] ?? features?.volume
           switch (property) {
             case "brightness": return monitor.brightness;
             case "maxbrightness": return monitor.brightnessMax;
@@ -6632,12 +6637,12 @@ const handleClientMessage = async (message, remote) => {
             case "connector": return monitor.connector;
             case "serial": return monitor.serial;
             case "order": return monitor.order;
-            case "contrast": return (features.contrast ? features.contrast[0] : -1);
-            case "maxcontrast": return (features.contrast ? features.contrast[1] : -1);
-            case "powerstate": return (features.powerState ? features.powerState[0] : -1);
-            case "maxpowerstate": return (features.powerState ? features.powerState[1] : -1);
-            case "volume": return (features.volume ? features.volume[0] : -1);
-            case "maxvolume": return (features.volume ? features.volume[1] : -1);
+            case "contrast": return contrast?.[0] ?? -1;
+            case "maxcontrast": return contrast?.[1] ?? -1;
+            case "powerstate": return powerState?.[0] ?? -1;
+            case "maxpowerstate": return powerState?.[1] ?? -1;
+            case "volume": return volume?.[0] ?? -1;
+            case "maxvolume": return volume?.[1] ?? -1;
             default: throw("Invalid property!");
           }
         } catch (e) {

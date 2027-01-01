@@ -20,14 +20,39 @@ function setup() {
     monitors.incomplete.hwid = null
     const writes = []
     const handle = vm.runInNewContext(code + '\nhandleClientMessage', {
-        monitors, settings: { hideDisplays: { hidden: true }, disableDDCDisplays: { blocked: true } },
+        monitors, settings: { udpKey: 'test', hideDisplays: { hidden: true }, disableDDCDisplays: { blocked: true } },
         monitorsThread: { send: data => writes.push(structuredClone(data)) },
         updateBrightnessThrottle: (id, value) => writes.push({ type: 'brightness', id, value }),
         sendToAllWindows() {}
     })
-    const send = options => handle(JSON.stringify({ type: 'set', monitor: 'all', ...options }))
+    const send = (options, remote) => handle(JSON.stringify({ type: 'set', monitor: 'all', ...options }), remote)
     return { send, monitors, writes }
 }
+
+test('pipe and UDP property reads use the current and maximum values reported by the display', async () => {
+    const { send, monitors, writes } = setup()
+    // Display discovery stores these pairs by VCP code, in raw display units.
+    monitors.left.features = { '0x12': [41, 99], '0x62': [0, 255], '0xD6': [1, 5] }
+    for (const remote of [undefined, {}]) {
+        const read = property => send({ type: 'get', monitor: 'left', property, key: 'test' }, remote)
+        assert.deepEqual(await Promise.all([
+            'contrast', 'maxcontrast', 'volume', 'maxvolume', 'powerstate', 'maxpowerstate'
+        ].map(read)), [41, 99, 0, 255, 1, 5])
+    }
+    assert.deepEqual(writes, [])
+})
+
+test('missing readings return -1 and legacy names remain a fallback', async () => {
+    const { send, monitors } = setup()
+    const read = property => send({ type: 'get', monitor: 'left', property })
+    assert.equal(await read('volume'), -1)
+    monitors.left.features = { contrast: [14, 90], '0x62': false, '0xD6': [4] }
+    assert.equal(await read('maxcontrast'), 90)
+    assert.equal(await read('volume'), -1)
+    assert.equal(await read('maxpowerstate'), -1)
+    monitors.left.features['0x12'] = [0, 100]
+    assert.equal(await read('contrast'), 0)
+})
 
 test('all-display commands send the requested VCP without changing brightness', async () => {
     for (const [vcp, code, value] of [

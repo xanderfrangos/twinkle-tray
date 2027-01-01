@@ -5898,8 +5898,9 @@ let lastIdleTime = 0
 const idleBrightnessEdits = new Set()
 
 function getIdleSettingValue() {
-  const detectIdleTime = (parseInt(settings.detectIdleTimeSeconds) + (settings.detectIdleTimeMinutes * 60))
-  return detectIdleTime
+  // Use the same three-minute fallback for idle entry and wake when dimming is off.
+  if (!settings.detectIdleTimeEnabled) return 180
+  return parseInt(settings.detectIdleTimeSeconds) + settings.detectIdleTimeMinutes * 60
 }
 
 function idleCheckLong() {
@@ -5907,7 +5908,7 @@ function idleCheckLong() {
   //if(powerMonitor.onBatteryPower) return false;
   const idleTime = powerMonitor.getSystemIdleTime()
   lastIdleTime = idleTime
-  if (idleTime >= (settings.detectIdleTimeEnabled ? getIdleSettingValue() : 180) && !isUserIdle) {
+  if (idleTime >= getIdleSettingValue() && !isUserIdle) {
     startIdleCheckShort()
   }
 }

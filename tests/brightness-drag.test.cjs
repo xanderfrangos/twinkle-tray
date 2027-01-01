@@ -62,7 +62,12 @@ function mount(t, updateInterval, readyAfter = 500) {
         setValue.call(input, String(level))
         input.dispatchEvent(new window.Event('input', { bubbles: true }))
     })
-    return { tick, drag, writes, rate: ms => React.act(() => { emit('settingsUpdated', { updateInterval: ms }) }) }
+    const refresh = (brightness, id = 'A') => React.act(() => {
+        window.allMonitors = brightness == null ? {} : { A: { ...monitors.A, id, brightness } }
+        emit('monitorsUpdated', window.allMonitors)
+    })
+    const settings = changes => React.act(() => { emit('settingsUpdated', { updateInterval, ...changes }) })
+    return { tick, drag, writes, refresh, settings, rate: ms => settings({ updateInterval: ms }) }
 }
 
 test('continuous dragging sends the latest level at the configured rate and the final level once (#1164)', t => {
@@ -132,4 +137,43 @@ test('a quick change before initialization survives dismissal', t => {
     drag(38)
     show(false)
     assert.deepEqual(writes, [['A', 38]])
+})
+
+test('a monitor update cannot replace a pending slider change during a slow update interval', t => {
+    const { tick, drag, writes, refresh } = mount(t, 2000)
+    drag(75)
+    tick(1100)
+    refresh(30)
+    assert.equal(document.querySelector('input[type=range]').value, '75')
+    tick(900)
+    assert.deepEqual(writes, [['A', 75]])
+    refresh(42)
+    assert.equal(document.querySelector('input[type=range]').value, '42')
+})
+
+test('a display reusing a key never receives the original slider change on dismissal', t => {
+    const { drag, writes, refresh } = mount(t, 500)
+    drag(70)
+    refresh(40, 'replacement')
+    visibility(writes)(false)
+    assert.deepEqual(writes, [])
+})
+
+test('a removed display does not replay its edit on reconnect', t => {
+    const { tick, drag, writes, refresh } = mount(t, 500)
+    drag(70)
+    refresh(null)
+    refresh(45)
+    tick(500)
+    assert.deepEqual(writes, [])
+})
+
+test('a remap after a completed drag uses the latest reading', t => {
+    const { tick, drag, writes, refresh, settings } = mount(t, 500)
+    drag(70)
+    tick(1200)
+    settings({ remaps: { A: { min: 10, max: 90 } } })
+    refresh(40)
+    tick(500)
+    assert.deepEqual(writes, [['A', 70], ['A', 40]])
 })

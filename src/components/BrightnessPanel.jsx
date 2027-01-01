@@ -57,10 +57,8 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   const SLIDER_IN_USE_MS = 1000
 
   const markSliderInUse = (key, level) => {
-    sliderInUse.current[key] = { level, until: Date.now() + SLIDER_IN_USE_MS }
+    sliderInUse.current[key] = { id: state.monitors[key].id, level, pending: true, until: Date.now() + SLIDER_IN_USE_MS }
   }
-
-  const isSliderInUse = (key) => (sliderInUse.current[key]?.until > Date.now())
 
   const isLinkedDisplay = (monitor) => state.hideDisplays?.[monitor.key] !== true && isAdjustableDisplay(monitor)
 
@@ -97,11 +95,18 @@ const BrightnessPanel = memo(function BrightnessPanel() {
   // Update monitor info
   const recievedMonitors = (e) => {
     let newMonitors = { ...e.detail }
-    // New data can be behind the slider the user is moving (it was sent up
-    // to one update interval ago), so keep their level for those monitors.
-    for (const key in newMonitors) {
-      if (isSliderInUse(key) && newMonitors[key]) {
-        newMonitors[key] = { ...newMonitors[key], brightness: sliderInUse.current[key].level }
+    // A slow update interval can outlast the short drag guard. Keep unsent
+    // edits until the next write, but never transfer them to another display.
+    for (const key in sliderInUse.current) {
+      const edit = sliderInUse.current[key]
+      const monitor = newMonitors[key]
+      if (!monitor || monitor.id !== edit.id) {
+        changedMonitors.current.delete(key)
+        delete sliderInUse.current[key]
+      } else if (edit.pending || edit.until > Date.now()) {
+        newMonitors[key] = { ...monitor, brightness: edit.level }
+      } else {
+        delete sliderInUse.current[key]
       }
     }
     // Reset panel height so it's recalculated
@@ -183,7 +188,9 @@ const BrightnessPanel = memo(function BrightnessPanel() {
       changedMonitors.current = new Set()
       try {
         for (let idx in monitors) {
-          if (changed.has(idx) && isAdjustableDisplay(monitors[idx])) {
+          if (!changed.has(idx)) continue
+          if (sliderInUse.current[idx]) sliderInUse.current[idx].pending = false
+          if (isAdjustableDisplay(monitors[idx])) {
             window.updateBrightness(monitors[idx].id, monitors[idx].brightness)
           }
         }

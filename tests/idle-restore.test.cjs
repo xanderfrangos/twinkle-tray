@@ -12,7 +12,7 @@ const script = new vm.Script(nodes.filter(n => n.type === 'FunctionDeclaration' 
     (n.type === 'VariableDeclaration' && ['idleBrightnessEdits', 'brightnessThrottleTargets'].includes(n.declarations[0].id.name))
 ).map(n => source.slice(n.start, n.end)).join('\n'))
 
-async function setup(dim = false, beforeIdle = () => {}) {
+function createApp(dim) {
     const display = (id, brightness) => ({ id, key: id, type: 'software', brightness, min: 0, max: 100 })
     const timers = new Map()
     const writes = []
@@ -39,19 +39,66 @@ async function setup(dim = false, beforeIdle = () => {}) {
         normalizeBrightness: level => level, shouldSkipDisplay: () => false,
         usesGammaSlider: () => false, usesExtendedMinimum: () => false
     })
-    beforeIdle(app)
-    await app.startIdleCheckShort()
-    app.idleCheckShort()
-    idle = 0
-    writes.length = 0
     return {
         app, writes, saved: () => JSON.parse(saved),
+        setIdle(seconds) { idle = seconds },
         slide: level => app.ipcMain.emit('update-brightness', {}, { index: 'left', level }),
         run(ms) {
             for (const [fn, delay] of [...timers]) if (ms === delay && timers.delete(fn)) fn()
         }
     }
 }
+
+async function setup(dim = false, beforeIdle = () => {}) {
+    const state = createApp(dim)
+    beforeIdle(state.app)
+    await state.app.startIdleCheckShort()
+    state.app.idleCheckShort()
+    state.setIdle(0)
+    state.writes.length = 0
+    return state
+}
+
+test('disabled dimming does not mistake continued inactivity for input at three minutes', async () => {
+    for (const minutes of [5, 30]) {
+        const { app, setIdle, writes, run } = createApp(false)
+        app.settings.detectIdleTimeMinutes = minutes
+        let checks = 0
+        app.applyCurrentAdjustmentEvent = () => { checks++; return false }
+        setIdle(179)
+        app.idleCheckLong()
+        assert.equal(app.isUserIdle, false)
+        setIdle(180)
+        app.idleCheckLong()
+        await new Promise(resolve => setImmediate(resolve))
+        assert.equal(app.isUserIdle, true)
+        setIdle(181)
+        app.idleCheckShort()
+        assert.deepEqual(writes, [])
+        assert.equal(checks, 0)
+
+        setIdle(0)
+        app.idleCheckShort()
+        run(9000)
+        assert.equal(checks, 2)
+        assert.deepEqual(writes, [['left', 60], ['right', 45], ['left', 60], ['right', 45]])
+        assert.equal(app.isUserIdle, false)
+    }
+})
+
+test('enabled dimming still waits for the configured delay', async () => {
+    const { app, setIdle, writes } = createApp(true)
+    app.settings.detectIdleTimeMinutes = 5
+    setIdle(299)
+    app.idleCheckLong()
+    assert.equal(app.isUserIdle, false)
+    setIdle(300)
+    app.idleCheckLong()
+    await new Promise(resolve => setImmediate(resolve))
+    app.idleCheckShort()
+    assert.deepEqual(writes, [['left', 0], ['right', 0]])
+    assert.equal(app.userIdleDimmed, true)
+})
 
 test('a change before the wake poll survives both restores, including zero (#1354)', async () => {
     const { app, slide, run, saved, writes } = await setup()

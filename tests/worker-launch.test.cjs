@@ -7,10 +7,14 @@ const vm = require('node:vm')
 // Exercise worker startup without spawning a child process or querying WMI.
 const source = fs.readFileSync(require.resolve('../src/electron.js'), 'utf8')
 const nodes = require('@babel/parser').parse(source, { allowReturnOutsideFunction: true }).program.body
+const extractedFunctions = ['doWMIBridgeTest', 'startMonitorThread', 'recoverMonitorThread', 'handleMonitorThreadFailure',
+    'waitForMonitorThreadReady', 'monitorThreadEpisodeHealthy']
+const extractedDeclarations = ['monitorsThread', 'MONITOR_THREAD_MAX_RETRY_DELAY_MS', 'MONITOR_THREAD_DIALOG_DELAY_MS',
+    'monitorThreadFailures', 'monitorThreadRetryDelayMs', 'monitorThreadRetryNotBefore',
+    'monitorThreadDialogTimer', 'monitorThreadDialogShown']
 const script = new vm.Script(nodes.filter(n =>
-    n.declarations?.[0]?.id.name === 'monitorsThread' ||
-    ['doWMIBridgeTest', 'startMonitorThread', 'recoverMonitorThread', 'handleMonitorThreadFailure',
-        'waitForMonitorThreadReady'].includes(n.id?.name))
+    extractedDeclarations.includes(n.declarations?.[0]?.id.name) ||
+    extractedFunctions.includes(n.id?.name))
     .map(n => source.slice(n.start, n.end)).join('\n') + '\nthis.worker = monitorsThread')
 
 function denied() { throw Object.assign(new Error('spawn EPERM'), { code: 'EPERM' }) }
@@ -75,7 +79,7 @@ test('a command is released when the worker cannot start or exits before ready',
 
 test('a synchronous worker launch failure allows a replacement to become ready', async () => {
     let calls = 0
-    const { app, child, dialogs, messages } = setup(child => ++calls === 1 ? denied() : child)
+    const { app, child, dialogs, messages, timers } = setup(child => ++calls === 1 ? denied() : child)
     assert.equal(app.startMonitorThread(), false)
     assert.equal(app.monitorsThreadStarting, false)
     const recovery = app.monitorThreadRecoveryPromise
@@ -83,18 +87,24 @@ test('a synchronous worker launch failure allows a replacement to become ready',
     child.emit('message', { type: 'ready' })
     assert.equal(await recovery, true)
     assert.equal(calls, 2)
-    assert.deepEqual(dialogs, ['spawn EPERM'])
+    // The dialog waits for proof of health; a completed refresh from the
+    // replacement cancels it, so a transient failure stays silent.
+    child.emit('message', { type: 'refreshMonitors' })
+    ;[...timers].forEach(fn => fn())
+    assert.deepEqual(dialogs, [])
     assert.equal(await app.worker.sendNow({ type: 'refreshMonitors' }), true)
     assert.equal(messages.at(-1), 'refreshMonitors')
 })
 
 test('persistent failure stops after the recovery attempt and leaves startup retryable', async () => {
     let calls = 0
-    const { app, dialogs } = setup(() => { calls++; denied() })
+    const { app, dialogs, timers } = setup(() => { calls++; denied() })
     assert.equal(await app.worker.sendNow({ type: 'refreshMonitors' }), false)
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(calls, 2)
     assert.equal(app.monitorsThreadStarting, false)
     assert.equal(app.monitorThreadRecoveryPromise, false)
+    // The dialog waits a beat; while failures keep coming it fires once.
+    ;[...timers].forEach(fn => fn())
     assert.deepEqual(dialogs, ['spawn EPERM'])
 })

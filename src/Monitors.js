@@ -167,7 +167,7 @@ function restoreSoftwareBrightness() {
 function deepCopy(obj) {
     try {
         return JSON.parse(JSON.stringify(obj))
-    } catch(e) {
+    } catch {
         return false
     }
 }
@@ -361,7 +361,7 @@ function checkForDDCCrashEvidence() {
             if (sentinelFs.existsSync(unstableDDCPath)) {
                 unstableDDC = JSON.parse(sentinelFs.readFileSync(unstableDDCPath, "utf8")) || {}
             }
-        } catch (e) {
+        } catch {
             unstableDDC = {}
         }
 
@@ -370,7 +370,7 @@ function checkForDDCCrashEvidence() {
         let evidence = {}
         try {
             evidence = JSON.parse(sentinelFs.readFileSync(sentinelPath, "utf8")) || {}
-        } catch (e) { }
+        } catch { }
         sentinelFs.unlinkSync(sentinelPath)
 
         console.log("\x1b[41mA previous session died during a DDC/CI operation. Downgrading DDC/CI validation to \"fast\".\x1b[0m", evidence)
@@ -410,13 +410,13 @@ function getDDCSafetyReport() {
 function ddcSentinelStart(stage, monitor = false) {
     try {
         sentinelFs.writeFileSync(sentinelPath, JSON.stringify({ stage, monitor, time: Date.now() }))
-    } catch (e) { }
+    } catch { }
 }
 
 function ddcSentinelEnd() {
     try {
         sentinelFs.unlinkSync(sentinelPath)
-    } catch (e) { }
+    } catch { }
 }
 
 function withDDCSentinel(stage, monitor, operation) {
@@ -431,11 +431,35 @@ function withDDCSentinel(stage, monitor, operation) {
     }
 }
 
-// A graceful exit mid-operation isn't crash evidence.
-process.on('exit', ddcSentinelEnd)
+// A graceful exit mid-operation isn't crash evidence. A crash that goes
+// through the platform crash reporter can still run exit handlers with a
+// non-zero code, so only a clean exit clears the sentinel; anything else
+// leaves the evidence for the next worker.
+process.on('exit', (code) => {
+    if (code === 0) ddcSentinelEnd()
+})
+
+// Unbuffered stage checkpoints for crash localization. A native crash takes
+// the stdout pipe with it, so the session log can't show where a dying
+// worker was; a file written with appendFileSync survives and its last
+// ENTER line names the stage that was in flight.
+let stageCheckpointPath = false
+function checkpointFile() {
+    if (!stageCheckpointPath) stageCheckpointPath = sentinelPathModule.join(sentinelDir, "monitors-stages.log")
+    return stageCheckpointPath
+}
+function checkpointRefreshStart() {
+    try {
+        sentinelFs.writeFileSync(checkpointFile(), `refresh start ${Date.now()}\n`)
+    } catch { }
+}
+function checkpointStage(stage) {
+    try {
+        sentinelFs.appendFileSync(checkpointFile(), `${Date.now()} ENTER ${stage}\n`)
+    } catch { }
+}
 
 let monitors = false
-let monitorNames = []
 let monitorsAppleStudio = {}
 let monitorsWin32 = {}
 let monitorReports = {}
@@ -563,7 +587,7 @@ function elapsedMS(startTime) {
 }
 
 let busyLevel = 0
-refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendUpdate = false) => {
+refreshMonitors = async (fullRefresh = false, _ddcciType = "default", _alwaysSendUpdate = false) => {
     try {
         if ((busyLevel > 0 && !fullRefresh) || (busyLevel > 0 && fullRefresh)) {
             console.log("Thread busy. Cancelling refresh.")
@@ -588,6 +612,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
                 if (settings?.getDDCBrightnessUpdates) {
                     if(!getDDCCI()) {
                         const rescanStart = process.hrtime.bigint()
+                        checkpointStage("partial:ddc-rescan")
                         ddcci._refresh(
                             (shouldEnrichCapabilities() ? "fast" : determineDDCCIMethod()),
                             true,
@@ -599,6 +624,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
                     for (const hwid2 in monitors) {
                         if (monitors[hwid2].type === "ddcci" && monitors[hwid2].brightnessType) {
                             const monitorStart = process.hrtime.bigint()
+                            checkpointStage("partial:ddc-brightness")
                             const monitor = await getBrightnessDDC(monitors[hwid2])
                             monitors[hwid2] = monitor
                             console.log(`getBrightnessDDC(${hwid2}): ${elapsedMS(monitorStart)}ms`)
@@ -614,6 +640,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
             if (canUseInternalBrightness()) {
                 try {
                     startTime = process.hrtime.bigint()
+                    checkpointStage("partial:internal")
                     const wmiBrightness = await getBrightnessInternal()
                     console.log(`getBrightnessInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
 
@@ -634,6 +661,7 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
             if (!appleStudioUnavailable) {
                 try {
                     startTime = process.hrtime.bigint()
+                    checkpointStage("partial:studio")
                     monitorsAppleStudio = await getStudioDisplay(monitors);
                     console.log(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
                 } catch (e) {
@@ -645,7 +673,8 @@ refreshMonitors = async (fullRefresh = false, ddcciType = "default", alwaysSendU
             if (!settings?.disableHDR) {
                 try {
                     startTime = process.hrtime.bigint()
-                    monitorsHDR = await getHDRDisplays(monitors);
+                    checkpointStage("partial:hdr")
+                    await getHDRDisplays(monitors);
                     console.log(`getHDRDisplays() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
                 } catch (e) {
                     console.log("\x1b[41m" + "getHDRDisplays() failed!" + "\x1b[0m", e)
@@ -688,7 +717,8 @@ async function readKnownBrightness({ readDDC = true, includeFeatures = false } =
             if (!readDDC || monitor.type !== "ddcci" || !monitor.brightnessType) continue
 
             const monitorStart = process.hrtime.bigint()
-            const refreshedMonitor = await getBrightnessDDC(monitor, includeFeatures, true)
+            checkpointStage("known:ddc")
+        const refreshedMonitor = await getBrightnessDDC(monitor, includeFeatures, true)
             console.log(`readKnownBrightness DDC/CI (${hwid2}): ${elapsedMS(monitorStart)}ms`)
             if (!refreshedMonitor.brightnessReadFailed) {
                 monitors[hwid2] = refreshedMonitor
@@ -704,6 +734,7 @@ async function readKnownBrightness({ readDDC = true, includeFeatures = false } =
     // Internal display brightness (native WMI preferred, WMIC fallback)
     if (canUseInternalBrightness()) {
         try {
+            checkpointStage("known:internal")
             const wmiBrightness = await getBrightnessInternal()
             if (wmiBrightness) updateDisplay(monitors, wmiBrightness.hwid[2], wmiBrightness)
         } catch (e) {
@@ -718,6 +749,7 @@ async function readKnownBrightness({ readDDC = true, includeFeatures = false } =
             try {
                 const display = monitorsAppleStudio[monitorKey]
                 if (!display) throw new Error("Studio Display is not in the known display cache.")
+                checkpointStage("known:studio")
                 const brightness = await display.getBrightness()
                 monitor.brightness = brightness
                 monitor.brightnessRaw = brightness
@@ -731,7 +763,8 @@ async function readKnownBrightness({ readDDC = true, includeFeatures = false } =
 
     if (!settings?.disableHDR) {
         try {
-            monitorsHDR = await getHDRDisplays(monitors)
+            checkpointStage("known:hdr")
+            await getHDRDisplays(monitors)
         } catch (e) {
             console.log("\x1b[41mgetKnownBrightnessHDR() failed!\x1b[0m", e)
         }
@@ -791,7 +824,7 @@ async function enrichMonitorCapabilities() {
                 }
             } catch (e) {
                 // One optional report must not invalidate the Fast result.
-                console.log("Couldn't get capabilities report for monitor " + id)
+                console.log("Couldn't get capabilities report for monitor " + id, e)
             }
         }
 
@@ -813,10 +846,12 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     const foundMonitors = {}
     let startTime = process.hrtime.bigint()
     let fullStartTime = process.hrtime.bigint()
+    checkpointRefreshStart()
 
     // List via WMI (native bridge preferred, WMIC fallback)
     if (canUseInternalBrightness()) {
         try {
+            checkpointStage("monitors:internal")
             const monitorsWMI = await getMonitorsInternal()
             console.log(`getMonitorsInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
             for (const hwid2 in monitorsWMI) {
@@ -834,6 +869,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     if (!win32Failed) {
         try {
             startTime = process.hrtime.bigint()
+            checkpointStage("monitors:win32")
             monitorsWin32 = await getMonitorsWin32()
             console.log(`getMonitorsWin32() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
 
@@ -852,6 +888,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     if (!appleStudioUnavailable) {
         try {
             startTime = process.hrtime.bigint()
+            checkpointStage("studio")
             monitorsAppleStudio = await getStudioDisplay(foundMonitors);
             console.log(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
@@ -865,6 +902,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     // DDC/CI Brightness + Features
     try {
         startTime = process.hrtime.bigint()
+        checkpointStage("ddc:scan")
         const featuresList = await getFeaturesDDC(ddcciMethod, coreOnly)
 
         for (const hwid2 in featuresList) {
@@ -904,6 +942,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
             let brightness;
             // Read the same range that setBrightness writes when a VCP is specified.
             const useVCP = !featureScanTimedOut && (brightnessOverride || brightnessType > 0x10)
+            checkpointStage("ddc:brightness-read:" + id)
             if (canUseHighLevelBrightness && !useVCP) {
                 brightness = await getHighLevelBrightness(id)
             } else if (brightnessType) {
@@ -932,6 +971,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     if (!appleStudioUnavailable) {
         try {
             startTime = process.hrtime.bigint()
+            checkpointStage("studio:post-ddc")
             monitorsAppleStudio = await getStudioDisplay(foundMonitors);
             console.log(`getStudioDisplay() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
@@ -943,6 +983,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     if (canUseInternalBrightness()) {
         try {
             startTime = process.hrtime.bigint()
+            checkpointStage("internal-brightness")
             const wmiBrightness = await getBrightnessInternal()
             console.log(`getBrightnessInternal() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
 
@@ -965,7 +1006,8 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     if (!settings.disableHDR) {
         try {
             startTime = process.hrtime.bigint()
-            monitorsHDR = await getHDRDisplays(foundMonitors);
+            checkpointStage("hdr")
+            await getHDRDisplays(foundMonitors);
             console.log(`getHDRDisplays() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
             console.log("\x1b[41m" + "getHDRDisplays() failed!" + "\x1b[0m", e)
@@ -976,6 +1018,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     if (gammaFeaturesActive()) {
         try {
             startTime = process.hrtime.bigint()
+            checkpointStage("gamma")
             readGammaBrightness(foundMonitors)
             console.log(`readGammaBrightness() Total: ${(startTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
         } catch (e) {
@@ -1008,7 +1051,7 @@ getAllMonitors = async (ddcciMethod = "default", coreOnly = false) => {
     console.log(`getAllMonitors() total: ${(fullStartTime - process.hrtime.bigint()) / BigInt(-1000000)}ms`)
     try {
         console.log(`Monitors found: ${Object.keys(foundMonitors)}`)
-    } catch (e) { }
+    } catch { }
     return foundMonitors
 }
 
@@ -1090,7 +1133,7 @@ function getFallbackStudioDisplays(existingSerials = []) {
                         }
                         try {
                             dev.close()
-                        } catch (e) {}
+                        } catch {}
                     }
                 },
                 async getSerialNumber() {
@@ -1334,7 +1377,8 @@ let wmiFailed = false
 // There is no timeout: the native call blocks, so one could never fire before
 // it returns.
 getMonitorsWMI = () => {
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
+        (async () => {
         const foundMonitors = {}
         try {
             const wmiMonitors = await wmibridge.getMonitors();
@@ -1374,13 +1418,15 @@ getMonitorsWMI = () => {
         }
         lastWMI = deepCopy(foundMonitors)
         resolve(foundMonitors)
+        })().catch(reject)
     })
 }
 
 let win32Failed = false
 getMonitorsWin32 = () => {
     let foundDisplays = {}
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
+        (async () => {
         try {
             const timeout = setTimeout(() => { win32Failed = true; console.log("getMonitorsWin32 Timed out."); reject({}) }, 4000)
             let displays = []
@@ -1422,12 +1468,14 @@ getMonitorsWin32 = () => {
         }
         lastWin32 = deepCopy(foundDisplays)
         resolve(foundDisplays)
+        })().catch(reject)
     })
 }
 
 getFeaturesDDC = (ddcciMethod = "accurate", coreOnly = false) => {
     const monitorFeatures = {}
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
+        (async () => {
         try {
             // If the whole scan runs too long, return whatever was collected
             // so far rather than failing every display.
@@ -1439,10 +1487,12 @@ getFeaturesDDC = (ddcciMethod = "accurate", coreOnly = false) => {
                 resolve(snapshot || monitorFeatures)
             }, 80000)
 
+            checkpointStage("ddc:require")
             getDDCCI()
             await wait(10)
 
             // Sometimes the handles returned are NULL, so we should try again.
+            checkpointStage("ddc:native-scan")
             let tmpDdcciMonitors = withDDCSentinel("refresh", false, () =>
                 ddcci.getAllMonitors(ddcciMethod, true, !settings.disableHighLevel, getDDCBlockedKeys())
             )
@@ -1495,6 +1545,7 @@ getFeaturesDDC = (ddcciMethod = "accurate", coreOnly = false) => {
 
                     if(monitor.ddcciSupported && !coreOnly && !shouldAbortFeatureScan()) {
                         await wait(10)
+                        checkpointStage("ddc:features:" + id)
                         features = await checkMonitorFeatures(id, false, ddcciMethod, shouldAbortFeatureScan)
                     }
 
@@ -1526,6 +1577,7 @@ getFeaturesDDC = (ddcciMethod = "accurate", coreOnly = false) => {
         }
 
         resolve(monitorFeatures)
+        })().catch(reject)
     })
 }
 
@@ -1554,7 +1606,7 @@ checkMonitorFeatures = async (monitor, skipCache = false, ddcciMethod = "accurat
                 }
             }
         } catch(e) {
-            console.log("Couldn't get capabilities report for monitor " + monitor)
+            console.log("Couldn't get capabilities report for monitor " + monitor, e)
         }
 
         if(shouldAbort()) return {}
@@ -1632,7 +1684,8 @@ determineBrightnessVCPCode = async (monitor) => {
 // reports brightness through WMI.
 getBrightnessWMI = () => {
     // Request WMI monitors.
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
+        (async () => {
         try {
             const timeout = setTimeout(() => { console.log("getBrightnessWMI Timed out."); reject(false) }, 4000)
             const monitor = await wmibridge.getBrightness();
@@ -1667,6 +1720,7 @@ getBrightnessWMI = () => {
             console.log(e)
             resolve(false)
         }
+        })().catch(reject)
     })
 
 }
@@ -1683,7 +1737,8 @@ function applyDDCBrightness(monitor, values) {
 }
 
 getBrightnessDDC = (monitorObj, includeFeatures = true, reportReadFailure = false) => {
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
+        (async () => {
         let monitor = Object.assign({}, monitorObj)
 
         try {
@@ -1745,7 +1800,7 @@ getBrightnessDDC = (monitorObj, includeFeatures = true, reportReadFailure = fals
             console.log("updateBrightnessDDC: Couldn't get DDC/CI brightness.", e)
             resolve(reportReadFailure ? Object.assign({}, monitorObj, { brightnessReadFailed: true }) : monitorObj)
         }
-
+        })().catch(reject)
     })
 }
 
@@ -1835,7 +1890,7 @@ function setBrightness(brightness, id) {
 }
 
 let vcpCache = {}
-async function checkVCPIfEnabled(monitor, code, setting, skipCache = false) {
+async function checkVCPIfEnabled(monitor, code, _setting, skipCache = false) {
     const vcpString = vcpStr(code)
     if(!code || code == "0x0") return false;
     try {
@@ -1967,29 +2022,30 @@ async function setHighLevelBrightness(monitor, value) {
 }
 
 function normalizeBrightness(brightness, unnormalize = false, min = 0, max = 100) {
-    return brightness // Disabled because it wasn't working
-    // Clean this up later
-    // Really
-    // Do it
-    let level = brightness
-    if (level > 100) level = 100;
-    if (level < 0) level = 0;
-    if (min > 0 || max < 100) {
-        let out = level
-        if (!unnormalize) {
-            // Normalize
-            out = (min + ((level / 100) * (max - min)))
-        } else {
-            // Unnormalize
-            out = ((level - min) * (100 / (max - min)))
-        }
-        if (out > 100) out = 100;
-        if (out < 0) out = 0;
+    // Normalization is disabled because it wasn't working. The implementation
+    // stays behind a setting instead of dead code after a return.
+    if (settings?.normalizeBrightnessEnabled) {
+        let level = brightness
+        if (level > 100) level = 100;
+        if (level < 0) level = 0;
+        if (min > 0 || max < 100) {
+            let out = level
+            if (!unnormalize) {
+                // Normalize
+                out = (min + ((level / 100) * (max - min)))
+            } else {
+                // Unnormalize
+                out = ((level - min) * (100 / (max - min)))
+            }
+            if (out > 100) out = 100;
+            if (out < 0) out = 0;
 
-        return Math.round(out)
-    } else {
-        return level
+            return Math.round(out)
+        } else {
+            return level
+        }
     }
+    return brightness
 }
 
 
@@ -2092,7 +2148,7 @@ if (!wmicExists()) {
 // Request Monitors via WMIC. (Windows 10 only)
 getMonitorsWMIC = () => {
 
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
         const wmiOK = getWMIC();
         if (!wmiOK) {
             resolve(false);

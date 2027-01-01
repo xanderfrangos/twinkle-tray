@@ -5,6 +5,8 @@ const { applyMonitorBrightnessFromLux } = require('../light-sensor.utilts');
 class YoctoLightSensor {
   constructor() {
     this.name = 'yocto';
+    // Driver calls can finish after disconnect or after a new hub takes over.
+    this.generation = 0;
     this.hubConnected = false;
     this.sensorConnected = false;
     this.sensor = null;
@@ -29,34 +31,41 @@ class YoctoLightSensor {
 
     const connectionUrlChanged = this.settings.sensors.yocto.hubUrl !== settings.sensors.yocto.hubUrl;
     this.settings = settings;
-    this._startPolling();
     if (connectionUrlChanged) {
-      this.reconnect();
+      await this.reconnect();
+    } else if (this.hubConnected) {
+      this._startPolling();
     }
   }
 
   async reconnect() {
-    await this.disconnect();
-    await this.connect();
+    const generation = await this.disconnect();
+    if (generation === this.generation) await this.connect();
   }
 
   async connect() {
+    const generation = ++this.generation;
     try {
       await YAPI.LogUnhandledPromiseRejections();
+      if (generation !== this.generation) return;
       await YAPI.DisableExceptions();
+      if (generation !== this.generation) return;
 
       // The hub address can contain credentials, including in driver errors.
       const res = await YAPI.RegisterHub(this.settings.sensors.yocto.hubUrl);
+      if (generation !== this.generation) return;
       if (res === YAPI.SUCCESS) {
         this.hubConnected = true;
         console.log("Yocto VirtualHub connected");
 
         // Setup device callbacks
         YAPI.RegisterDeviceArrivalCallback(() => {
+          if (generation !== this.generation) return;
           this.sensorConnected = true;
           this._sendStatus();
         });
         YAPI.RegisterDeviceRemovalCallback(() => {
+          if (generation !== this.generation) return;
           this.sensorConnected = false;
           this._sendStatus();
         });
@@ -73,6 +82,7 @@ class YoctoLightSensor {
         throw new Error("Hub connection failed");
       }
     } catch {
+      if (generation !== this.generation) return;
       console.error("Yocto connection error");
       this.hubConnected = false;
       this.sensorConnected = false;
@@ -82,35 +92,38 @@ class YoctoLightSensor {
   }
 
   async disconnect() {
+    const generation = ++this.generation;
     this._stopPolling();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
-    } 
+      this.reconnectTimer = null;
+    }
+    this.hubConnected = false;
+    this.sensorConnected = false;
+    this.sensor = null;
+    this.currentLux = null;
+    this.lastAppliedLevels = null;
+    this._sendStatus();
     try {
       await YAPI.FreeAPI();
     } catch {
       console.error("Error freeing YAPI");
     }
-    this.hubConnected = false;
-    this.sensorConnected = false;
-    this.currentLux = null;
-    this.lastAppliedLevels = null;
-    this._sendStatus();
+    return generation;
   }
 
   _scheduleReconnect() {
+    const generation = ++this.generation;
+    this._stopPolling();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
     }
 
-    this.reconnectTimer = setTimeout(async () => {
+    this.reconnectTimer = setTimeout(() => {
+      if (generation !== this.generation) return;
+      this.reconnectTimer = null;
       console.log("Attempting Yocto reconnect...");
-      try {
-        await YAPI.FreeAPI();
-      } catch {
-        console.error("Error freeing YAPI");
-      }
-      this.connect();
+      return this.reconnect();
     }, 500);
   }
 
@@ -131,24 +144,29 @@ class YoctoLightSensor {
   async _update() {
     if (!this.hubConnected) return;
 
+    const generation = this.generation;
     try {
       const res = await YAPI.UpdateDeviceList();
+      if (generation !== this.generation) return;
       if (res !== YAPI.SUCCESS) {
         // Connection lost
         this.hubConnected = false;
         this._sendStatus();
-        this._stopPolling();
         this._scheduleReconnect();
         return;
       }
 
       await YAPI.HandleEvents();
-      this.hubConnected = true;
+      if (generation !== this.generation) return;
 
-      let sensor = this.sensor || YLightSensor.FirstLightSensor();
-      if (sensor && await sensor.isOnline()) {
+      const sensor = this.sensor || YLightSensor.FirstLightSensor();
+      const online = sensor && await sensor.isOnline();
+      if (generation !== this.generation) return;
+      if (online) {
+        const lux = await sensor.get_currentRawValue();
+        if (generation !== this.generation) return;
         this.sensorConnected = true;
-        this.currentLux = await sensor.get_currentRawValue();
+        this.currentLux = lux;
         this._applyBrightness();
       } else {
         this.sensorConnected = false;
@@ -156,10 +174,10 @@ class YoctoLightSensor {
 
       this._sendStatus();
     } catch {
+      if (generation !== this.generation) return;
       console.error("Yocto polling error");
       this.hubConnected = false;
       this._sendStatus();
-      this._stopPolling();
       this._scheduleReconnect();
     }
   }

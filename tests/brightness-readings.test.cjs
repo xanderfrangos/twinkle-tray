@@ -7,7 +7,8 @@ const vm = require('node:vm')
 const source = fs.readFileSync(require.resolve('../src/Monitors.js'), 'utf8')
 const ast = require('@babel/parser').parse(source, { allowReturnOutsideFunction: true })
 const names = ['getAllMonitors', 'getBrightnessDDC', 'updateDisplay', 'determineBrightnessVCPCode',
-    'applyDDCBrightness', 'applyRemap', 'normalizeBrightness', 'vcpStr', 'getDDCBlockedKeys', 'isDDCBlocked']
+    'applyDDCBrightness', 'applyRemap', 'normalizeBrightness', 'vcpStr', 'getDDCBlockedKeys', 'isDDCBlocked',
+    'checkpointRefreshStart', 'checkpointStage', 'checkpointFile']
 const functions = ast.program.body.filter(n => names.includes(n.id?.name || n.expression?.left?.name))
 
 function setup(reading, { highLevel, override, timedOut = false } = {}) {

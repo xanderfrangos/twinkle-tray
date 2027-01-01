@@ -298,9 +298,30 @@ let monitorsThreadStarting = false
 // Startup skipped the monitor process because Windows said the user was away.
 // It starts when the screens wake instead.
 let monitorThreadStartDeferred = false
-let monitorsThreadFailed = false
-let monitorsThreadFailedResetTimer = false
 let monitorThreadRecoveryPromise = false
+// Recovery pacing: a worker that dies on the same code path every start (a
+// wedged display stack after resume, for example) must not be restarted in a
+// tight loop. Consecutive failures back off exponentially up to a cap, and the
+// failure dialog waits briefly so a self-recovering hiccup stays silent.
+const MONITOR_THREAD_MAX_RETRY_DELAY_MS = 60000
+const MONITOR_THREAD_DIALOG_DELAY_MS = 15000
+let monitorThreadFailures = 0
+let monitorThreadRetryDelayMs = 1000
+let monitorThreadRetryNotBefore = 0
+let monitorThreadDialogTimer = false
+let monitorThreadDialogShown = false
+
+// A completed work message from the worker proves the last crash was a one-off:
+// reset the failure pacing and drop a held failure dialog.
+function monitorThreadEpisodeHealthy() {
+  monitorThreadFailures = 0
+  monitorThreadRetryDelayMs = 1000
+  if (monitorThreadDialogTimer) {
+    clearTimeout(monitorThreadDialogTimer)
+    monitorThreadDialogTimer = false
+  }
+  monitorThreadDialogShown = false
+}
 let monitorInventoryRecoveryTimer = false
 let isAppQuitting = false
 let ddcSafetyRetryPromise = false
@@ -367,6 +388,10 @@ async function retryDDCCIValidation(newSettings = { preferredDDCCIMethod: "auto"
 }
 
 function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
+  // While a backoff window is open, only event-driven recovery (which waits
+  // out the window itself) may start a thread; ad-hoc starts would just
+  // restart the crash loop sooner.
+  if (Date.now() < monitorThreadRetryNotBefore && !allowWhileWindowsIdle) return false;
   if((monitorsThreadReal?.connected && monitorsThreadReal?.exitCode === null) || monitorsThreadStarting || (isWindowsUserIdle && !allowWhileWindowsIdle)) return false;
   monitorsThreadReady = false
   monitorsThreadStarting = true
@@ -386,17 +411,12 @@ function startMonitorThread({ allowWhileWindowsIdle = false } = {}) {
   const monitorThread = monitorsThreadReal
   monitorThread.on("message", (data) => {
     if (data?.type) {
+      if (data.type === "refreshMonitors" || data.type === "knownBrightness" || data.type === "monitorsEnriched") {
+        monitorThreadEpisodeHealthy()
+      }
       if (data.type === "ready") {
         monitorsThreadReady = true
         monitorsThreadStarting = false
-        // Only clear the failure flag once the replacement has stayed up for
-        // a while, so a thread that cycles ready -> error doesn't show the
-        // failure dialog on every cycle.
-        if(monitorsThreadFailedResetTimer) clearTimeout(monitorsThreadFailedResetTimer);
-        monitorsThreadFailedResetTimer = setTimeout(() => {
-          monitorsThreadFailed = false
-          monitorsThreadFailedResetTimer = false
-        }, 30000)
         isRefreshing = false
         monitorsThreadReal.send({
           type: "settings",
@@ -491,24 +511,31 @@ function recoverMonitorThread(thread, error) {
   if (monitorThreadRecoveryPromise) return monitorThreadRecoveryPromise
 
   console.error(error)
-  if (!monitorsThreadFailed) {
-    monitorsThreadFailed = true
-    require('electron').dialog.showMessageBox(null, {
-      title: 'Monitors thread failed',
-      message: 'The monitors thread failed with the following message:',
-      detail: error?.message || error?.toString() || 'Unknown error',
-    }, () => { })
-  }
-
-  if (monitorsThreadFailedResetTimer) {
-    clearTimeout(monitorsThreadFailedResetTimer)
-    monitorsThreadFailedResetTimer = false
+  monitorThreadFailures++
+  // A worker that recovers on its next start (crash-evidence downgrade, a
+  // display that settles after resume) must not raise a dialog for what is
+  // really a transient failure. Hold the dialog briefly; a completed refresh
+  // from the replacement cancels it.
+  if (!monitorThreadDialogShown && !monitorThreadDialogTimer) {
+    monitorThreadDialogTimer = setTimeout(() => {
+      monitorThreadDialogTimer = false
+      if (isAppQuitting || monitorThreadFailures === 0) return
+      monitorThreadDialogShown = true
+      require('electron').dialog.showMessageBox(null, {
+        title: 'Monitors thread failed',
+        message: 'The monitors thread failed with the following message:',
+        detail: error?.message || error?.toString() || 'Unknown error',
+      }, () => { })
+    }, MONITOR_THREAD_DIALOG_DELAY_MS)
   }
 
   monitorThreadRecoveryPromise = (async () => {
     if (monitorsThreadReal === thread) await stopMonitorThread()
     // Pace restarts so a repeatedly-failing worker cannot loop tightly.
-    await Utils.wait(1000)
+    const delay = Math.min(monitorThreadRetryDelayMs, MONITOR_THREAD_MAX_RETRY_DELAY_MS)
+    monitorThreadRetryDelayMs = Math.min(monitorThreadRetryDelayMs * 2, MONITOR_THREAD_MAX_RETRY_DELAY_MS)
+    monitorThreadRetryNotBefore = Date.now() + delay
+    await Utils.wait(delay)
     if (isAppQuitting) return false
     const replacement = startMonitorThread({ allowWhileWindowsIdle: true }) || monitorsThreadReal
     if (!replacement) throw new Error("Monitor thread could not be restarted.")

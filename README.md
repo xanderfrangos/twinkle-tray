@@ -104,7 +104,7 @@ For example: `"%LocalAppData%\Programs\twinkle-tray\Twinkle Tray.exe" --MonitorN
 - `--All` Flag to select all monitors.
 - `--Set` Set brightness percentage. *Example: `--Set=95`*
 - `--Offset` Adjust brightness percentage. *Example: `--Offset=-20`*
-- `--VCP` Send a specific DDC/CI VCP code and value instead of brightness. The first part is the VCP code (decimal or hexadecimal), and the second is the value. *Example: `--VCP="0xD6:5"`* *(available in v1.14.4+)*
+- `--VCP` Send a DDC/CI code (1–255) and value (0–65535) in decimal or hexadecimal. With `--All`, this skips hidden displays and those without enabled DDC/CI support. *Example: `--VCP="0xD6:5"`* *(available in v1.14.4+)*
 - `--Overlay` Flag to show new brightness levels in the overlay *Example: `--Overlay`*
 - `--Panel` Flag to show new brightness levels in the panel *Example: `--Panel`*
 

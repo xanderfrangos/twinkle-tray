@@ -6412,17 +6412,8 @@ function handleCommandLine(event, argv, directory, additionalData) {
         }
 
         // DDC/CI command
-        if (arg.indexOf("--vcp=") === 0 && arg.indexOf(":")) {
-          try {
-            const values = arg.substring(6).replace('"').replace('"').split(":")
-            ddcciVCP = {
-              code: parseInt(values[0]),
-              value: parseInt(values[1])
-            }
-          } catch (e) {
-            console.log("Couldn't parse VCP code!")
-          }
-
+        if (arg.startsWith("--vcp=")) {
+          ddcciVCP = Utils.parseVCPArgument(arg.substring(6))
         }
 
         // Show overlay
@@ -6453,21 +6444,19 @@ function handleCommandLine(event, argv, directory, additionalData) {
       }
 
       if (display && ddcciVCP) {
-        if (display === "all") {
-          Object.values(monitors).forEach(monitor => {
-            monitorsThread.send({
-              type: "vcp",
-              code: ddcciVCP.code,
-              value: ddcciVCP.value,
-              monitor: monitor.hwid.join("#")
-            })
-          })
-        } else {
+        // Match the pipe and UDP broadcast rules. An explicit selector
+        // still refers to its original display in --List.
+        const targets = display === "all" ? Object.values(monitors).filter(monitor =>
+          monitor?.type === "ddcci" && monitor.ddcciSupported !== false &&
+          Array.isArray(monitor.hwid) && monitor.hwid.length &&
+          !settings.hideDisplays?.[monitor.key] && !settings.disableDDCDisplays?.[monitor.key]
+        ) : [display]
+        for (const target of targets) {
           monitorsThread.send({
             type: "vcp",
             code: ddcciVCP.code,
             value: ddcciVCP.value,
-            monitor: display.hwid.join("#")
+            monitor: target.hwid.join("#")
           })
         }
       }

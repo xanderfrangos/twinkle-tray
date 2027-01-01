@@ -6180,8 +6180,9 @@ function getSunCalcTimes() {
 // If applicable, apply the current Time of Day Adjustment
 function applyCurrentAdjustmentEvent(force = false, instant = true) {
   try {
-    if (tempSettings.pauseTimeAdjustments || currentProfile?.setBrightness) return false;
-    if (settings.adjustmentTimes.length === 0 || userIdleDimmed) return false;
+    const canApply = () => settings.adjustmentTimes.length > 0 && !userIdleDimmed &&
+      !tempSettings.pauseTimeAdjustments && !currentProfile?.setBrightness
+    if (!canApply()) return false
 
     const date = new Date()
 
@@ -6212,8 +6213,9 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
         lastTimeEvent = Object.assign({}, foundEvent)
         lastTimeEvent.day = new Date().getDate()
 
+        const animate = settings.adjustmentTimeAnimate
         const applyAdjustment = (readableMonitorIds = false) => {
-          if (settings.adjustmentTimeAnimate) {
+          if (animate) {
             applyAnimatedBrightness(foundEvent.brightness, (foundEvent.monitors ? foundEvent.monitors : {}), readableMonitorIds)
           } else if (instant || settings.adjustmentTimeSpeed === "instant") {
             transitionlessBrightness(foundEvent.brightness, (foundEvent.monitors ? foundEvent.monitors : {}))
@@ -6222,17 +6224,30 @@ function applyCurrentAdjustmentEvent(force = false, instant = true) {
           }
         }
 
-        if (settings.adjustmentTimeAnimate) {
+        // A newer event or a pause can arrive while the displays are being read.
+        const pendingEvent = lastTimeEvent
+        const isCurrent = () => {
+          if (lastTimeEvent !== pendingEvent) return false
+          if (canApply() && settings.adjustmentTimeAnimate === animate) return true
+          // Retry this event on the next eligible tick.
+          lastTimeEvent = false
+          return false
+        }
+
+        if (animate) {
           const requestId = `${Date.now()}-${Math.random()}`
           const readStartedAt = Date.now()
           readKnownBrightnessJob(requestId)
             .then(({ brightness: knownBrightness }) => {
+              if (!isCurrent()) return
               applyKnownBrightness(knownBrightness, readStartedAt)
               applyAdjustment(new Set(Object.keys(knownBrightness)))
             })
             .catch(error => console.log("Couldn't read known brightness for animated adjustment.", error))
         } else {
-          refreshMonitors().then(applyAdjustment)
+          refreshMonitors().then(() => {
+            if (isCurrent()) applyAdjustment()
+          })
         }
         return foundEvent
       }

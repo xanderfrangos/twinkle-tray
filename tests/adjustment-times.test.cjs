@@ -46,6 +46,84 @@ test('skipping the startup check still allows later adjustments that day', async
     assert.deepEqual(writes, [80, 80])
 })
 
+test('a delayed refresh cannot replay an older adjustment after a newer one', async () => {
+    const { context, writes, setTime } = schedule([
+        { time: '12:01', brightness: 25 }, { time: '12:02', brightness: 80 }
+    ])
+    const old = Promise.withResolvers()
+    context.refreshMonitors = () => old.promise
+    setTime(12, 1)
+    context.applyCurrentAdjustmentEvent()
+    setTime(12, 2)
+    context.refreshMonitors = async () => ({})
+    await context.applyCurrentAdjustmentEvent()
+    assert.deepEqual(writes, [80])
+    old.resolve({})
+    await old.promise
+    assert.deepEqual(writes, [80])
+})
+
+test('a pause or brightness override during refresh defers the adjustment until it can run', async () => {
+    for (const reason of ['pause', 'profile', 'idle']) {
+        const { context, writes } = schedule([{ time: '10:00', brightness: 40 }])
+        const pending = Promise.withResolvers()
+        context.refreshMonitors = () => pending.promise
+        context.applyCurrentAdjustmentEvent(true)
+        if (reason === 'pause') context.tempSettings.pauseTimeAdjustments = true
+        if (reason === 'profile') context.currentProfile = { setBrightness: true }
+        if (reason === 'idle') context.userIdleDimmed = true
+        pending.resolve({})
+        await pending.promise
+        assert.deepEqual(writes, [], reason)
+
+        context.tempSettings.pauseTimeAdjustments = false
+        context.currentProfile = null
+        context.userIdleDimmed = false
+        await context.applyCurrentAdjustmentEvent()
+        await context.applyCurrentAdjustmentEvent()
+        assert.deepEqual(writes, [40], reason)
+    }
+})
+
+test('a stale animated read cannot replace new readings or undo a pause', async () => {
+    const { context, writes } = schedule([{ time: '11:00', brightness: 50 }])
+    const readings = []
+    const pending = Promise.withResolvers()
+    context.settings.adjustmentTimeAnimate = true
+    context.readKnownBrightnessJob = () => pending.promise
+    context.applyKnownBrightness = values => readings.push(values.screen)
+    context.applyAnimatedBrightness = value => writes.push(value)
+    context.applyCurrentAdjustmentEvent(true)
+    context.tempSettings.pauseTimeAdjustments = true
+    pending.resolve({ brightness: { screen: 20 } })
+    await pending.promise
+    assert.deepEqual(readings, [])
+    assert.deepEqual(writes, [])
+
+    context.tempSettings.pauseTimeAdjustments = false
+    context.readKnownBrightnessJob = async () => ({ brightness: { screen: 35 } })
+    await context.applyCurrentAdjustmentEvent()
+    assert.deepEqual(readings, [35])
+    assert.deepEqual(writes, [50])
+})
+
+test('switching off animation discards a pending interpolated level', async () => {
+    const { context, writes } = schedule([
+        { time: '11:00', brightness: 20 }, { time: '13:00', brightness: 80 }
+    ])
+    const pending = Promise.withResolvers()
+    context.settings.adjustmentTimeAnimate = true
+    context.readKnownBrightnessJob = () => pending.promise
+    context.applyKnownBrightness = () => {}
+    context.applyCurrentAdjustmentEvent(true)
+    context.settings.adjustmentTimeAnimate = false
+    pending.resolve({ brightness: { screen: 35 } })
+    await pending.promise
+    assert.deepEqual(writes, [])
+    await context.applyCurrentAdjustmentEvent()
+    assert.deepEqual(writes, [20])
+})
+
 test('solar adjustments use their resolved time and offset for ordering and execution (#1299)', () => {
     const golden = { time: '10:59', useSunCalc: true, sunCalc: 'goldenHour', brightness: 50 }
     const fixed = { time: '12:59', brightness: 60 }

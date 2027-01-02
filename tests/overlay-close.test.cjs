@@ -47,7 +47,7 @@ test('the overlay animates before its contents and window are hidden', () => {
     t.hotkeyOverlayHide()
     assert.deepEqual(t.calls, ['overlay-closing true'])
     assert.equal(t.app.canReposition, false)
-    t.runTimer(250)
+    t.runTimer(450)
     assert.deepEqual(t.calls.slice(1), ['panelBlur', 'hide window', 'display-mode normal'])
     assert.equal(t.app.canReposition, true)
 })
@@ -94,6 +94,6 @@ test('a window destroyed during the animation does not break the next overlay', 
     const t = setup()
     t.hotkeyOverlayHide()
     t.app.mainWindow = null
-    t.runTimer(250)
+    t.runTimer(450)
     assert.equal(t.app.canReposition, true)
 })

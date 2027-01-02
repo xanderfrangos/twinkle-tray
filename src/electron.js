@@ -1947,7 +1947,7 @@ function applyHotkeys(monitorList = monitors) {
 
 let hotkeyOverlayTimeout
 let hotkeyOverlayCloseTimeout = null
-const hotkeyOverlayCloseDelay = 250 // Slightly longer than $overlayCloseDuration in panel.scss, so the last frames aren't cut off
+const hotkeyOverlayCloseDelay = 450 // Slightly longer than $overlayCloseDuration in panel.scss, so the last frames aren't cut off
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []

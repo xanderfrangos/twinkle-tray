@@ -71,6 +71,7 @@ function setPanelVisibility(visible) {
     }
 
     window.document.getElementById("root").dataset["visible"] = window.showPanel
+    window.document.getElementById("root").dataset["overlayClosing"] = false
     window.sleep = !visible
 
     // Blur all inputs to fix visual bugs
@@ -245,6 +246,11 @@ ipc.on('taskbar', (event, taskbar) => {
 ipc.on('display-mode', (event, mode) => {
     window.document.getElementById("root").dataset["mode"] = mode
     shouldSendHeightUpdate()
+})
+
+// Play or cancel the overlay's closing animation
+ipc.on('overlay-closing', (event, closing) => {
+    window.document.getElementById("root").dataset["overlayClosing"] = closing
 })
 
 ipc.on('request-height', () => {

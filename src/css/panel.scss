@@ -525,6 +525,8 @@ body[data-is-win11="false"] #root {
 
 
 // Windows 11 style
+$overlayCloseDuration: 0.2s; // Keep shorter than hotkeyOverlayCloseDelay in electron.js
+
 body[data-is-win11="true"] {
     #root[data-mode="normal"], #root[data-mode="overlay"] {
         & > .window-base {
@@ -627,6 +629,14 @@ body[data-is-win11="true"] {
             @media screen and (prefers-color-scheme: dark) {
                 filter: drop-shadow(0 5px 5px rgb(0 0 0 / 36%));
             }
+        }
+
+        // Slide back down behind the taskbar. Overrides the visible state's !important transform.
+        &[data-overlay-closing="true"] > .window-base {
+            transition: opacity $overlayCloseDuration cubic-bezier(0.4, 0, 1, 1), transform $overlayCloseDuration cubic-bezier(0.4, 0, 1, 1);
+            transform: translateY(100vh) !important;
+            opacity: 0;
+            pointer-events: none;
         }
 
         .titlebar, .updateBar {

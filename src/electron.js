@@ -1946,6 +1946,8 @@ function applyHotkeys(monitorList = monitors) {
 }
 
 let hotkeyOverlayTimeout
+let hotkeyOverlayCloseTimeout = null
+const hotkeyOverlayCloseDelay = 250 // Slightly longer than $overlayCloseDuration in panel.scss, so the last frames aren't cut off
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
@@ -2133,6 +2135,12 @@ async function doHotkey(hotkey, options = {}) {
 
 function hotkeyOverlayStart(timeout = 3000, force = true) {
   if (currentOverlayType() === "disabled") return false;
+  if (hotkeyOverlayCloseTimeout) {
+    // Still sliding out, so bring the same overlay back
+    clearTimeout(hotkeyOverlayCloseTimeout)
+    hotkeyOverlayCloseTimeout = null
+    sendToAllWindows("overlay-closing", false)
+  }
   if (canReposition) {
     hotkeyOverlayShow()
   }
@@ -2228,9 +2236,33 @@ function hotkeyOverlayHide(force = true) {
     return false;
   }
 
+  if (hotkeyOverlayCloseTimeout) return false; // Already closing
+
   clearTimeout(hotkeyOverlayTimeout)
-  setAlwaysOnTop(false)
+  hotkeyOverlayTimeout = false
+
+  // The Windows 10 style overlay has no opening animation, so it closes immediately too
+  if (!settings.isWin11 || mainWindow.webContents.isDevToolsOpened()) {
+    hotkeyOverlayFinishHide()
+    return
+  }
+
+  // Keep the overlay window and its contents in place until the animation is done
+  sendToAllWindows("overlay-closing", true)
+  hotkeyOverlayCloseTimeout = setTimeout(hotkeyOverlayFinishHide, hotkeyOverlayCloseDelay)
+}
+
+function hotkeyOverlayFinishHide() {
+  clearTimeout(hotkeyOverlayTimeout)
+  clearTimeout(hotkeyOverlayCloseTimeout)
+  hotkeyOverlayCloseTimeout = null
   canReposition = true
+  if (!mainWindow) {
+    hotkeyOverlayTimeout = false
+    return
+  }
+
+  setAlwaysOnTop(false)
   if (!mainWindow.webContents.isDevToolsOpened()) {
     sendToAllWindows("panelBlur")
     showPanel(false)
@@ -5165,10 +5197,14 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
     mainWindow.setBackgroundColor("#00000000")
     if (!isOverlay) {
 
+      // The click that opens the panel also dismisses the overlay.
+      // Don't make the panel wait for the overlay to slide out.
+      if (!canReposition && hotkeyOverlayCloseTimeout) hotkeyOverlayFinishHide();
+
       // Check if overlay is currently open and deal with that
       if (!canReposition) {
         showPanel(false)
-        hotkeyOverlayHide()
+        hotkeyOverlayFinishHide()
         setTimeout(() => {
           sendToAllWindows("display-mode", "normal")
           //toggleTray(doRefresh, isOverlay)

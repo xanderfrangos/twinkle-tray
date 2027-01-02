@@ -71,7 +71,7 @@ function setPanelVisibility(visible) {
     }
 
     window.document.getElementById("root").dataset["visible"] = window.showPanel
-    window.document.getElementById("root").dataset["overlayClosing"] = false
+    window.document.getElementById("root").dataset["closing"] = false
     window.sleep = !visible
 
     // Blur all inputs to fix visual bugs
@@ -119,7 +119,6 @@ function detectSunValley() {
 }
 
 function openSettings() {
-    setPanelVisibility(false)
     ipc.send('blur-panel')
     setTimeout(() => {
         ipc.send("open-settings")
@@ -248,9 +247,11 @@ ipc.on('display-mode', (event, mode) => {
     shouldSendHeightUpdate()
 })
 
-// Play or cancel the overlay's closing animation
-ipc.on('overlay-closing', (event, closing) => {
-    window.document.getElementById("root").dataset["overlayClosing"] = closing
+// Play or cancel the closing animation of the panel or overlay
+ipc.on('panel-closing', (event, closing) => {
+    // Send any pending slider change now instead of after the animation
+    if (closing) window.dispatchEvent(new CustomEvent('panelWillHide'))
+    window.document.getElementById("root").dataset["closing"] = closing
 })
 
 ipc.on('request-height', () => {

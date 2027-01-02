@@ -3,13 +3,14 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 
-// Exercise the real overlay close path with a fake window and fake timers.
+// Exercise the real overlay and panel close paths with a fake window and fake timers.
 const source = fs.readFileSync(require.resolve('../src/electron.js'), 'utf8')
-const names = ['hotkeyOverlayTimeout', 'hotkeyOverlayCloseTimeout', 'hotkeyOverlayCloseDelay',
-    'hotkeyOverlayStart', 'hotkeyOverlayHide', 'hotkeyOverlayFinishHide', 'toggleTray']
+const names = ['hotkeyOverlayTimeout', 'hotkeyOverlayCloseTimeout', 'closeAnimationDelay',
+    'hotkeyOverlayStart', 'hotkeyOverlayHide', 'hotkeyOverlayFinishHide', 'toggleTray',
+    'panelCloseTimeout', 'hidePanel', 'finishHidePanel']
 const nodes = require('@babel/parser').parse(source, { allowReturnOutsideFunction: true }).program.body
 const script = new vm.Script(nodes.filter(n => names.includes(n.id?.name ?? n.declarations?.[0]?.id.name))
-    .map(n => source.slice(n.start, n.end)).join('\n') + '\n;({ hotkeyOverlayStart, hotkeyOverlayHide, toggleTray })')
+    .map(n => source.slice(n.start, n.end)).join('\n') + '\n;({ hotkeyOverlayStart, hotkeyOverlayHide, toggleTray, hidePanel, finishHidePanel })')
 
 function setup({ isWin11 = true, devTools = false } = {}) {
     const calls = []
@@ -45,7 +46,7 @@ function setup({ isWin11 = true, devTools = false } = {}) {
 test('the overlay animates before its contents and window are hidden', () => {
     const t = setup()
     t.hotkeyOverlayHide()
-    assert.deepEqual(t.calls, ['overlay-closing true'])
+    assert.deepEqual(t.calls, ['panel-closing true'])
     assert.equal(t.app.canReposition, false)
     t.runTimer(450)
     assert.deepEqual(t.calls.slice(1), ['panelBlur', 'hide window', 'display-mode normal'])
@@ -56,7 +57,7 @@ test('repeated close requests do not restart the animation', () => {
     const t = setup()
     t.hotkeyOverlayHide()
     t.hotkeyOverlayHide()
-    assert.deepEqual(t.calls, ['overlay-closing true'])
+    assert.deepEqual(t.calls, ['panel-closing true'])
     assert.equal(t.count(), 1)
 })
 
@@ -64,10 +65,10 @@ test('adjusting brightness while closing keeps the same overlay open', () => {
     const t = setup()
     t.hotkeyOverlayHide()
     t.hotkeyOverlayStart()
-    assert.deepEqual(t.calls, ['overlay-closing true', 'overlay-closing false'])
+    assert.deepEqual(t.calls, ['panel-closing true', 'panel-closing false'])
     assert.equal(t.count(), 1)
     t.runTimer(3000)
-    assert.equal(t.calls.at(-1), 'overlay-closing true')
+    assert.equal(t.calls.at(-1), 'panel-closing true')
 })
 
 test('clicking the tray while the overlay is closing still opens the panel', async () => {
@@ -84,7 +85,7 @@ test('the Windows 10 overlay and open DevTools skip the animation', () => {
     for (const options of [{ isWin11: false }, { devTools: true }]) {
         const t = setup(options)
         t.hotkeyOverlayHide()
-        assert.equal(t.calls.includes('overlay-closing true'), false)
+        assert.equal(t.calls.includes('panel-closing true'), false)
         assert.equal(t.app.canReposition, true)
         assert.equal(t.count(), 0)
     }
@@ -96,4 +97,37 @@ test('a window destroyed during the animation does not break the next overlay', 
     t.app.mainWindow = null
     t.runTimer(450)
     assert.equal(t.app.canReposition, true)
+})
+
+function openPanel(options) {
+    const t = setup(options)
+    Object.assign(t.app, { canReposition: true, panelState: 'visible' })
+    return t
+}
+
+test('the panel animates before its contents and window are hidden', () => {
+    const t = openPanel()
+    t.hidePanel()
+    t.hidePanel() // A blur and an outside click both dismiss it
+    assert.deepEqual(t.calls, ['panel-closing true'])
+    assert.equal(t.count(), 1)
+    t.runTimer(450)
+    assert.deepEqual(t.calls.slice(1), ['panelBlur', 'hide window'])
+    assert.equal(t.app.panelState, 'hidden')
+})
+
+test('reopening the panel while it closes is not undone by the old timer', async () => {
+    const t = openPanel()
+    t.hidePanel()
+    await t.toggleTray()
+    t.finishHidePanel()
+    assert.equal(t.app.panelState, 'visible')
+    assert.equal(t.calls.includes('hide window'), false)
+})
+
+test('the Windows 10 panel closes immediately', () => {
+    const t = openPanel({ isWin11: false })
+    t.hidePanel()
+    assert.deepEqual(t.calls, ['panelBlur', 'hide window'])
+    assert.equal(t.count(), 0)
 })

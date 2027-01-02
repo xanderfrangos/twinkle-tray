@@ -804,8 +804,7 @@ function enableMouseEvents() {
           } else {
             // Panel is displayed
             if (!mainWindow.webContents.isDevToolsOpened()) {
-              sendToAllWindows("panelBlur")
-              showPanel(false)
+              hidePanel()
             }
           }
         }
@@ -1946,6 +1945,7 @@ function applyHotkeys(monitorList = monitors) {
 }
 
 let hotkeyOverlayTimeout
+let hotkeyOverlayCloseTimeout = null
 let hotkeyThrottle = []
 let doingHotkey = false
 const hotkeyCycleIndexes = []
@@ -2133,6 +2133,12 @@ async function doHotkey(hotkey, options = {}) {
 
 function hotkeyOverlayStart(timeout = 3000, force = true) {
   if (currentOverlayType() === "disabled") return false;
+  if (hotkeyOverlayCloseTimeout) {
+    // Still sliding out, so bring the same overlay back
+    clearTimeout(hotkeyOverlayCloseTimeout)
+    hotkeyOverlayCloseTimeout = null
+    sendToAllWindows("panel-closing", false)
+  }
   if (canReposition) {
     hotkeyOverlayShow()
   }
@@ -2152,6 +2158,7 @@ function isVisibleBrightnessMonitor(monitor) {
 async function hotkeyOverlayShow() {
   if (currentOverlayType() === "disabled") return false;
   if (!mainWindow) return false;
+  finishHidePanel() // The overlay reuses the panel's window, which may still be sliding out
   if (startHideTimeout) clearTimeout(startHideTimeout);
   startHideTimeout = null;
 
@@ -2228,9 +2235,33 @@ function hotkeyOverlayHide(force = true) {
     return false;
   }
 
+  if (hotkeyOverlayCloseTimeout) return false; // Already closing
+
   clearTimeout(hotkeyOverlayTimeout)
-  setAlwaysOnTop(false)
+  hotkeyOverlayTimeout = false
+
+  // The Windows 10 style overlay has no opening animation, so it closes immediately too
+  if (!settings.isWin11 || mainWindow.webContents.isDevToolsOpened()) {
+    hotkeyOverlayFinishHide()
+    return
+  }
+
+  // Keep the overlay window and its contents in place until the animation is done
+  sendToAllWindows("panel-closing", true)
+  hotkeyOverlayCloseTimeout = setTimeout(hotkeyOverlayFinishHide, closeAnimationDelay)
+}
+
+function hotkeyOverlayFinishHide() {
+  clearTimeout(hotkeyOverlayTimeout)
+  clearTimeout(hotkeyOverlayCloseTimeout)
+  hotkeyOverlayCloseTimeout = null
   canReposition = true
+  if (!mainWindow) {
+    hotkeyOverlayTimeout = false
+    return
+  }
+
+  setAlwaysOnTop(false)
   if (!mainWindow.webContents.isDevToolsOpened()) {
     sendToAllWindows("panelBlur")
     showPanel(false)
@@ -4156,8 +4187,7 @@ function createPanel(toggleOnLoad = false, startLocked = false, showOnLoad = tru
     // Only run when not in an overlay
     if (canReposition) {
       if (!mainWindow.webContents.isDevToolsOpened()) {
-        sendToAllWindows("panelBlur")
-        showPanel(false)
+        hidePanel()
       }
     }
   })
@@ -4614,6 +4644,32 @@ let primaryDPI = 1
 let mainWindowHandle
 let easeOutQuad = t => 1 + (--t) * t * t * t * t
 
+const closeAnimationDelay = 450 // Slightly longer than $closeDuration in panel.scss, so the last frames aren't cut off
+let panelCloseTimeout = null
+
+// Dismiss the brightness panel, sliding it out first on Windows 11
+function hidePanel() {
+  if (panelState === "closing") return
+  if (settings.isWin11 && panelState === "visible") {
+    // Keep the window and its contents in place until the animation is done
+    panelState = "closing"
+    sendToAllWindows("panel-closing", true)
+    panelCloseTimeout = setTimeout(finishHidePanel, closeAnimationDelay)
+  } else {
+    sendToAllWindows("panelBlur")
+    showPanel(false)
+  }
+}
+
+function finishHidePanel() {
+  if (panelState !== "closing") return
+  clearTimeout(panelCloseTimeout)
+  panelState = "hidden"
+  if (!mainWindow) return
+  sendToAllWindows("panelBlur")
+  showPanel(false)
+}
+
 // Set brightness panel state (visible or not)
 function showPanel(show = true, height = 300) {
 
@@ -4621,6 +4677,7 @@ function showPanel(show = true, height = 300) {
     // Show panel
     if (startHideTimeout) clearTimeout(startHideTimeout); // Reset "hide" timeout
     startHideTimeout = null
+    if (panelState === "closing") clearTimeout(panelCloseTimeout);
     mainWindow.restore()
     mainWindowHandle = mainWindow.getNativeWindowHandle().readBigUInt64LE(0)
     repositionPanel()
@@ -5165,10 +5222,14 @@ const toggleTray = async (doRefresh = true, isOverlay = false) => {
     mainWindow.setBackgroundColor("#00000000")
     if (!isOverlay) {
 
+      // The click that opens the panel also dismisses the overlay.
+      // Don't make the panel wait for the overlay to slide out.
+      if (!canReposition && hotkeyOverlayCloseTimeout) hotkeyOverlayFinishHide();
+
       // Check if overlay is currently open and deal with that
       if (!canReposition) {
         showPanel(false)
-        hotkeyOverlayHide()
+        hotkeyOverlayFinishHide()
         setTimeout(() => {
           sendToAllWindows("display-mode", "normal")
           //toggleTray(doRefresh, isOverlay)

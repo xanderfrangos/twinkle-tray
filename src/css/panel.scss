@@ -525,6 +525,8 @@ body[data-is-win11="false"] #root {
 
 
 // Windows 11 style
+$closeDuration: 0.4s; // Keep shorter than closeAnimationDelay in electron.js
+
 body[data-is-win11="true"] {
     #root[data-mode="normal"], #root[data-mode="overlay"] {
         & > .window-base {
@@ -615,6 +617,18 @@ body[data-is-win11="true"] {
             }
     
         }
+    }
+
+    // Slide back out the way it came in. Overrides the visible state's !important transform.
+    #root[data-mode][data-closing="true"] > .window-base {
+        transition: opacity ($closeDuration * 0.5) ($closeDuration * 0.5), transform $closeDuration cubic-bezier(0.4, 0, 1, 1);
+        transform: translateX(220px) !important;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    #root[data-mode="overlay"][data-closing="true"] > .window-base {
+        transform: translateY(100vh) !important;
     }
 
     #root[data-mode="overlay"] {
